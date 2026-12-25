@@ -66,6 +66,11 @@ class Particles {
 }
 
 const ULTS = {}; // one file per hero in ults/: every effect of that ultimate
+/* helping and hindering: one pair of colours for each kind. link: which way the light travels (1 = giver to friend, -1 = friend to giver, 0 = none); gap = seconds before the same thing is shown again on the same hero */
+const AID = {
+  heal: { c: ['#c8ffd8', '#1fe070'], link: 1, gap: .9 }, shield: { c: ['#fffdf4', '#ffd070'], link: 1, gap: .5 }, haste: { c: ['#ffffff', '#9ff5ff'], link: 1, gap: .8 }, cleanse: { c: ['#ffffff', '#ffe9a8'], link: 0, gap: .5 },
+  guard: { c: ['#ffe2d0', '#ff8a5a'], link: -1, gap: .9 }, slow: { c: ['#e4f4ff', '#2f86ff'], link: 0, gap: .8 }, weaken: { c: ['#ecd0ff', '#8a2aff'], link: 0, gap: .8 },
+};
 class FX {
   constructor(scene, o) {
     this.scene = scene; this.low = o.low; this.q = o.low ? .55 : 1; this.L = []; this.add = new Particles(scene, o.low ? 1300 : 2800, true); this.nor = new Particles(scene, o.low ? 700 : 1500, false); this.shake = 0; this.punch = 0; this.later = []; this.projV = new Map(); this.zoneV = new Map();
@@ -150,6 +155,23 @@ class FX {
   tornado(x, z, d, sp, life, sc) { const g = this.tornadoMesh(sc); g.position.set(x, 0, z); this.scene.add(g); this.run(g, life, (p, o, dt) => { g.position.x += Math.sin(d) * sp * (dt || 0); g.position.z += Math.cos(d) * sp * (dt || 0); g.userData.step(p, dt || 0); }); return g; }
   tornadoMesh(sc = 1) { const g = new THREE.Group(); [[.5, 1.9, 4.6, '#f0fff4', '#3fe09a'], [.3, 1.35, 4.0, '#ffffff', '#8affc8'], [.9, 2.4, 2.2, '#c8efb0', '#5fae5a']].forEach(([a, b, h, c1, c2], i) => { const m = new THREE.Mesh(tubeG(a, b, h), eMat('swirl', this.col(c1, 1.5), this.col(c2, 1.1), { add: i !== 2 })); m.renderOrder = 4; m.userData.w = 7 + i * 3; g.add(m); }); g.scale.setScalar(sc); g.userData.step = (p, dt) => { g.children.forEach((m, i) => { m.rotation.y -= m.userData.w * dt; m.material.uniforms.p.value = p; m.position.x = Math.sin(FXT.value * 9 + i) * .12; }); if (Math.random() < .8) { const a = Math.random() * 7, h = Math.random() * 3.6, r = (.5 + h * .4) * sc; this.nor.spawn(g.position.x + Math.cos(a) * r, h * sc, g.position.z + Math.sin(a) * r, -Math.sin(a) * 9, 2, Math.cos(a) * 9, .5, .36, .3, this.col(Math.random() < .5 ? '#7fe05a' : '#c8ef7a'), 1, 2, 0, 1, 14); this.dust(g.position.x, g.position.z, .3, 1); } }; return g; }
 
+
+  /* ---------- a friend helped or a foe hindered: e is the 'aid' event, A gives, B receives. True when it was drawn ---------- */
+  aid(e, A, B) {
+    const K = AID[e.k]; if (!K || !B) return false; const T = this.aidT ||= {}, id = e.k + B.id; if (FXT.value - (T[id] ?? -9) < K.gap) return false; T[id] = FXT.value; const F = this, [h1, h2] = K.c, c1 = this.col(h1, 2), c2 = this.col(h2, 1.7), far = A && A !== B && K.link && Math.hypot(A.x - B.x, A.z - B.z) > 1;
+    if (far) { const a = K.link > 0 ? A : B, b = K.link > 0 ? B : A, hi = 1.4 + Math.min(1.8, Math.hypot(A.x - B.x, A.z - B.z) * .16); let last = 0; // a comet of light from one to the other, following both as they move
+      this.run(null, .32, (p) => { const n = this.low ? 9 : 18; for (; last <= p * n; last++) { const t = last / n, q = 1 - t, x = a.x * q + b.x * t, z = a.z * q + b.z * t, y = 1.2 + Math.sin(Math.PI * t) * hi; F.add.spawn(x, y, z, 0, .15, 0, .42, .62, .12, c2, .95, 0, 0, 1); F.add.spawn(x + (Math.random() - .5) * .3, y + (Math.random() - .5) * .3, z + (Math.random() - .5) * .3, 0, .3, 0, .5, .3, .05, c1, 1, 3, 0, 1, 3); } }); }
+    const to = K.link < 0 ? A || B : B, land = () => { const { x, z } = to; if (to.dead) return;
+      if (e.k === 'heal') { F.ring(x, z, 1.7, c1, c2, .55); F.pillar(x, z, .75, 2.7, F.col(h1, 1.1), F.col(h2, 1.1), .6); F.burst({ x, z, y: .3, r: .7, n: 10, c: [h1, h2], k: 2, sh: 'star', sp: .5, vy: 2.6, l: .9, s: .42, dr: 1 }); }
+      if (e.k === 'shield') { F.ring(x, z, 1.9, c1, c2, .5); F.burst({ x, z, y: 1.1, r: 1, n: 12, c: [h1, h2], k: 1.8, sh: 'shard', sp: 2, l: .5, s: .26 }); F.flash(x, 1.4, z, h2, 14, .25, 7); } // the bubble itself stays while the shield holds
+      if (e.k === 'haste') { F.ring(x, z, 1.8, c1, c2, .4); for (let i = 0; i < 2; i++) F.pillar(x, z, .8 + i * .3, 1.5, F.col(h1, .9), F.col(h2, .9), .5 + i * .15, { mode: 'swirl', top: 1.3 }); }
+      if (e.k === 'cleanse') { F.ring(x, z, 2.2, c1, c2, .4); F.burst({ x, z, y: .2, r: .8, n: 14, c: [h1, h2], k: 1.8, sh: 'shard', sp: 5, up: .9, l: .6, s: .24, g: 8 }); }
+      if (e.k === 'guard') { F.ring(x, z, 1.6, c1, c2, .35); F.burst({ x, z, y: 1.3, n: 8, c: [h1, h2], k: 2, sh: 'star', sp: 6, l: .3, s: .3 }); } };
+    if (far) this.wait(.3, land); else land();
+    if (e.k === 'slow' || e.k === 'weaken') { const cold = e.k === 'slow', on = () => !B.dead && !(B.st.hide > 0) && (cold ? B.st.slow > 0 : B.st.weak > 0); this.ring(B.x, B.z, cold ? 1.8 : 2.2, c1, c2, .5); if (cold) this.burst({ x: B.x, z: B.z, y: .15, r: .8, n: 7, c: [h1, h2], k: 1.5, sh: 'shard', sp: 3, up: 1, l: .5, s: .26, g: 9 }); let acc = 0; // cold gathers at the feet; a curse drips from the head
+      this.run(null, cold ? Math.min(2, Math.max(.6, e.t)) : e.t, (p, _, dt) => { if (!on()) return; acc += dt || 0; const step = (cold ? .09 : .06) / F.q; while (acc > step) { acc -= step; const w = Math.random() * TAU, r = cold ? .75 : .42; F.add.spawn(B.x + Math.cos(w) * r, (cold ? .12 : 2.1) + (B.y || 0), B.z + Math.sin(w) * r, 0, cold ? .5 : -1.5, 0, cold ? .5 : .75, cold ? .42 : .36, .08, Math.random() < .5 ? c1 : c2, .9, cold ? 0 : 3, 0, 1, 2); } }); }
+    return true;
+  }
 
   /* ---------- persistent zones and projectiles ---------- */
   zoneStart(Z) {
