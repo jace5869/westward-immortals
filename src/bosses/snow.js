@@ -21,7 +21,7 @@ BOSSES.snow = (() => {
 
   /* ---------------- colours ---------------- */
   const F0 = H('#170d08'), F1 = H('#4a2c19'), F2 = H('#8f5f38'), F3 = H('#b98a58'), SNOW = H('#eef5fd'), SNOWB = H('#b9d0ee');
-  const HD0 = H('#231d1b'), HD1 = H('#5a4d46'), HD2 = H('#8a7a6e'), FROSTW = H('#c3d3e6');
+  const HD0 = H('#2b2421'), HD1 = H('#6e5f55'), HD2 = H('#a3917f'), FROSTW = H('#c3d3e6');
   const IR0 = H('#1d2026'), IR1 = H('#565c6a'), RUST = H('#4a3226'), FROST = H('#d3e5f8');
   const GD0 = H('#8a5a14'), GD1 = H('#ffbe46'), CR0 = H('#2a050b'), CR1 = H('#7c0f1c'), CR2 = H('#b02430');
   const ER0 = H('#4f463c'), ER1 = H('#cbbda2'), ERB = H('#1a1614'), HN0 = H('#1c1512'), HN1 = H('#6f5c48'), HN2 = H('#d6c8ac');
@@ -231,7 +231,7 @@ BOSSES.snow = (() => {
   /* ---------------- geometry cache ---------------- */
   const cache = {};
   function geo(low) {
-    if (cache[low]) return cache[low]; const s = SQ; SQ = low ? 1.66 : 1;
+    if (cache[low]) return cache[low]; const s = SQ; SQ = low ? 1.76 : 1;
     try { const D = def(low), S = sculpt(D), n = S.verts, F = new Float32Array(n * 3), G = D.layers.filter(L => L.grid); let q = n - G.reduce((a, L) => a + (L.nu + 1) * (L.nv + 1), 0);
       for (const L of G) { for (let j = 0; j <= L.nv; j++) for (let i = 0; i <= L.nu; i++, q++) if (L.flow) { F[q * 3] = i / L.nu * L.flow[0] + L.flow[2]; F[q * 3 + 1] = j / L.nv * L.flow[1]; F[q * 3 + 2] = 1 + L.flow[2]; } }
       S.geo.setAttribute('rkm', S.geo.getAttribute('mre')); S.geo.setAttribute('rkf', new THREE.BufferAttribute(F, 3)); cache[low] = S; } finally { SQ = s; } return cache[low];
@@ -253,7 +253,7 @@ BOSSES.snow = (() => {
         if (furK > 0.) { vec3 fq = vRkF.z > 0. ? vec3(vRkF.x, vRkF.y, vRkF.z) : rp * vec3(46., 4., 46.); float a = rkN(fq), b = rkN(fq * vec3(2.3, 1.3, 1.) + 7.), st = smoothstep(.2, .8, a * .6 + b * .4), sn = smoothstep(.3, .6, lum);
           diffuseColor.rgb *= mix(.5 + 1.05 * st, .86 + .2 * st, sn); rh = st * mix(.006, .003, sn); roughnessFactor = mix(.8 + .2 * st, .55 + .3 * b, sn); }
         else if (rm > .2) { float a = rkN(rp * 30.), b = rkN(rp * 71. + 3.), st = a * .65 + b * .35, ir = step(.4, rg) * step(rg, .55), fr = ir * smoothstep(.3, .55, lum) * step(diffuseColor.r, diffuseColor.b + .02), br = smoothstep(.02, .1, diffuseColor.r - diffuseColor.b);
-          rh = st * mix(.0015, .009, ir) * (1. - br * .7); diffuseColor.rgb *= .72 + .6 * st; roughnessFactor = clamp(roughnessFactor + (st - .5) * .4, mix(.1, .34, ir), 1.);
+          rh = st * mix(.0015, .009, ir) * (1. - br * .7); diffuseColor.rgb *= mix(.9 + .2 * st, .72 + .6 * st, ir); roughnessFactor = clamp(roughnessFactor + (st - .5) * mix(.12, .4, ir), mix(.1, .34, ir), 1.);
           metalnessFactor *= 1. - fr; roughnessFactor = mix(roughnessFactor, .8 + .2 * b, fr); rh += fr * b * .004; }
         else { float a = rkN(rp * 38.), b = rkN(rp * 105. + 2.), st = a * .6 + b * .4, sk = step(.75, rg) * step(rg, .85); diffuseColor.rgb *= .8 + .4 * st; rh = st * mix(.0018, .0055, sk); roughnessFactor = clamp(roughnessFactor + (b - .5) * .25, .08, 1.); }
         vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float hx = dFdx(rh) * ${(SC * (low ? .7 : 1)).toFixed(2)}, hy = dFdy(rh) * ${(SC * (low ? .7 : 1)).toFixed(2)};
@@ -266,7 +266,7 @@ BOSSES.snow = (() => {
   /* ---------------- poses ---------------- */
   const CHN = { pos: 3, hp: 3, sp: 3, ch: 3, nk: 3, hd: 3, jaw: 1, R: 3, L: 3, eR: 3, eL: 3, W: 3, wr: 1, ws: 1, pl: 1, g: 1, gz: 1, fR: 3, fL: 3, tR: 1, tL: 1, kR: 1, kL: 1, cp: 1, shk: 1, stp: 1, paw: 1, rx: 1, ry: 1, rz: 1, ly: 1, brh: 1 }, OFF = {}; let PN = 0; for (const k in CHN) { OFF[k] = PN; PN += CHN[k]; }
   const pack = (o, base) => { const a = base ? base.slice() : new Float32Array(PN); for (const k in o) { const v = o[k], i = OFF[k]; if (i === undefined) throw new Error('pose ' + k); if (typeof v === 'number') a[i] = v; else for (let j = 0; j < v.length; j++) a[i + j] = v[j]; } return a; };
-  const IDLE = pack({ pos: [.02, -.045, 0], hp: [.04, -.1, 0], sp: [.12, -.04, 0], ch: [.12, -.04, 0], nk: [.02, .08, 0], hd: [.08, .1, 0], jaw: .03, wr: -1.2, R: [-.5, -.04, .42], L: [.6, -.47, .2], eR: [-.8, -.35, -.5], eL: [.8, -.2, -.6],
+  const IDLE = pack({ pos: [.02, -.045, 0], hp: [.04, -.1, 0], sp: [.12, -.04, 0], ch: [.12, -.04, 0], nk: [-.07, .08, 0], hd: [.13, .1, 0], jaw: .03, wr: -1.2, R: [-.5, -.04, .42], L: [.6, -.47, .2], eR: [-.8, -.35, -.5], eL: [.8, -.2, -.6],
     W: [-.07, 1, .07], pl: 1, gz: .36, fR: [-.26, 0, -.08], fL: [.25, 0, .12], kR: .4, kL: .4, brh: 1 });
   const key = (K) => K.map(([t, o, e]) => [t, pack(o, IDLE), e || 0]);
   const ACTS = {
@@ -317,7 +317,7 @@ BOSSES.snow = (() => {
   function build(low) {
     low = low ? 1 : 0; const S = geo(low), { B, list } = makeBones(S.spec); bindPose(B);
     const mat = material(low), mesh = new THREE.SkinnedMesh(S.geo, mat); mesh.add(B.hips); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(list)); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
-    const root = new THREE.Group(), body = new THREE.Group(); body.scale.setScalar(SC); body.add(mesh); root.add(body); const fl = flurry(low); body.add(fl);
+    const root = new THREE.Group(), body = new THREE.Group(), fl = flurry(low); body.scale.setScalar(SC); body.add(mesh); root.add(body); body.add(fl); mesh.position.z = fl.position.z = -.17;   // the head reaches far forward, so the body stands a little behind the origin
     const D = {}, D0 = { wp: V(0, 0, 0), wq: new THREE.Quaternion() }; for (const b of list) D[b.name] = { wp: V(0, 0, 0), wq: new THREE.Quaternion(), rest: V(...b.userData.rest) };
     const par = n => D[B[n].parent.name] || D0;
     const fk = n => { const b = B[n], d = D[n], p = par(n); d.wp.copy(b.position).applyQuaternion(p.wq).add(p.wp); d.wq.multiplyQuaternions(p.wq, b.quaternion); return d; };
