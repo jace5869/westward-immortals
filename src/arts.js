@@ -7,7 +7,7 @@
    ============================================================ */
 const ALTS = {
   wukong: [
-    { n: 'The Stable Boy Resigns', s: 'Resigns', snd: 'boom', d: 'Swing the staff in two wide circles and throw back everyone around you.', cd: 6, cost: 22, wind: .1, dur: .7, aim: 'self', range: 4.6, radius: 4.8, ai: 'near' },
+    { n: 'The Stable Boy Resigns', s: 'Resigns', snd: 'boom', d: 'Swing the staff in two wide circles and throw back everyone around you.', cd: 6.5, cost: 22, wind: .1, dur: .7, aim: 'self', range: 4.6, radius: 4.8, ai: 'near' },
     { n: 'One Good Hair', s: 'One Hair', snd: 'puff', d: 'Blow on a single hair: one Monkey King, much bigger than you, fights at your side for 9 seconds.', cd: 14, cost: 30, wind: .2, dur: .45, aim: 'self', range: 9, ai: 'summon' },
     { n: 'Thief of a Thousand Peaches', s: 'Thief', snd: 'dash', d: 'Slip through your foes and rob each one. The more you pass, the bigger your shield.', cd: 8, cost: 22, wind: 0, dur: .35, aim: 'dash', range: 8.5, width: 2.2, ai: 'gap' },
     { n: 'Equal of Heaven', s: 'Equal', snd: 'gong', d: 'Grow into a giant for 10 seconds and stamp three times. Each stamp throws everyone around you into the air.', cd: 46, cost: 0, wind: .3, dur: 1.5, aim: 'self', range: 6, radius: 6, ai: 'ultnear' }],
@@ -33,7 +33,7 @@ const ALTS = {
     { n: 'Four Seas, One Family', s: 'Four Seas', snd: 'roar', d: 'Your uncles, the four Dragon Kings, answer. For 3 seconds spears of ice as tall as trees fall where you point.', cd: 46, cost: 0, wind: .35, dur: .9, aim: 'spot', range: 13, radius: 6.2, ai: 'ultspot' }],
   fan: [
     { n: 'Come Here, Then', s: 'Come Here', snd: 'wind', d: 'Beat the fan towards yourself. Everyone in front is dragged closer and slowed, and your friends get the wind at their backs.', cd: 7, cost: 22, wind: .16, dur: .45, aim: 'cone', range: 9, angle: .6, ai: 'dmg', aid: { k: 'haste', r: 9 } },
-    { n: 'A Wife\u2019s Last Word', s: 'Last Word', snd: 'wind', d: 'The whirlwind stays with you and circles for 5 seconds, throwing back whoever comes near.', cd: 8, cost: 26, wind: .1, dur: .45, aim: 'self', range: 5, radius: 4.8, ai: 'near', reach: 7 },
+    { n: 'A Wife\u2019s Last Word', s: 'Last Word', snd: 'wind', d: 'The whirlwind stays with you and circles for 5 seconds, throwing back whoever comes near. It quickens your steps too.', cd: 8, cost: 26, wind: .1, dur: .45, aim: 'self', range: 5, radius: 4.8, ai: 'near', reach: 7 },
     { n: 'Leaf on a High Wind', s: 'High Wind', snd: 'wind', d: 'Rise on the leaf, over walls and heads, and come down with a gust that throws foes back.', cd: 9, cost: 20, wind: 0, dur: .5, aim: 'spot', range: 9.5, radius: 3.2, ai: 'flee' },
     { n: 'Eighty-Four Thousand Li', s: 'The Storm', snd: 'wind', d: 'One storm, as tall as a mountain. It drags everyone in, spins them round, and throws them as far as the wind goes.', cd: 46, cost: 0, wind: .4, dur: .9, aim: 'spot', range: 12, radius: 6, ai: 'ultspot' }],
   bull: [
@@ -128,7 +128,7 @@ Object.assign(Sim.prototype, {
           F('icespear', { x: s.x, z: s.z, r: 2.5, t: .34 }); this.after(.34, () => { this.circle(u, s.x, s.z, 2.5, { dmg: 72 * p, slow: .4, slowT: 1.3, ab, big: 1 }); }); }); }],
       fan: [
         () => { F('comehere', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 104 * p, tug: .55, slow: .35, slowT: 1.5, ab, big: 1 }); for (const e of this.friends(u, a.aid.r)) this.aid(u, e, 'haste', .3, 0, 2.5); },
-        () => { F('lastword'); this.zone({ src: u, team: u.team, follow: u, orbit: 3, spin: 4.6, look: 'twist', r: 2.1, dur: 5, tick: .22, o: { dmg: 34 * p, kb: 1.2, slow: .3, slowT: 1, ab } }); },
+        () => { F('lastword'); this.haste(u, .2, 5); this.shield(u, u.max * .08, 4); this.zone({ src: u, team: u.team, follow: u, orbit: 3, spin: 4.6, look: 'twist', r: 2.4, dur: 5, tick: .22, o: { dmg: 44 * p, kb: 1.2, slow: .3, slowT: 1, ab } }); },
         () => { F('leaf'); leap(3.8, .5, () => { F('gustdown', { x: u.x, z: u.z, r: a.radius + 1 }); this.circle(u, u.x, u.z, a.radius, { dmg: 62 * p, kb: 2.8, ab, big: 1 }); this.haste(u, .2, 1.2); }); },
         () => { F('bigstorm', { x, z, r: a.radius, t: 2.5 }); this.zone({ src: u, team: u.team, x, z, look: 'none', r: a.radius, dur: 2.5, tick: .3, o: { dmg: 19 * p, tug: .4, kx: x, kz: z, slow: .3, slowT: .5, ab }, end: Z => { F('stormend', { x: Z.x, z: Z.z, r: a.radius }); this.circle(u, Z.x, Z.z, a.radius, { dmg: 128 * p, kb: 4.4, kx: Z.x, kz: Z.z, air: .8, ab, big: 1 }); } }); }],
       bull: [
