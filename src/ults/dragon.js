@@ -269,6 +269,7 @@ const DRG = { step: 0, ready: false, live: [], pool: [], LEN: 38, SEG: .72, NB: 
   };
   /* the prince bows his head while the disguise goes */
   Show.prototype.bow = function () { const v = this.u && views.get(this.u.id), B = v && v.rig && v.rig.B, k = this.ab ? 0 : smooth((this.t + .5) / .12) * (1 - smooth((this.t - .3) / .3)); if (!B || k < .01 || this.u.dead) return; B.head.rotation.x += .8 * k; B.chest.rotation.x += .3 * k; B.spine.rotation.x += .2 * k; };
+  delete PIECES.dragonHead; // the old head is not used any more, so nobody need sculpt it
   const up = FX.prototype.update; FX.prototype.update = function (dt, cam, h) { DRG.watch(this, dt); up.call(this, dt, cam, h); };
 }
 /* F = FX, e = the event from sim.js, rig = the caster, x z = origin, d = heading */
