@@ -23,9 +23,16 @@ ARENAS.demo = {
 };
 ```
 
-Coordinates: metres, +y up, the player's side is +z, he looks towards -z. The walkable ground is flat at `y = 0`. Keep anything solid-looking out of it unless the rules know about it. Heroes are about 2 m tall.
+Coordinates: metres, +y up, the player's side is +z, he looks towards -z. The walkable ground is flat at `y = 0`. Heroes are about 2 m tall.
 
-`walkD(x, z)` is the distance to the edge of the walkable ground, **negative inside**. It uses the map's `walkDist` when there is one. `groundH(x, z)` is the height of the land.
+**The map** (`src/maps/<id>.js`, explained in `MAPS.md`) decides the shape; the kit follows it. `edgeDist(x, z)` (also `walkD`) is the distance to the edge of the floor, **negative on it**. `walkDist` also counts solids, `holeDist`, `pathDist`, `zoneDist` and `MAP` are there too. `groundH(x, z)` is the height of the land. Narrow gaps between platforms fall away by themselves.
+
+You get these without asking, and take over each when you are ready:
+- **Road** along the troop paths, courts round pagodas, shrines, boss and peaches (`ground.pathW` = width, 8.4). `ground.paint: false` to paint all of it yourself.
+- **Solids** of the map, as columns, trees, lamps, crags or walls, guessed from their `look` words. Take over some: `this.solids({ 'dragon column': (x, z, r, h, s) => KIT.column({ r: r * .7, h, dragon: '#e0b040' }) })` with `ownSolids: true` beside `look`. For bars the function gets `(x, z, w, h, s, length, turn)`. Return a mesh (feet at 0, placed for you) or `true` if you placed it. **Match the size: what blocks a hero must be visible, and nothing that looks solid may be walkable.**
+- **Holes** filled with water, lava or spirit river: `this.fillHoles({ kind, y, ... })` with any `this.water` options. `ground.hole` = depth.
+- **Ice and currents**: `special: 'ice'` or `'current'` fills the map's `zone`.
+- **Shrines**: `shrine(i, s)` in `w-old.js` is a stand-in lamp-altar.
 
 ## 2. `look`
 
@@ -64,7 +71,7 @@ ground: { base: 'grass', tint: '#6f7f42', second: 'moss', secondTint: '#5d6e38',
 - `joint`: moss (or gold, or ash) in the joints of the road. `wet`: damp everywhere, 0 to 1. `team`: warm tint on the enemy side.
 - `special`, shown where the fourth mask is painted: `'ice'`, `'magma'` (glowing cracks: use with `base: 'crack'`), `'current'` (flowing light).
 - `edge.kind`: `cliff` (`verge, drop, steep, lip`), `shore` (`verge, span, drop`), `rise` (hills: `verge, span, up, drift`), `flat` (a plaza that goes on), or `h(x, z, d, n, m)` returning your own height at `d` metres outside. `edge.margin` = how far land reaches.
-- `paint: false` stops the default roads (lane, core courts, shrine path) so you can paint your own.
+- `paint: false` stops the default roads so you can paint your own. `hole` = depth of the map's holes, `edge.gap` = depth of narrow gaps (9).
 
 **Masks**: `this.road`, `this.wear`, `this.wet`, `this.spec`. Each has `line(points, width, soft, k)`, `disc(x, z, r, soft, k)`, `ring(x, z, r, width)`, `box(x, z, w, h)`, `fn((x, z, d, v) => 0..1)` and `at(x, z)`. A negative `k` rubs out. Paint before you scatter grass: it avoids roads. Puddles: `this.wet.disc(4, 10, 2, 2)`.
 
@@ -76,6 +83,7 @@ Every list of places is `[[x, y, z, turn, scale, tiltX, tiltZ], ...]`; scale may
 
 - `this.spots(n, d0, d1, gap, { skip(x, z, d), minY })`: n scattered places d0 to d1 metres outside the edge, on the land.
 - `this.inner(n, gap, deep)`: small places just inside the edge, off roads and clear of shrines, cores and pads.
+- `this.lampSpots({ every: 8, off: 5.7 })`: pairs beside the troop path, turned to face it, clear of guardians and shrines. Use it for lamps, banners, statues.
 - `this.along(step, off, { skip(x, z) })`: a place every `step` metres along the edge, `off` metres outside, **turned to face in**. For walls, lamps, banners, statues.
 - `this.contour(off, step)`: the edge itself as loops of `[x, z]`.
 - `this.inward(x, z)`: the turn that faces the arena. `this.kept(x, z, m)`: true near a core, shrine or pad. `this.B`: the box `{ x0, x1, z0, z1 }` round the walkable ground. `this.rnd()`: repeatable random.
@@ -100,7 +108,7 @@ All return a mesh with its front to +z. `detail`: 0 far, 1 middle (default), 2 f
 ## 7. Stonework and small things
 
 - `KIT.wall(points, { h: 2.8, t: .42, kind: 'plaster' | 'brick' | 'palace', tint, moon: [segment numbers with a round gate], close })`
-- `this.fence({ kind: 'stone' | 'wood' | 'rope' | 'gold', col, top, h, off, step, skip(x, z) })` round the whole edge, or `KIT.rail(points, {...})` for one run.
+- `this.fence({ kind: 'stone' | 'wood' | 'rope' | 'gold', col, top, h, off, step, skip(x, z) })` round every edge and hole of the floor, or `KIT.rail(points, {...})` for one run.
 - `KIT.stairs({ w, h, run, cheeks, col })` climbs towards -z, top edge at z = 0. `KIT.terrace({ r: [9, 7, 5], h: .9, stairs: 4, turn, rails, floor, col })`: round altar terraces; `userData.top` = height.
 - `KIT.bridge({ w: 4, l: 12, rise: 1.8, foot, col, rail })` stone arch along z; `{ kind: 'plank', w, l, sag }` rope bridge.
 - `KIT.plinth({ w, d, h, col, kind: 'square' | 'lotus' })`, `KIT.column({ r, h, col, base, trim, surf, dragon: '#e0b040', turns })`, `KIT.censer({ r, h, col, lit })`, `KIT.stoneLamp({ tint, light, glow })`, `KIT.lantern({ col, r, h, glow })` (hangs from its middle).
@@ -118,7 +126,7 @@ Rocks need the other mapping: `KIT.mat({ tri: 1 })`. The `this.` calls do it for
 
 ## 9. Water, sky, mist, far away
 
-- `this.water({ y: -1.1, kind: 'water' | 'lava' | 'spirit', deep, shallow, foam, clear, wave, speed, flow, box | poly | disc | beyond })`: finds its own shoreline from the land, with foam. Lake round the arena: `edge: { kind: 'shore', drop: 3 }` and `this.water({ y: -.9, beyond: 90 })`. A pool in a basin: `disc: [x, z, r], depth: () => 1`.
+- `this.water({ y: -1.1, kind: 'water' | 'lava' | 'spirit', deep, shallow, foam, clear, wave, speed, flow, box | poly | disc | holes | beyond })`: finds its own shoreline from the land, with foam. Lake round the arena: `edge: { kind: 'shore', drop: 3 }` and `this.water({ y: -.9, beyond: 90 })`. A pool in a basin: `disc: [x, z, r], depth: () => 1`.
 - `this.waterfall(x, y, z, width, height, turn, { col, foam, out })`.
 - `this.mist([[x, y, z, width, depth], ...], colour, strength)`: lying mist. Few and large; it is see-through and costs fill.
 - `this.skyline({ n, near, far, foot, style, kinds, scale, skip })`: roofs and towers in the haze. One landmark you want people to remember is worth more: `this.place(KIT.tower({...}), x, z, { far: true, scale: 3 })`.
@@ -165,6 +173,6 @@ this.place(G.build(), 12, 8);
 
 ## 14. Checking your work
 
-- `tools/shoot.sh tools/scene-eye.js '{"M":[["court","dragon"]],"at":[[0,30],[6,0],[0,-30]],"ov":1,"tag":"me"}'`: eye level behind the hero at each place, plus the overhead view. `"cam":[[x,y,z, tx,ty,tz]]` for free cameras, `"fight":60` for a real fight after 60 seconds, `"touch":1,"w":844,"h":390` for the phone, `"mem":1` for texture memory.
+- `tools/shoot.sh tools/scene-eye.js '{"M":[["court","dragon"]],"at":[[0,30],[6,0],[0,-30]],"ov":1,"tag":"me"}'`: eye level behind the hero at each place, plus the overhead view. `"cam":[[x,y,z, tx,ty,tz]]` for free cameras, `tools/scene-all.js '{"M":["court"],"k":[[1,12],[2,0.5]]}'` = the plan from above and the hero on the path at step 12 and half way, `"fight":60` for a real fight after 60 seconds, `"touch":1,"w":844,"h":390` for the phone, `"mem":1` for texture memory.
 - `tools/shoot.sh tools/scene-kit.js '{"flat":40,"set":[["hall","KIT.hall({detail:2})",0,-8]],"cam":[[0,2.6,8,0,3,-8]]}'`: look at one piece on a plain floor.
 - Judge at eye level first. Ask: is there something near, something in the middle and something far? Does the light have a direction? Could a stranger name the place?

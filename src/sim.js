@@ -6,55 +6,143 @@
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
-const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const hyp = (x, z) => Math.sqrt(x * x + z * z), dist = (a, b) => hyp(a.x - b.x, a.z - b.z); // much quicker than Math.hypot
 const other = (t) => 1 - t, fwd = (team) => team === 0 ? -1 : 1;
 
-/* Arenas. Lane length is shared so every map plays to the same clock; width, shape and the
-   local rule (gim) are what change. hw = lane half-width, mid = extra width at the centre,
-   pk = side pockets by the outer guardians. */
-const BASE = { core: 44, towers: [14, 29], end: 55, peach: 13.5, baseR: 13 };
-const MAPS = [
-  { id: 'terrace', name: 'Cloud Terrace', short: 'Terrace', d: 'A sunset road between two pagodas. No tricks, just the fight.', hw: 8.5, mid: 7.5, pk: 0 },
-  { id: 'flame', name: 'Flaming Mountains', short: 'Flame', d: 'The ground cracks open. Step off the glowing rings before they erupt.', hw: 7.6, mid: 8.4, pk: -.7, gim: 'vents' },
-  { id: 'palace', name: 'Dragon King\u2019s Palace', short: 'Palace', d: 'Under the East Sea. Side currents carry you 30% faster.', hw: 9.6, mid: 6.4, pk: 0, gim: 'current' },
-  { id: 'bamboo', name: 'Bamboo Moon', short: 'Bamboo', d: 'A night forest. Stand in the thickets and enemies lose sight of you.', hw: 8.6, mid: 7.4, pk: 3.4, gim: 'brush' },
-  { id: 'court', name: 'Court of the Jade Emperor', short: 'Heaven', d: 'White jade above the clouds. Cloud pads throw you up the lane.', hw: 8.2, mid: 7.8, pk: 3.8, gim: 'pads' },
-  { id: 'desert', name: 'Five Finger Desert', short: 'Desert', d: 'Sandstorms roll in. While one blows, nobody can hit anything far away.', hw: 9.8, mid: 6.2, pk: 0, gim: 'storm' },
-  { id: 'snow', name: 'Frozen Pass', short: 'Snow', d: 'The middle of the lane is a frozen lake. You slide on it, and so does everyone else.', hw: 8.4, mid: 8.4, pk: 1.6, gim: 'ice' },
-  { id: 'webs', name: 'Cave of Silken Webs', short: 'Webs', d: 'Webs cling to your legs and slow you badly. Attack next to one to cut it down.', hw: 7.9, mid: 8.3, pk: 2.6, gim: 'webs' },
-  { id: 'market', name: 'Lantern Night Market', short: 'Market', d: 'Strike a powder keg to light the fuse. It only hurts the other team.', hw: 9, mid: 7, pk: 2.8, gim: 'kegs' },
-  { id: 'hell', name: 'Court of the Ten Kings', short: 'Hell', d: 'The fallen leave their souls behind. Take an enemy soul for health and speed. Touch a friend\u2019s to bring them back sooner.', hw: 8, mid: 8, pk: .8, gim: 'souls' },
-].map(m => Object.assign({}, BASE, m));
-const spot4 = (x, z, r, more = []) => [[-x, z], [x, z], [-x, -z], [x, -z], ...more].map(([x, z]) => ({ x, z, r }));
-MAPS[7].webs = spot4(5.2, 21.5, 2.1, [[-6.4, 7.5], [6.4, -7.5], [0, 9.5], [0, -9.5], [-9.5, -3], [9.5, 3]]);
-MAPS[8].kegs = spot4(6.6, 21.5, .6, [[-5.4, 7.2], [5.4, -7.2], [5.4, 7.2], [-5.4, -7.2]]);
-MAPS[3].brush = [[-10.3, 21.5], [10.3, 21.5], [-10.3, -21.5], [10.3, -21.5], [-8.6, 5.6], [8.6, -5.6]].map(([x, z]) => ({ x, z, r: 2.5 }));
-MAPS[4].pads = [[-10.4, 21.5], [10.4, 21.5], [-10.4, -21.5], [10.4, -21.5]].map(([x, z]) => ({ x, z, r: 1.35 }));
-let MAP = MAPS[0]; const setMap = (id) => (MAP = MAPS.find(m => m.id === id) || MAPS[0]);
-function halfWidth(z) {
-  const a = Math.abs(z);
-  let w = MAP.hw + MAP.mid * smooth(1.35 - a / 9) + MAP.pk * smooth(1.5 - Math.abs(a - 21.5) / 4);
-  if (a > MAP.core - MAP.baseR) w = Math.max(w, Math.sqrt(Math.max(0, MAP.baseR ** 2 - (a - MAP.core) ** 2)));
-  return w;
+/* ---------------- Arenas ----------------
+   One data file each in maps/<id>.js; MAPS.md explains every field. Each file lists half of the
+   arena and the other half is made by symmetry, so both sides are always fair.
+   What the rest of the game may ask, all in metres and all cheap (a table look-up):
+     walkDist(x, z)  < 0 where a hero can stand, > 0 inside a wall, a hole or off the edge
+     edgeDist(x, z)  the same but ignoring solid things: > 0 where the floor ends
+     pathDist(x, z)  distance to the nearest troop path
+     zoneDist(x, z)  < 0 inside the area of the local rule (ice, currents)
+     holeDist(x, z)  < 0 inside a hole that the map file lists (pond, lava)
+     halfWidth(z)    the furthest walkable |x| at this z
+     mapOutline()    the edge of the floor as closed loops of points, for rails and the minimap */
+const MAP_IDS = ['terrace', 'flame', 'palace', 'bamboo', 'court', 'desert', 'snow', 'webs', 'market', 'hell'], MAPS = [];
+function defMap(id, m) { MAPS.push(Object.assign({ id }, m)); MAPS.sort((a, b) => MAP_IDS.indexOf(a.id) - MAP_IDS.indexOf(b.id)); }
+/* points along part of a circle; angles in degrees, 0 = +z (towards team 0), 90 = +x */
+const arcPts = (x, z, r, a0, a1, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n) * Math.PI / 180; return [x + Math.sin(a) * r, z + Math.cos(a) * r]; });
+
+/* signed distance to one shape: ['circle', x, z, r] ['cap', x1, z1, x2, z2, r1, r2] ['line', points, r]
+   ['box', x, z, halfWidth, halfDepth, degrees, cornerRadius] ['ring', x, z, r, halfThickness] ['poly', points, rounding] */
+const capD = (x, z, ax, az, bx, bz, r0, r1) => { bx -= ax; bz -= az; const t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1), 0, 1); return Math.hypot(x - ax - bx * t, z - az - bz * t) - (r0 + (r1 - r0) * t); };
+function shapeDist(s, x, z) {
+  switch (s[0]) {
+    case 'circle': return Math.hypot(x - s[1], z - s[2]) - s[3];
+    case 'cap': return capD(x, z, s[1], s[2], s[3], s[4], s[5], s[6] ?? s[5]);
+    case 'line': { let d = 1e9; const P = s[1]; for (let i = 1; i < P.length; i++) d = Math.min(d, capD(x, z, P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], s[2], s[2])); return d; }
+    case 'box': { const a = (s[5] || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), q = Math.min(s[6] ?? 1.5, s[3], s[4]), dx = x - s[1], dz = z - s[2], X = Math.abs(dx * c - dz * n) - s[3] + q, Z = Math.abs(dx * n + dz * c) - s[4] + q; return Math.hypot(Math.max(X, 0), Math.max(Z, 0)) + Math.min(Math.max(X, Z), 0) - q; }
+    case 'ring': return Math.abs(Math.hypot(x - s[1], z - s[2]) - s[3]) - s[4];
+    case 'poly': { const P = s[1]; let d = 1e9, on = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[i], [bx, bz] = P[j]; d = Math.min(d, capD(x, z, ax, az, bx, bz, 0, 0)); if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) on = !on; } return (on ? -d : d) - (s[2] || 0); }
+  } return 1e9;
+}
+const MapKit = { // turns the lists in a map file into tables
+  S: .5, C: 2, // metres per cell: distance tables, route table
+  meta: s => { const o = s[s.length - 1]; return o && typeof o === 'object' && !Array.isArray(o) ? o : null; },
+  flip(m, p) { return m.sym === 'mirror' ? [p[0], -p[1]] : [-p[0], -p[1]]; },
+  twin(m, s) { const F = (x, z) => this.flip(m, [x, z]), t = s.slice(); if (s[0] === 'line' || s[0] === 'poly') t[1] = s[1].map(p => F(p[0], p[1])); else { [t[1], t[2]] = F(s[1], s[2]); if (s[0] === 'cap') [t[3], t[4]] = F(s[3], s[4]); if (s[0] === 'box' && m.sym === 'mirror') t[5] = -(s[5] || 0); } return t; },
+  key(s) { const r = v => Math.round(v * 20) || 0, pts = s[0] === 'line' || s[0] === 'poly' ? s[1] : s[0] === 'cap' ? [[s[1], s[2]], [s[3], s[4]]] : [[s[1], s[2]]]; return s[0] + pts.map(p => r(p[0]) + ',' + r(p[1])).sort().join('|') + (s[0] === 'box' ? ',' + r((((s[5] || 0) % 180) + 180) % 180) : ''); },
+  both(m, L = []) { const out = [], seen = new Set(); for (const s of L) for (const t of [s, this.twin(m, s)]) { const k = this.key(t); if (!seen.has(k)) { seen.add(k); out.push(t); } } return out; },
+  spots(m, L = []) { const out = []; for (const s of L) { const p = Array.isArray(s) ? { x: s[0], z: s[1], r: s[2] } : Object.assign({}, s), f = this.flip(m, [p.x, p.z]), q = Object.assign({}, p, { x: f[0] || 0, z: f[1] || 0 }); if (p.to) q.to = this.flip(m, p.to); for (const t of [p, q]) if (!out.some(o => hyp(o.x - t.x, o.z - t.z) < .2)) out.push(t); } return out; },
+  box(s) { if (s[0] === 'line' || s[0] === 'poly') { const X = s[1].map(p => p[0]), Z = s[1].map(p => p[1]), r = s[2] || 0; return [Math.min(...X) - r, Math.min(...Z) - r, Math.max(...X) + r, Math.max(...Z) + r]; } if (s[0] === 'cap') { const r = Math.max(s[5], s[6] ?? s[5]); return [Math.min(s[1], s[3]) - r, Math.min(s[2], s[4]) - r, Math.max(s[1], s[3]) + r, Math.max(s[2], s[4]) + r]; } const r = s[0] === 'box' ? (s[5] ? hyp(s[3], s[4]) : 0) : s[0] === 'ring' ? s[3] + s[4] : s[3]; return s[0] === 'box' && !r ? [s[1] - s[3], s[2] - s[4], s[1] + s[3], s[2] + s[4]] : [s[1] - r, s[2] - r, s[1] + r, s[2] + r]; },
+  /* union or subtraction only has to be right near the edge; exact() then measures the rest */
+  stamp(m, A, L, cut) { const S = this.S; for (const s of L) { const b = this.box(s), i0 = Math.max(0, Math.floor((b[0] - 2 + m.hx) / S)), i1 = Math.min(m.nx - 1, Math.ceil((b[2] + 2 + m.hx) / S)), j0 = Math.max(0, Math.floor((b[1] - 2 + m.hz) / S)), j1 = Math.min(m.nz - 1, Math.ceil((b[3] + 2 + m.hz) / S)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = shapeDist(s, i * S - m.hx, j * S - m.hz), k = i + j * m.nx; A[k] = cut ? Math.max(A[k], -d) : Math.min(A[k], d); } } },
+  exact(m, A) {
+    const { nx, nz } = m, S = this.S, N = nx * nz, X = new Float32Array(N).fill(1e5), Z = new Float32Array(N).fill(1e5), D = new Float32Array(N).fill(1e9);
+    for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = i + j * nx, d = A[k]; if (Math.abs(d) > .8) continue; const gx = A[k + 1] - A[k - 1], gz = A[k + nx] - A[k - nx], l = hyp(gx, gz) || 1; X[k] = i * S - d * gx / l; Z[k] = j * S - d * gz / l; D[k] = Math.abs(d); }
+    const see = (k, q, i, j) => { const dx = X[q] - i * S, dz = Z[q] - j * S, d = Math.sqrt(dx * dx + dz * dz); if (d < D[k]) { D[k] = d; X[k] = X[q]; Z[k] = Z[q]; } };
+    for (let pass = 0; pass < 2; pass++) { for (let j = 1; j < nz - 1; j++) { for (let i = 1; i < nx - 1; i++) { const k = i + j * nx; see(k, k - 1, i, j); see(k, k - nx, i, j); see(k, k - nx - 1, i, j); see(k, k - nx + 1, i, j); } for (let i = nx - 2; i > 0; i--) see(i + j * nx, i + 1 + j * nx, i, j); } for (let j = nz - 2; j > 0; j--) { for (let i = nx - 2; i > 0; i--) { const k = i + j * nx; see(k, k + 1, i, j); see(k, k + nx, i, j); see(k, k + nx + 1, i, j); see(k, k + nx - 1, i, j); } for (let i = 1; i < nx - 1; i++) see(i + j * nx, i - 1 + j * nx, i, j); } }
+    for (let k = 0; k < N; k++) A[k] = (A[k] > 0 ? 1 : -1) * Math.min(D[k], 99); for (let i = 0; i < nx; i++) { A[i] = A[i + nx]; A[i + (nz - 1) * nx] = A[i + (nz - 2) * nx]; } for (let j = 0; j < nz; j++) { A[j * nx] = A[1 + j * nx]; A[nx - 1 + j * nx] = A[nx - 2 + j * nx]; } return A;
+  },
+  build(m) {
+    const S = this.S; m.sym ||= 'point'; m.floor = this.both(m, m.ground); m.cuts = this.both(m, m.holes); m.solid = this.both(m, m.solids); m.area = this.both(m, m.zone);
+    let hx = 0, hz = 0; for (const s of m.floor) { const b = this.box(s); hx = Math.max(hx, -b[0], b[2]); hz = Math.max(hz, -b[1], b[3]); } m.wide = hx; m.end = hz; m.hx = Math.ceil((hx + 8) / 2) * 2; m.hz = Math.ceil((hz + 8) / 2) * 2; m.nx = 2 * m.hx / S + 1; m.nz = 2 * m.hz / S + 1;
+    const E = m.edge = new Float32Array(m.nx * m.nz).fill(99); this.stamp(m, E, m.floor); this.stamp(m, E, m.cuts, 1); const A = m.walk = E.slice(); this.stamp(m, A, m.solid, 1); this.exact(m, E); this.exact(m, A);
+    m.tall = new Uint8Array(m.nx * m.nz); for (const s of m.solid) { const o = this.meta(s); if (o && o.h < 2.5) continue; const T = new Float32Array(m.nx * m.nz).fill(99); this.stamp(m, T, [s]); for (let k = 0; k < T.length; k++) if (T[k] < 0) m.tall[k] = 1; }
+    m.hw = new Float32Array(m.nz); for (let j = 0; j < m.nz; j++) for (let i = 0; i < m.nx; i++) if (E[i + j * m.nx] < 0) m.hw[j] = Math.max(m.hw[j], Math.abs(i * S - m.hx));
+    for (const k of ['peaches', 'shrines', 'brush', 'webs', 'kegs', 'pads']) if (m[k]) m[k] = this.spots(m, m[k]);
+    m.lanes = []; const flip = p => this.flip(m, p); m.posts = [...m.towers.flatMap(t => [t, flip(t)]), [0, m.core], [0, -m.core]]; for (const P of m.paths) { const e = P[P.length - 1], f = flip(e), half = hyp(e[0] - f[0], e[1] - f[1]) < .3, full = half ? P.concat(P.slice(0, -1).reverse().map(flip)) : P; m.lanes.push(this.lane(full)); if (!half) { const T = P.slice().reverse().map(flip); if (T.some((p, i) => hyp(p[0] - P[i][0], p[1] - P[i][1]) > .3)) m.lanes.push(this.lane(T)); } }
+    this.nav(m); m.ready = true;
+  },
+  lane(P) { // a smooth curve through the points, then a point every 1.5 m with its sideways direction
+    { const Q = []; for (let i = 0; i < P.length - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)]; for (let k = 0; k < 8; k++) { const t = k / 8, f = q => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t); Q.push([f(0), f(1)]); } } Q.push(P[P.length - 1]); P = Q; }
+    let L = 0; for (let i = 1; i < P.length; i++) L += hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); const n = Math.round(L / 1.5), R = []; let i = 0, acc = 0; for (let k = 0; k <= n; k++) { const w = L * k / n; while (i < P.length - 2) { const l = hyp(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); if (acc + l >= w) break; acc += l; i++; } const l = hyp(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) || 1, f = Math.min(1, (w - acc) / l); R.push([lerp(P[i][0], P[i + 1][0], f), lerp(P[i][1], P[i + 1][1], f), 0, 0]); }
+    R.forEach((p, k) => { const a = R[Math.max(0, k - 1)], b = R[Math.min(n, k + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1; p[2] = -(b[1] - a[1]) / l; p[3] = (b[0] - a[0]) / l; }); R.len = L; return R;
+  },
+  /* routes: open cells of 2 m, and for each goal cell the walking distance from everywhere (made on first use, then kept) */
+  nav(m) {
+    const C = this.C, cx = m.hx * 2 / C, cz = m.hz * 2 / C, id = new Int16Array(cx * cz).fill(-1), P = []; m.cx = cx; m.cz = cz; const old = MAP; MAP = m;
+    const X = i => -m.hx + (i % cx + .5) * C, Z = i => -m.hz + ((i / cx | 0) + .5) * C, post = i => m.posts.reduce((d, p) => Math.min(d, hyp(p[0] - X(i), p[1] - Z(i)) - (p[0] ? 0 : 1.4)), 99), open = i => walkDist(X(i), Z(i)) < -.7 && post(i) > 2.3; // guardians and pagodas are in the way too
+    const start = Math.floor((0 + m.hx) / C) + Math.floor((m.core - 6 + m.hz) / C) * cx, Q = [start]; id[start] = 0; P.push(start); // only what can be reached from the pagoda
+    const nb = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]], ok = (i, a, b) => { const x = i % cx + a, z = (i / cx | 0) + b; if (x < 0 || z < 0 || x >= cx || z >= cz) return -1; const j = x + z * cx; if (!open(j)) return -1; if (a && b && (!open(i + a) || !open(i + b * cx))) return -1; return clearLine(X(i), Z(i), X(j), Z(j), .3) ? j : -1; };
+    while (Q.length) { const i = Q.pop(); for (const [a, b] of nb) { const j = ok(i, a, b); if (j >= 0 && id[j] < 0) { id[j] = P.length; P.push(j); Q.push(j); } } }
+    const n = P.length, G = m.G = { n, x: new Float32Array(n), z: new Float32Array(n), nb: new Int16Array(n * 8).fill(-1), w: new Uint16Array(n * 8), F: new Array(n), id }; P.forEach((i, k) => { G.x[k] = X(i); G.z[k] = Z(i); nb.forEach(([a, b], q) => { const j = ok(i, a, b); if (j >= 0) { G.nb[k * 8 + q] = id[j]; G.w[k * 8 + q] = (a && b ? 28 : 20) * (walkDist(X(j), Z(j)) > -1.6 ? 1.35 : 1) * (post(j) < 3.6 ? 2.5 : 1); } }); });
+    G.near = id.slice(); for (let i = 0; i < id.length; i++) if (id[i] < 0) { const x = X(i), z = Z(i); let b = -1, bs = 1e9; for (let r = 1; r < 40 && (b < 0 || r < 4); r++) for (let a = -r; a <= r; a++) for (let q = -r; q <= r; q++) { if (Math.max(Math.abs(a), Math.abs(q)) !== r) continue; const X0 = i % cx + a, Z0 = (i / cx | 0) + q; if (X0 < 0 || Z0 < 0 || X0 >= cx || Z0 >= cz) continue; const j = id[X0 + Z0 * cx]; if (j < 0) continue; const s = hyp(a, q) * C + (r < 4 && walkDist((x + G.x[j]) / 2, (z + G.z[j]) / 2) > .4 ? 6 : 0); if (s < bs) { bs = s; b = j; } } G.near[i] = b; }
+    MAP = old;
+  },
+};
+let MAP = null; const setMap = (id) => { const m = MAPS.find(m => m.id === id) || MAPS[0]; if (!m.ready) MapKit.build(m); return MAP = m; };
+function tableAt(A, x, z) {
+  const M = MAP; let fx = (x + M.hx) * 2, fz = (z + M.hz) * 2, o = 0; const mx = M.nx - 1.001, mz = M.nz - 1.001; if (fx < 0) { o -= fx; fx = 0; } else if (fx > mx) { o += fx - mx; fx = mx; } if (fz < 0) { o -= fz; fz = 0; } else if (fz > mz) { o += fz - mz; fz = mz; }
+  const i = fx | 0, j = fz | 0, k = i + j * M.nx, u = fx - i, v = fz - j, a = A[k], b = A[k + M.nx]; return (a + (A[k + 1] - a) * u) * (1 - v) + (b + (A[k + M.nx + 1] - b) * u) * v + o * .5;
+}
+const walkDist = (x, z) => tableAt(MAP.walk, x, z), edgeDist = (x, z) => tableAt(MAP.edge, x, z);
+const tallAt = (x, z) => { const i = Math.round((x + MAP.hx) * 2), j = Math.round((z + MAP.hz) * 2); return i >= 0 && j >= 0 && i < MAP.nx && j < MAP.nz && MAP.tall[i + j * MAP.nx] === 1; };
+const halfWidth = (z) => { const f = clamp((z + MAP.hz) * 2, 0, MAP.nz - 1.001), j = f | 0; return Math.max(3, lerp(MAP.hw[j], MAP.hw[j + 1], f - j)); };
+function pathDist(x, z) { let d = 1e9; for (const L of MAP.lanes) for (let i = 0; i < L.length; i += 2) { const j = Math.min(L.length - 1, i + 2); d = Math.min(d, capD(x, z, L[i][0], L[i][1], L[j][0], L[j][1], 0, 0)); } return d; }
+function holeDist(x, z) { let d = 1e9; for (const s of MAP.cuts) d = Math.min(d, shapeDist(s, x, z)); return d; }
+function zoneDist(x, z) { let d = 1e9; for (const s of MAP.area) d = Math.min(d, shapeDist(s, x, z)); return d; }
+/* pull a thing with x and z back onto walkable ground, r metres clear of the edge; true if it was moved */
+function pushIn(o, r) { for (let k = 0; k < 4; k++) { const d = walkDist(o.x, o.z) + r; if (d <= 0) return k > 0; let gx = walkDist(o.x + .25, o.z) - walkDist(o.x - .25, o.z), gz = walkDist(o.x, o.z + .25) - walkDist(o.x, o.z - .25); const l = hyp(gx, gz); if (l < .02) { const c = navCell(o.x, o.z); if (d > .4) { o.x = MAP.G.x[c]; o.z = MAP.G.z[c]; } return true; } o.x -= gx / l * (d + .01); o.z -= gz / l * (d + .01); } return true; }
+/* can something r metres wide go straight from one spot to the other? */
+function clearLine(x0, z0, x1, z1, r) { let dx = x1 - x0, dz = z1 - z0; const L = hyp(dx, dz); if (L < .5) return true; dx /= L; dz /= L; const d0 = -walkDist(x0, z0); let t = 0; while (t < L) { const d = -walkDist(x0 + dx * t, z0 + dz * t); if (t && d < 0 || d < r && (t < .9 ? d < d0 - .03 : t < L - .9)) return false; t += Math.max(.4, d - r); } return true; }
+/* the same, and no guardian or pagoda between them */
+function openLine(x0, z0, x1, z1, r) { for (const p of MAP.posts) if (capD(p[0], p[1], x0, z0, x1, z1, 0, 0) < 2.4 && hyp(p[0] - x0, p[1] - z0) > 3 && hyp(p[0] - x1, p[1] - z1) > 3.4) return false; return clearLine(x0, z0, x1, z1, r); }
+/* nothing tall between two spots */
+function sees(x0, z0, x1, z1) { const dx = x1 - x0, dz = z1 - z0, n = Math.ceil(hyp(dx, dz) * 1.6); for (let i = 1; i < n; i++) if (tallAt(x0 + dx * i / n, z0 + dz * i / n)) return false; return true; }
+function navCell(x, z) { const M = MAP, C = MapKit.C; return M.G.near[clamp((x + M.hx) / C | 0, 0, M.cx - 1) + clamp((z + M.hz) / C | 0, 0, M.cz - 1) * M.cx]; }
+function navField(c) { // walking distance to cell c from every cell, in tenths of a metre
+  const G = MAP.G; if (G.F[c]) return G.F[c]; const D = new Uint16Array(G.n).fill(65535), N = G.n + 1, Q = G.Q ||= new Int16Array(N), on = new Uint8Array(G.n); let h = 0, t = 0; D[c] = 0; Q[t++] = c;
+  while (h !== t) { const i = Q[h]; h = (h + 1) % N; on[i] = 0; const d = D[i]; for (let k = i * 8, e = k + 8; k < e; k++) { const j = G.nb[k]; if (j < 0) continue; const s = d + G.w[k]; if (s < D[j]) { D[j] = s; if (!on[j]) { on[j] = 1; Q[t] = j; t = (t + 1) % N; } } } } return G.F[c] = D;
+}
+/* walking distance in metres between two spots, round corners */
+const walkLen = (x0, z0, x1, z1) => { const d = hyp(x1 - x0, z1 - z0); return d < 3 ? d : Math.max(d, navField(navCell(x1, z1))[navCell(x0, z0)] / 10); };
+/* which way to go from one spot to reach another: sets NAV.x, NAV.z (a unit vector) */
+const NAV = { x: 0, z: 0 };
+function steer(x0, z0, x1, z1) {
+  let tx = x1, tz = z1; if (!openLine(x0, z0, x1, z1, .5)) { const G = MAP.G, F = navField(navCell(x1, z1)); let c = navCell(x0, z0); tx = G.x[c]; tz = G.z[c]; if (hyp(tx - x0, tz - z0) < 1.2) { let b = c; for (let k = 0; k < 8; k++) { const j = G.nb[c * 8 + k]; if (j >= 0 && F[j] < F[b]) b = j; } tx = G.x[b]; tz = G.z[b]; } for (let n = 0; n < 12 && F[c] > 0; n++) { let b = c; for (let k = 0; k < 8; k++) { const j = G.nb[c * 8 + k]; if (j >= 0 && F[j] < F[b]) b = j; } if (b === c) break; c = b; if (n % 2 || F[c] === 0) { if (!openLine(x0, z0, G.x[c], G.z[c], .5)) break; tx = G.x[c]; tz = G.z[c]; } } }
+  const dx = tx - x0, dz = tz - z0, l = hyp(dx, dz) || 1; NAV.x = dx / l; NAV.z = dz / l; return NAV;
+}
+/* the edge of the floor (and of every hole in it) as closed loops of [x, z] points about half a metre apart */
+function mapOutline(A = MAP.edge) {
+  const M = MAP, key = A === M.walk ? 'outW' : 'outE'; if (M[key]) return M[key]; const { nx, nz } = M, S = MapKit.S, P = {}, link = {}, at = (i, j) => A[i + j * nx], cut = (i, j, v) => { const k = i + j * nx + (v ? .5 : 0); if (!P[k]) { const a = at(i, j), b = v ? at(i, j + 1) : at(i + 1, j), f = a / (a - b); P[k] = [(i + (v ? 0 : f)) * S - M.hx, (j + (v ? f : 0)) * S - M.hz]; } return k; };
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = at(i, j) < 0, b = at(i + 1, j) < 0, c = at(i + 1, j + 1) < 0, d = at(i, j + 1) < 0; if (a === b && b === c && c === d) continue; const E = []; if (a !== b) E.push(cut(i, j, 0)); if (b !== c) E.push(cut(i + 1, j, 1)); if (c !== d) E.push(cut(i, j + 1, 0)); if (d !== a) E.push(cut(i, j, 1)); for (let k = 0; k < E.length; k += 2) { (link[E[k]] ||= []).push(E[k + 1]); (link[E[k + 1]] ||= []).push(E[k]); } }
+  const out = [], seen = new Set(); for (const k0 in link) { if (seen.has(+k0)) continue; const L = []; let k = +k0; while (k != null && !seen.has(k)) { seen.add(k); L.push(P[k]); k = link[k].find(q => !seen.has(q)); } if (L.length > 6) out.push(L); } return M[key] = out;
 }
 
 /* Tuning knobs: these set how long a match runs. */
 const TUNE = {
   waveEvery: 15, towerHp: [1750, 2100], coreHp: 3300,
   surgeAt: 150, decreeAt: 300,
-  structMul: (t) => { const K = [[0, .3], [50, .42], [110, .62], [165, 1.12], [200, 2.8], [235, 6.5], [270, 13]]; for (let i = 1; i < K.length; i++) if (t < K[i][0]) return lerp(K[i - 1][1], K[i][1], (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return 13; },
+  structMul: (t) => { const K = [[0, .3], [50, .42], [110, .64], [160, 1.2], [195, 3.6], [225, 7.4], [250, 9.6], [270, 13]]; for (let i = 1; i < K.length; i++) if (t < K[i][0]) return lerp(K[i - 1][1], K[i][1], (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return 13; },
   levelXp: (l) => 55 + 24 * l, maxLevel: 15,
   /* CPU opponents. think = seconds between decisions, err = aim error, dmg / hp = their strength,
      toYou = damage the player takes, focus = how reluctant they are to gang up on the player,
      ally = your CPU team-mates' damage, wall = how fast enemy guardians fall early on (keeps easy
      wins from ending in two minutes). */
   diff: [ // easy, normal, hard
-    { think: .65, err: .45, dmg: .68, hp: .86, dodge: .05, cast: .3, toYou: .68, focus: 6, ally: .88, wall: [.34, .15] },
+    { think: .65, err: .45, dmg: .68, hp: .86, dodge: .05, cast: .3, toYou: .68, focus: 6, ally: .88, wall: [.34, .13], wallT: 205 }, // wallT = when the guardians' early resistance starts to fade
     { think: .48, err: .3, dmg: .8, hp: .93, dodge: .14, cast: .45, toYou: .84, focus: 3, ally: .92, wall: [.62, .36],
-      team: { think: .4, cast: .55, dmg: .86, hp: .98, toYou: .92, ally: .88, wall: [.62, .48] } }, // team games had no resistance at all
-    { think: .3, err: .18, dmg: .89, hp: 1, dodge: .32, cast: .7, toYou: .9, focus: 1, ally: .92, wall: [.9, .8] }],
-  duel: { dragon: 1.36, fan: 1.26, bone: 1.08 }, // the fragile casters get extra health when nobody can stand in front of them
+      team: { think: .36, cast: .6, dmg: .92, hp: 1.03, toYou: .96, ally: .86, wall: [.62, .48] } }, // team games had no resistance at all
+    { think: .3, err: .18, dmg: .89, hp: 1, dodge: .32, cast: .7, toYou: .9, focus: 1, ally: .92, wall: [.9, .8],
+      team: { dmg: .92, hp: 1.02, ally: .9 } }],
+  duel: { dragon: [1.5, 1.25], fan: [1.4, 1.2], bone: [1.4, 1.2] }, // the fragile casters get extra health and power when nobody can stand in front of them
   allySkill: { think: .28, err: .15, dodge: .4, cast: .8 },
+  ride: { after: 3, speed: .9 }, // seconds without a fight before a hero's cloud comes, and how much faster it is
+  shrine: { open: 20, time: 3.5, dmg: .1 }, // opens at, seconds to take a neutral one, damage bonus for each one held
+  boss: { wake: 75, hp: 5600, duel: .5, dmg: 62, dmgT: .32, spd: 3.6, siege: 5.2, tamed: .75, life: 60 }, // tamed = health left when it changes sides, life = seconds it then fights for them
 };
 
 const BOONS = [
@@ -149,17 +237,21 @@ const HEROES = {
 };
 const HERO_IDS = Object.keys(HEROES);
 
+/* how long each condition still lasts on a unit, in seconds. A new one must be added here and in fadeSt */
+const newSt = (o) => Object.assign({ stun: 0, root: 0, slow: 0, air: 0, haste: 0, inv: 0, hide: 0, giant: 0, huge: 0, peach: 0 }, o);
+const fadeSt = (s, dt) => { if (s.stun > 0) s.stun -= dt; if (s.root > 0) s.root -= dt; if (s.slow > 0) s.slow -= dt; if (s.air > 0) s.air -= dt; if (s.haste > 0) s.haste -= dt; if (s.inv > 0) s.inv -= dt; if (s.hide > 0) s.hide -= dt; if (s.giant > 0) s.giant -= dt; if (s.huge > 0) s.huge -= dt; if (s.peach > 0) s.peach -= dt; };
+
 class Sim {
   constructor(o) {
-    this.o = Object.assign({ hero: 'wukong', mode: 3, diff: 1, seed: 1, auto: false, map: 'terrace' }, o); setMap(this.o.map); this.df = Object.assign({}, TUNE.diff[this.o.diff], this.o.mode === 3 ? TUNE.diff[this.o.diff].team : null); this.warn = []; this.ventT = 11; this.stormT = 18; this.storm = 0; this.souls = []; this.webs = (MAP.webs || []).map(w => Object.assign({ up: true, t: 0 }, w)); this.kegs = (MAP.kegs || []).map(k => Object.assign({ up: true, t: 0, fuse: 0 }, k));
+    this.o = Object.assign({ hero: 'wukong', mode: 3, diff: 1, seed: 1, auto: false, map: 'terrace' }, o); setMap(this.o.map); this.df = Object.assign({}, TUNE.diff[this.o.diff], this.o.mode === 3 ? TUNE.diff[this.o.diff].team : null); this.warn = []; this.ventT = 11; this.stormT = 18; this.storm = 0; this.souls = []; this.webs = (MAP.webs || []).map(w => Object.assign({ up: true, t: 0 }, w)); this.shrines = MAP.shrines.map((s, i) => ({ i, x: s.x, z: s.z, r: s.r, own: 2, p: 0, cap: 2, contest: false })); this.held = [0, 0]; this.planT = 1; this.n = 0; this.structs = []; this.kegs = (MAP.kegs || []).map(k => Object.assign({ up: true, t: 0, fuse: 0 }, k));
     this.t = 0; this.units = []; this.projs = []; this.zones = []; this.timers = []; this.ev = []; this.id = 1; this.s = this.o.seed * 7919 + 13;
     this.over = null; this.kills = [0, 0]; this.wardT = [0, 0]; this.waveT = 2.5; this.waveN = 0; this.surged = false;
-    this.peaches = [-1, 1].map(s => ({ x: s * MAP.peach, z: 0, up: false, t: 22 }));
+    this.peaches = MAP.peaches.map(p => ({ x: p.x, z: p.z, up: false, t: 22 }));
     for (const team of [0, 1]) {
-      const f = -fwd(team);
-      MAP.towers.forEach((z, i) => this.struct('tower', team, f * z, i));
-      this.struct('core', team, f * MAP.core, 2);
+      MAP.towers.forEach((p, i) => this.struct('tower', team, ...(team ? MapKit.flip(MAP, p) : p), i));
+      this.struct('core', team, 0, -fwd(team) * MAP.core, 2);
     }
+    { const B = MAP.boss, hp = TUNE.boss.hp * (this.o.mode === 1 ? TUNE.boss.duel : 1); this.boss = this.unit({ kind: 'boss', boss: MAP.id, name: B.name, team: 2, x: B.at[0], z: B.at[1], hx: B.at[0], hz: B.at[1], r: 1.9, hp, max: hp, spd: TUNE.boss.spd, sleep: true, mv: 0, cd: [0, 3, 5], agT: -9, dir: B.dir ?? Math.atan2(-B.at[0], .001) }); }
     const n = this.o.mode, pool = HERO_IDS.filter(h => h !== this.o.hero).sort(() => this.rnd() - .5);
     let picks = this.o.picks || (() => { // even sides: avoid three soft mages together
       const soft = h => HEROES[h].range > 5, A = [this.o.hero], B = [];
@@ -169,26 +261,31 @@ class Sim {
     if (this.o.practice && !this.o.picks) picks = [[this.o.hero], [picks[1][0], ...pool.slice(-2)]];
     picks.forEach((P, team) => P.forEach((h, i) => this.hero(h, team, i, team === 0 && i === 0 && !this.o.auto)));
     this.player = this.units.find(u => u.isPlayer) || this.units.find(u => u.kind === 'hero');
-    if (this.o.practice) { const P = this.player; P.lvl = 9; this.restat(P); P.hp = P.max; P.x = 0; P.z = 8; this.waveT = 1e9; this.units.filter(u => u.kind === 'hero' && u !== P).forEach((u, i) => { u.dummy = { x: (i - 1) * 3.2, z: -1.5 - (i === 1 ? 1.8 : 0) }; u.lvl = 9; this.restat(u); u.hp = u.max; u.x = u.dummy.x; u.z = u.dummy.z; u.dir = 0; }); }
+    if (this.o.practice) { const P = this.player; P.lvl = 9; this.restat(P); P.hp = P.max; const L = MAP.lanes[0], mid = L.length >> 1, at = (k, s) => { const p = L[mid + k], o = { x: p[0] + p[2] * s, z: p[1] + p[3] * s }; pushIn(o, .8); return o; }; Object.assign(P, at(-5, 0)); P.dir = Math.atan2(L[mid][0] - P.x, L[mid][1] - P.z); this.boss.wakeT = 4; this.waveT = 1e9; this.units.filter(u => u.kind === 'hero' && u !== P).forEach((u, i) => { u.dummy = at(i === 1 ? 2 : 1, (i - 1) * 3); u.dummy.dir = Math.atan2(P.x - u.dummy.x, P.z - u.dummy.z); u.lvl = 9; this.restat(u); u.hp = u.max; u.x = u.dummy.x; u.z = u.dummy.z; u.dir = u.dummy.dir; }); }
+    for (const u of this.units) if (u.kind === 'hero') pushIn(u, .5);
   }
   rnd() { this.s = (this.s * 1664525 + 1013904223) >>> 0; return this.s / 4294967296; }
   emit(type, o) { this.ev.push(Object.assign({ type }, o)); }
   after(t, fn) { this.timers.push({ t, fn }); }
   unit(o) {
     const u = Object.assign({
-      id: this.id++, x: 0, z: 0, y: 0, dir: 0, r: .55, hp: 100, max: 100, dr: 0, spd: 5, st: {}, slowA: 0, hasteA: 0, sh: 0, shT: 0, kx: 0, kz: 0, act: null, atkCd: 0, combo: 0, comboT: 0, dead: false, dots: [], moving: 0, scale: 1, dmgT: -9
+      /* every field any unit ever has, in one order: the engine then treats all units alike, which halves the cost of a step */
+      kind: undefined, team: 0, hid: undefined, D: undefined, owner: undefined, slot: undefined, isPlayer: undefined, you: undefined, lvl: undefined, xp: undefined, res: undefined, cds: undefined, dodgeCd: undefined, maxB: undefined, powB: undefined, atkB: undefined, spdB: undefined, cdB: undefined, ls: undefined, burn: undefined, asB: undefined, siege: undefined, boons: undefined, offers: undefined, cmd: undefined, ai: undefined, k: undefined, d: undefined, as: undefined, stoneT: undefined, dmgDone: undefined, dmgMul: undefined, skill: undefined, ride: undefined, still: undefined, actT: undefined,
+      tier: undefined, heat: undefined, at: undefined, mt: undefined, big: undefined, late: undefined, atk: undefined, range: undefined, lane: undefined, pi: undefined, lost: undefined, off: undefined, nx: undefined, nz: undefined, life: undefined, decoy: undefined, boss: undefined, name: undefined, hx: undefined, hz: undefined, sleep: undefined, mv: undefined, cd: undefined, agT: undefined, byT: undefined, wakeT: undefined,
+      tgt: undefined, rt: undefined, casting: undefined, dash: undefined, deadT: undefined, respawn: undefined, atkSlow: undefined, ix: undefined, iz: undefined, swim: undefined, bush: undefined, shown: undefined, veil: undefined, padT: undefined, dummy: undefined, home: undefined, px: undefined, pz: undefined, ox: undefined, oz: undefined, airD: undefined, lastBy: undefined, lastHero: undefined, lastHeroT: undefined, assist: undefined, agg: undefined,
+      id: this.id++, x: 0, z: 0, y: 0, dir: 0, r: .55, hp: 100, max: 100, dr: 0, spd: 5, st: newSt(), slowA: 0, hasteA: 0, sh: 0, shT: 0, kx: 0, kz: 0, act: null, atkCd: 0, combo: 0, comboT: 0, dead: false, dots: [], moving: 0, scale: 1, dmgT: -9
     }, o); this.units.push(u); return u;
   }
-  struct(kind, team, z, tier) {
+  struct(kind, team, x, z, tier) {
     const hp = kind === 'core' ? TUNE.coreHp : TUNE.towerHp[1 - tier > 0 ? 0 : 1];
-    this.unit({ kind, team, x: 0, z, tier, r: kind === 'core' ? 2.9 : 1.55, hp, max: hp, dir: team === 0 ? Math.PI : 0, heat: 0 });
+    const u = this.unit({ kind, team, x, z, tier, r: kind === 'core' ? 2.9 : 1.55, hp, max: hp, dir: team === 0 ? Math.PI : 0, heat: 0 }); u.at = this.lanePos(u); this.structs.push(u);
   }
   hero(id, team, slot, isPlayer) {
     const D = HEROES[id], a = -fwd(team);
     const u = this.unit({
       kind: 'hero', hid: id, D, team, slot, isPlayer, lvl: 1, xp: 0, res: D.res === 'spirit' ? 30 : 100, cds: [0, 0, 0, 0], dodgeCd: 0, x: (slot - 1) * 3 * (this.o.mode > 1 ? 1 : 0), z: a * (MAP.core - 5), dir: team ? 0 : Math.PI, r: .6,
-      maxB: 1, powB: 1, atkB: 1, spdB: 1, cdB: 0, ls: 0, burn: 0, asB: 0, siege: 1, dr: D.dr || 0, boons: [], offers: [], cmd: { mx: 0, mz: 0, ax: 0, az: a * -1, ad: 6, atk: false, cast: -1, dodge: false }, ai: { t: this.rnd() * .3, mode: 'push' }, k: 0, d: 0, as: 0, stoneT: 0, dmgDone: 0,
-      you: team === 0 && slot === 0, dmgMul: team === 1 ? this.df.dmg : slot === 0 ? 1 : this.df.ally, skill: team === 1 ? this.df : slot === 0 && this.o.bot || TUNE.allySkill, maxB: (team === 1 ? this.df.hp : 1) * (this.o.mode === 1 && TUNE.duel[id] || 1)
+      maxB: 1, powB: 1, atkB: 1, spdB: 1, cdB: 0, ls: 0, burn: 0, asB: 0, siege: 1, dr: D.dr || 0, boons: [], offers: [], cmd: { mx: 0, mz: 0, ax: 0, az: a * -1, ad: 6, atk: false, cast: -1, dodge: false }, ai: { t: this.rnd() * .3, mode: 'push' }, k: 0, d: 0, as: 0, stoneT: 0, dmgDone: 0, ride: 0, actT: -9,
+      you: team === 0 && slot === 0, dmgMul: (team === 1 ? this.df.dmg : slot === 0 ? 1 : this.df.ally) * (this.o.mode === 1 && TUNE.duel[id] ? TUNE.duel[id][1] : 1), skill: team === 1 ? this.df : slot === 0 && this.o.bot || TUNE.allySkill, maxB: (team === 1 ? this.df.hp : 1) * (this.o.mode === 1 && TUNE.duel[id] ? TUNE.duel[id][0] : 1)
     });
     this.restat(u); u.hp = u.max; return u;
   }
@@ -197,30 +294,31 @@ class Sim {
   atkd(u) { return (u.D.atk + u.D.atkL * (u.lvl - 1)) * u.atkB * u.dmgMul * (u.st.peach ? 1.2 : 1) * (u.st.giant ? 1.4 : 1); }
 
   /* ---------- queries and damage ---------- */
-  foes(u, f) { return this.units.filter(e => !e.dead && e.team !== u.team && (!f || f(e))); }
-  attackable(e) { if (e.kind !== 'tower' && e.kind !== 'core') return true; return !this.units.some(o => !o.dead && o.team === e.team && (o.kind === 'tower') && o.tier < e.tier); }
+  foes(u, f) { return this.units.filter(e => !e.dead && e.team !== u.team && !e.sleep && (!f || f(e))); }
+  attackable(e) { if (e.sleep) return false; if (e.kind !== 'tower' && e.kind !== 'core') return true; return !this.units.some(o => !o.dead && o.team === e.team && (o.kind === 'tower') && o.tier < e.tier); }
   hurt(src, e, amt, o = {}) {
-    if (!e || e.dead || this.over) return 0;
+    if (!e || e.dead || e.sleep || this.over) return 0;
     const S = src && (src.owner || src), str = e.kind === 'tower' || e.kind === 'core';
     if (e.st.inv > 0) { this.emit('txt', { x: e.x, z: e.z, y: 2.4, s: 'Immune', c: '#ffe9a8', to: e.id }); return 0; }
     if (str) {
       if (!this.attackable(e)) { if (S && S.isPlayer) this.emit('txt', { x: e.x, z: e.z, y: 4, s: 'Warded', c: '#cfd8e6', to: e.id }); return 0; }
-      amt *= TUNE.structMul(this.t) * (e.team === 1 ? lerp(this.df.wall[this.o.mode === 1 ? 0 : 1], 1, clamp((this.t - 175) / 50, 0, 1)) : 1) * (this.o.mode === 1 ? 1.35 : 1) * (this.t < (this.wardT[e.team] || 0) ? .35 : 1) * (o.ab ? .5 : 1) * (S && S.siege || 1);
-      if (!this.units.some(m => !m.dead && m.team !== e.team && m.kind === 'minion' && dist(m, e) < 11)) amt *= .45;
+      amt *= TUNE.structMul(this.t) * (e.team === 1 ? lerp(this.df.wall[this.o.mode === 1 ? 0 : 1], 1, clamp((this.t - (this.df.wallT || 175)) / 50, 0, 1)) : 1) * (this.o.mode === 1 ? 1.35 : 1) * (this.t < (this.wardT[e.team] || 0) ? .35 : 1) * (o.ab ? .5 : 1) * (S && S.siege || 1);
+      if (!this.units.some(m => !m.dead && m.team !== e.team && (m.kind === 'minion' || m.kind === 'boss') && dist(m, e) < 11)) amt *= .45;
     }
+    if (S && S.team < 2) amt *= 1 + TUNE.shrine.dmg * this.held[S.team];
     if (src && src.kind === 'minion' && e.kind === 'hero') amt *= .7;
     if (e.you) amt *= this.df.toYou;
     let dr = e.dr; if (e.hid === 'sha') dr = 1 - (1 - dr) * (1 - .25 * e.res / 100);
     amt *= 1 - dr;
     if (S && S.D && o.crit !== false && !o.ab && !o.dot && this.rnd() < .12) { amt *= 1.6; o.isCrit = true; }
     let left = amt; if (e.sh > 0) { const a = Math.min(e.sh, left); e.sh -= a; left -= a; }
-    e.hp -= left; e.dmgT = this.t; e.lastBy = S || e.lastBy; if (S && S.kind === 'hero') { e.lastHero = S; e.lastHeroT = this.t; S.dmgDone += amt; if (e.kind === 'hero') { S.agg = this.t; (e.assist ||= {})[S.id] = this.t; } }
+    e.hp -= left; e.dmgT = this.t; e.lastBy = S || e.lastBy; if (e.kind === 'boss' && S && S.team < 2) { e.agT = this.t; e.byT = S.team; } if (S && S.kind === 'hero') { if (!o.dot) S.actT = this.t; e.lastHero = S; e.lastHeroT = this.t; S.dmgDone += amt; if (e.kind === 'hero') { S.agg = this.t; (e.assist ||= {})[S.id] = this.t; } }
     if (S && S.ls && !str && S.kind === 'hero') this.heal(S, amt * S.ls * (e.kind === 'hero' ? 1 : .5), true);
     if (o.heal && S && !str) this.heal(S, amt * o.heal);
     this.emit('dmg', { x: e.x, z: e.z, to: e.id, from: S ? S.id : 0, n: amt, crit: o.isCrit, dot: o.dot, k: e.kind });
     if (S && S.D && S.hid === 'fan' && o.ab && e.kind === 'hero') this.haste(S, .2, 1.6);
     if (e.hid === 'wukong' && !e.owner && e.hp < e.max * .3 && e.hp > 0 && this.t > e.stoneT) { e.stoneT = this.t + 35; this.shield(e, e.max * .22, 4); this.emit('fx', { n: 'stone', u: e.id }); }
-    if (e.hp <= 0) this.kill(e, S);
+    if (e.hp <= 0) { if (e.kind === 'boss' && e.team === 2) this.tame(e, S); else this.kill(e, S); }
     return amt;
   }
   heal(u, n, quiet) { if (u.dead) return; const b = u.hp; u.hp = Math.min(u.max, u.hp + n); if (!quiet && u.hp - b > 8) this.emit('heal', { x: u.x, z: u.z, to: u.id, n: u.hp - b }); }
@@ -228,22 +326,26 @@ class Sim {
   haste(u, a, t) { u.st.haste = Math.max(u.st.haste || 0, t); u.hasteA = a; }
   status(src, e, o) {
     if (e.dead || e.kind === 'tower' || e.kind === 'core' || e.st.inv > 0) return;
+    if (e.kind === 'boss') { if (o.slow) { e.st.slow = Math.max(e.st.slow || 0, o.slowT || 1.5); e.slowA = Math.max(e.slowA, o.slow * .4); } if (o.burn) e.dots.push({ src, dps: o.burn, t: o.burnT || 3, tick: 0 }); return; } // too big to shove or stun
     const ten = e.st.giant ? .4 : 1;
     if (o.stun) { e.st.stun = Math.max(e.st.stun || 0, o.stun * ten); e.casting = null; }
     if (o.root) e.st.root = Math.max(e.st.root || 0, o.root * ten);
     if (o.slow) { e.st.slow = Math.max(e.st.slow || 0, o.slowT || 1.5); e.slowA = Math.max(e.st.slow > 0 ? e.slowA : 0, o.slow); }
     if (o.air) { e.st.stun = Math.max(e.st.stun || 0, o.air * ten); e.st.air = o.air * ten; e.airD = o.air * ten; }
-    if (o.kb && src) { let dx = e.x - (o.kx ?? src.x), dz = e.z - (o.kz ?? src.z); if (o.kd != null) { dx = Math.sin(o.kd); dz = Math.cos(o.kd); } const l = Math.hypot(dx, dz) || 1; e.kx = dx / l * o.kb * 5 * ten; e.kz = dz / l * o.kb * 5 * ten; }
-    if (o.pull && src) { const dx = src.x - e.x, dz = src.z - e.z, l = Math.hypot(dx, dz) || 1, k = Math.max(0, l - 1.6) * ten; e.kx = dx / l * k * 5; e.kz = dz / l * k * 5; }
+    if (o.kb && src) { let dx = e.x - (o.kx ?? src.x), dz = e.z - (o.kz ?? src.z); if (o.kd != null) { dx = Math.sin(o.kd); dz = Math.cos(o.kd); } const l = hyp(dx, dz) || 1; e.kx = dx / l * o.kb * 5 * ten; e.kz = dz / l * o.kb * 5 * ten; }
+    if (o.pull && src) { const dx = src.x - e.x, dz = src.z - e.z, l = hyp(dx, dz) || 1, k = Math.max(0, l - 1.6) * ten; e.kx = dx / l * k * 5; e.kz = dz / l * k * 5; }
     if (o.burn) e.dots.push({ src, dps: o.burn, t: o.burnT || 3, tick: 0 });
   }
   hit(src, e, o) { const a = o.dmg ? this.hurt(src, e, o.dmg, o) : 0; if (!e.dead) this.status(src, e, o); this.emit('hit', { x: e.x, z: e.z, to: e.id, look: o.look || (src && src.hid), big: o.big }); return a; }
-  circle(u, x, z, r, o) { let n = 0; for (const e of this.foes(u)) if (Math.hypot(e.x - x, e.z - z) < r + e.r) { this.hit(u, e, o); n++; } return n; }
+  circle(u, x, z, r, o) { let n = 0; for (const e of this.foes(u)) if (hyp(e.x - x, e.z - z) < r + e.r) { this.hit(u, e, o); n++; } return n; }
   cone(u, d, range, half, o) { let n = 0; for (const e of this.foes(u)) { const D = dist(u, e); if (D < range + e.r && (D < 1.2 + e.r || Math.abs(angDiff(Math.atan2(e.x - u.x, e.z - u.z), d)) < half + e.r / Math.max(1, D))) { this.hit(u, e, o); n++; } } return n; }
   line(u, d, len, w, o) { const sx = Math.sin(d), sz = Math.cos(d); let n = 0; for (const e of this.foes(u)) { const dx = e.x - u.x, dz = e.z - u.z, a = dx * sx + dz * sz, b = Math.abs(dx * sz - dz * sx); if (a > -.6 && a < len + e.r && b < w / 2 + e.r) { this.hit(u, e, typeof o === 'function' ? o(e, a) : o); n++; } } return n; }
   proj(o) { if (this.storm && !o.sure && o.look !== 'flood' && o.look !== 'dragonhit') o.range = Math.min(o.range ?? 12, 6.5); this.projs.push(Object.assign({ id: this.id++, hit: new Set(), trav: 0, spd: 20, range: 12, r: .4, y: 1.2 }, o)); }
   zone(o) { const z = Object.assign({ id: this.id++, t: 0, dur: 3, tick: .5, tk: 0, r: 3 }, o); this.zones.push(z); this.emit('zone', { z }); return z; }
-  dash(u, d, dd, spd, o = {}) { u.dash = Object.assign({ sx: Math.sin(d), sz: Math.cos(d), spd, t: 0, dur: dd / spd, hit: new Set(), h: 0 }, o); }
+  dash(u, d, dd, spd, o = {}) {
+    if (o.h) { const T = this.landing(u, d, dd); if (T !== dd) { spd *= T / dd; dd = T; } } u.dash = Object.assign({ sx: Math.sin(d), sz: Math.cos(d), spd, t: 0, dur: dd / spd, hit: new Set(), h: 0 }, o); }
+  /* how far a leap in direction d should go so that it comes down on solid ground */
+  landing(u, d, dd) { const S = Math.sin(d), C = Math.cos(d), ok = l => walkDist(u.x + S * l, u.z + C * l) < -.4; if (ok(dd)) return dd; for (let k = 1; k < 24; k++) { if (dd - k * .5 > 0 && ok(dd - k * .5)) return dd - k * .5; if (k < 8 && ok(dd + k * .5)) return dd + k * .5; } return .5; }
 
   kill(e, S) {
     e.dead = true; e.hp = 0; e.deadT = this.t; e.casting = null; e.dash = null; this.emit('death', { u: e, by: S });
@@ -253,9 +355,10 @@ class Sim {
     if (e.kind === 'hero') {
       const K = S && S.kind === 'hero' ? S : (e.lastHero && this.t - e.lastHeroT < 8 ? e.lastHero : null);
       this.kills[other(e.team)]++; e.d++; if (K) { K.k++; this.xp(K, 60); for (const id in e.assist || {}) if (+id !== K.id && this.t - e.assist[id] < 8) { const a = this.units.find(h => h.id === +id); if (a) a.as++; } }
-      e.assist = {}; e.lastHero = null; e.lastHeroT = -99; giveXp(80 + 8 * e.lvl); e.respawn = 3.5 + e.lvl * .65; if (MAP.gim === 'souls') this.souls.push({ id: this.id++, x: clamp(e.x, -halfWidth(e.z) + 1, halfWidth(e.z) - 1), z: e.z, u: e, t: 9 }); e.st = {}; e.dots = []; e.sh = 0; e.scale = 1; this.emit('kill', { e, by: K || S });
+      e.assist = {}; e.lastHero = null; e.lastHeroT = -99; giveXp(80 + 8 * e.lvl); e.respawn = 3.5 + e.lvl * .65; if (MAP.gim === 'souls') { const q = { id: this.id++, x: e.x, z: e.z, u: e, t: 9 }; pushIn(q, 1); this.souls.push(q); } e.st = newSt(); e.dots = []; e.sh = 0; e.scale = 1; this.emit('kill', { e, by: K || S });
     }
     if (e.kind === 'tower') { this.units.forEach(h => h.kind === 'hero' && h.team !== e.team && this.xp(h, 90)); if (this.t < 210) this.wardT[e.team] = this.t + 25; this.emit('tower', { team: e.team, tier: e.tier }); } // the rest are warded briefly, so one won fight is not the whole match
+    if (e.kind === 'boss') { giveXp(120); this.emit('bossdown', { u: e, by: S }); }
     if (e.kind === 'core') this.finish(other(e.team), 'core');
   }
   finish(team, why) { if (this.over) return; this.over = { team, why, t: this.t }; this.emit('over', { team, why }); }
@@ -276,14 +379,14 @@ class Sim {
   bestTarget(u, range, dir, half) {
     if (this.storm) range = Math.min(range, 6);
     let best = null, bs = 1e9; for (const e of this.foes(u)) {
-      const d = dist(u, e) - e.r; if (d > range || !this.attackable(e) || this.unseen(e)) continue; const a = dir == null ? 0 : Math.abs(angDiff(Math.atan2(e.x - u.x, e.z - u.z), dir)); if (dir != null && a > half) continue;
-      const s = d + a * 2.5 + (e.kind === 'hero' ? -3 : e.kind === 'pet' ? 1 : e.kind === 'minion' ? 0 : -1); if (s < bs) { bs = s; best = e; }
+      const d = dist(u, e) - e.r; if (d > range || !this.attackable(e) || this.unseen(e) || u.D && u.D.range > 5 && d > 2 && !sees(u.x, u.z, e.x, e.z)) continue; const a = dir == null ? 0 : Math.abs(angDiff(Math.atan2(e.x - u.x, e.z - u.z), dir)); if (dir != null && a > half) continue;
+      const s = d + a * 2.5 + (e.kind === 'hero' ? -3 : e.kind === 'pet' ? 1 : e.kind === 'minion' ? 0 : e.kind === 'boss' ? 0 : -1); if (s < bs) { bs = s; best = e; }
     } return best;
   }
   attack(u) {
     const D = u.D, melee = D.range < 5, c = u.cmd, aim = Math.atan2(c.ax, c.az), g = u.st.giant > 0, range = Math.min(D.range, this.storm ? 6 : 99) * (g ? 1.5 : 1);
     let T = (c.tid && this.units.find(e => e.id === c.tid && !e.dead && dist(u, e) - e.r < range + (D.lunge || 0) + .5)) || this.bestTarget(u, range + (D.lunge || 0), c.free ? null : aim, 1.1);
-    const dir = T ? Math.atan2(T.x - u.x, T.z - u.z) : aim; u.dir = dir;
+    const dir = T ? Math.atan2(T.x - u.x, T.z - u.z) : aim; u.dir = dir; u.actT = this.t;
     const step = u.combo % 3; u.combo++; u.comboT = 1.6; const fin = step === 2;
     let spd = 1 + u.asB; if (u.hid === 'bull') spd *= 1 + .45 * (1 - u.hp / u.max); const per = D.as / spd * (fin && melee ? 1.35 : 1); u.atkCd = per; u.act = { n: 'atk' + step, t: 0, d: Math.max(.26, per * 1.05) }; u.atkSlow = per * .7;
     if (melee) {
@@ -302,7 +405,7 @@ class Sim {
     } else this.after(per * .3, () => {
       if (u.dead || u.st.stun > 0) return; const o = { dmg: this.atkd(u), look: D.shot };
       if (u.burn) { o.burn = 9 * u.burn * this.pow(u); o.burnT = 2.5; }
-      this.proj({ src: u, team: u.team, x: u.x + Math.sin(u.dir) * .7, z: u.z + Math.cos(u.dir) * .7, dir: u.dir, spd: 24, range: range + 2.5, look: D.shot, home: T, r: .35, o, splash: u.hid === 'dragon' && fin ? 2.4 : 0, basic: true });
+      this.proj({ src: u, team: u.team, x: u.x + Math.sin(u.dir) * .7, z: u.z + Math.cos(u.dir) * .7, dir: u.dir, spd: 24, range: range + 2.5, look: D.shot, home: T, r: .35, o, cover: 1, splash: u.hid === 'dragon' && fin ? 2.4 : 0, basic: true });
       this.emit('shoot', { u: u.id, look: D.shot });
     });
   }
@@ -312,24 +415,24 @@ class Sim {
   cast(u, i) {
     if (this.canCast(u, i)) return false; const a = u.D.ab[i], c = u.cmd; let d = Math.atan2(c.ax, c.az), ad = clamp(c.ad ?? a.range, 1.5, a.range || 1);
     if (a.aim === 'dash' && u.st.root > 0) return false;
-    u.res -= a.cost; u.cds[i] = a.cd / (1 + u.cdB); if (a.aim !== 'self') u.dir = d;
+    u.actT = this.t; u.res -= a.cost; u.cds[i] = a.cd / (1 + u.cdB); if (a.aim !== 'self') u.dir = d;
     u.act = { n: 'ab' + i, t: 0, d: a.dur }; u.casting = { i, t: a.wind, d, ad, x: u.x + Math.sin(d) * ad, z: u.z + Math.cos(d) * ad }; this.emit('cast', { u: u.id, i }); if (a.wind <= 0) this.fire(u); return true;
   }
   fire(u) {
     const c = u.casting; u.casting = null; if (!c || u.dead) return; const { i, d } = c, a = u.D.ab[i], p = this.pow(u), F = (n, o = {}) => this.emit('fx', Object.assign({ n, u: u.id, x: u.x, z: u.z, d, team: u.team }, o)), ab = true;
-    let { x, z } = c; const hw = halfWidth(z); x = clamp(x, -hw, hw);
+    pushIn(c, 0); const { x, z } = c;
     const AB = {
       wukong: [
         () => { F('pillar', { len: a.range }); this.line(u, d, a.range, a.width, { dmg: 105 * p, kb: 2.6, kd: d, ab, big: 1 }); },
         () => { F('hair'); for (let k = -1; k < 2; k++) { const s = d + k * 1.5; this.unit({ kind: 'pet', hid: 'wukong', D: u.D, owner: u, team: u.team, lvl: u.lvl, life: 7, x: u.x + Math.sin(s) * 1.8, z: u.z + Math.cos(s) * 1.8, dir: d, hp: u.max * .22, max: u.max * .22, spd: 7.4, r: .5, atk: this.atkd(u) * .34, res: 0, boons: [] }); } },
-        () => { const D = Math.max(2, Math.hypot(x - u.x, z - u.z)); this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .55, { h: 4.2, inv: false, cloud: 1, end: () => { F('slam', { x: u.x, z: u.z, r: a.radius, c: '#ffd76a' }); this.circle(u, u.x, u.z, a.radius, { dmg: 95 * p, slow: .4, slowT: 1.6, ab, big: 1 }); } }); },
-        () => { F('giant'); u.st.giant = 7; this.shield(u, u.max * .32, 7); this.circle(u, u.x, u.z, 4, { dmg: 40 * p, kb: 1.2, ab }); const o = { x: u.x, z: u.z, team: u.team, owner: u, D: u.D, r: 0 }; F('seapillar', { len: a.range, w: a.width }); this.after(.62, () => { const L = this.line(Object.assign(Object.create(u), { x: o.x, z: o.z, owner: u }), d, a.range, a.width, { dmg: 150 * p, air: .7, ab, big: 1, look: 'wukong' }); }); }],
+        () => { const D = Math.max(2, hyp(x - u.x, z - u.z)); this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .55, { h: 4.2, inv: false, cloud: 1, end: () => { F('slam', { x: u.x, z: u.z, r: a.radius, c: '#ffd76a' }); this.circle(u, u.x, u.z, a.radius, { dmg: 95 * p, slow: .4, slowT: 1.6, ab, big: 1 }); } }); },
+        () => { F('giant'); u.st.giant = 7; this.shield(u, u.max * .32, 7); this.circle(u, u.x, u.z, 4, { dmg: 40 * p, kb: 1.2, ab }); const o = { x: u.x, z: u.z, team: u.team, owner: u, D: u.D, r: 0 }; F('seapillar', { len: a.range, w: a.width }); this.after(.62, () => { this.line(o, d, a.range, a.width, { dmg: 150 * p, air: .7, ab, big: 1, look: 'wukong' }); }); }],
       tang: [
         () => { F('vajra'); this.dash(u, d, a.range, 34, { w: a.width, o: { dmg: 62 * p, ab, look: 'tang' }, ghost: 1 }); },
         () => { F('wheel', { r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 40 * p, pull: 1, slow: .5, slowT: .8, ab }); const X = u.x + Math.sin(d) * 1.1, Z = u.z + Math.cos(d) * 1.1; F('palm', { x: X, z: Z, r: 4.3 }); this.after(.4, () => { this.circle(u, X, Z, 4.3, { dmg: 82 * p, stun: .3, ab, big: 1, look: 'tang' }); }); },
-        () => { F('bell'); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 17, range: a.range, r: a.width / 2, look: 'peal', pierce: 1, o: { dmg: 120 * p, kb: .8, kd: d, ab, big: 1 } }); },
+        () => { F('bell'); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 17, cover: 1, range: a.range, r: a.width / 2, look: 'peal', pierce: 1, o: { dmg: 120 * p, kb: .8, kd: d, ab, big: 1 } }); },
         () => { u.st.inv = 2.35; u.st.hide = 2.3; F('mark', { x, z, r: a.radius, t: .42, foe: 1 }); F('greatbell', { x, z, r: a.radius }); const live = () => !this.over; this.after(.42, () => { this.circle(u, x, z, a.radius, { dmg: 70 * p, stun: .7, ab, big: 1, look: 'tang' }); });
-          this.after(1.62, () => live() && F('palm', { x, z, r: a.radius + 1.5, great: 1 })); for (let k = 0; k < 9; k++) this.after(.62 + k * .18 - (k === 8 ? .02 : 0), () => { if (!live()) return; const s = d + k * 2.4, last = k === 8; u.x = clamp(x + Math.sin(s) * 2.9, -halfWidth(z) + .5, halfWidth(z) - .5); u.z = z + Math.cos(s) * 2.9; u.dir = s + Math.PI; F('toll', { x, z, sx: u.x, sz: u.z, d: u.dir, k, r: a.radius }); this.circle(u, x, z, a.radius + (last ? 1.5 : 0), last ? { dmg: 120 * p, kb: 3, air: .5, ab, big: 1, look: 'tang' } : { dmg: 27 * p, slow: .45, slowT: .4, ab, look: 'tang' }); }); }],
+          this.after(1.62, () => live() && F('palm', { x, z, r: a.radius + 1.5, great: 1 })); for (let k = 0; k < 9; k++) this.after(.62 + k * .18 - (k === 8 ? .02 : 0), () => { if (!live()) return; const s = d + k * 2.4, last = k === 8; u.x = x + Math.sin(s) * 2.9; u.z = z + Math.cos(s) * 2.9; pushIn(u, .5); u.dir = s + Math.PI; F('toll', { x, z, sx: u.x, sz: u.z, d: u.dir, k, r: a.radius }); this.circle(u, x, z, a.radius + (last ? 1.5 : 0), last ? { dmg: 120 * p, kb: 3, air: .5, ab, big: 1, look: 'tang' } : { dmg: 27 * p, slow: .45, slowT: .4, ab, look: 'tang' }); }); }],
       sha: [
         () => { this.zone({ src: u, team: u.team, follow: u, look: 'skulls', r: a.radius, dur: 5, tick: .5, o: { dmg: 26 * p, ab, slow: .15, slowT: .6 } }); },
         () => { this.zone({ src: u, team: u.team, x, z, look: 'sand', r: a.radius, dur: 3, tick: .5, o: { dmg: 20 * p, ab, slow: .5, slowT: .7 }, end: (Z) => { F('sandend', { x: Z.x, z: Z.z, r: a.radius }); this.circle(u, Z.x, Z.z, a.radius, { dmg: 40 * p, root: 1.1, ab }); } }); },
@@ -339,15 +442,15 @@ class Sim {
         () => { F('rake', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 95 * p, pull: 1, slow: .35, slowT: 1.4, ab, big: 1 }); },
         () => { F('feast'); this.shield(u, u.max * .16, 4); for (let k = 0; k < 5; k++) this.after(k * .4, () => this.heal(u, u.max * .055)); },
         () => { F('charge'); this.dash(u, d, a.range, 18, { w: a.width, o: { dmg: 90 * p, stun: .7, kb: 1.6, ab, big: 1 }, dust: 1 }); },
-        () => { const D = Math.max(2, Math.hypot(x - u.x, z - u.z)); F('mark', { x, z, r: a.radius, t: .9, foe: 1 }); u.st.inv = .75; u.st.huge = 1.15; this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .9, { h: 10, end: () => { F('belly', { x: u.x, z: u.z, r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 215 * p, stun: 1.4, ab, big: 1 }); } }); }],
+        () => { const D = Math.max(2, hyp(x - u.x, z - u.z)); F('mark', { x, z, r: a.radius, t: .9, foe: 1 }); u.st.inv = .75; u.st.huge = 1.15; this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .9, { h: 10, end: () => { F('belly', { x: u.x, z: u.z, r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 215 * p, stun: 1.4, ab, big: 1 }); } }); }],
       dragon: [
-        () => this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 28, range: a.range, r: a.width / 2, look: 'lance', pierce: 1, o: { dmg: 106 * p, slow: .4, slowT: 1.6, ab, big: 1 } }),
+        () => this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 28, cover: 1, range: a.range, r: a.width / 2, look: 'lance', pierce: 1, o: { dmg: 106 * p, slow: .4, slowT: 1.6, ab, big: 1 } }),
         () => this.zone({ src: u, team: u.team, x, z, look: 'rain', r: a.radius, dur: 2.4, tick: .4, o: { dmg: 34 * p, slow: .25, slowT: .6, ab } }),
         () => { F('steed'); this.haste(u, .4, 2.6); this.dash(u, d, a.range, 24, { w: a.width, o: { dmg: 45 * p, ab }, water: 1 }); },
         () => { F('truedragon', { len: a.range, w: a.width }); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 24, range: a.range, r: a.width / 2, look: 'dragonhit', pierce: 1, hidden: 1, o: { dmg: 235 * p, slow: .5, slowT: 2, air: .5, ab, big: 1 } }); }],
       fan: [
         () => { F('gust', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 104 * p, kb: 3.8, slow: .2, slowT: 1, ab, big: 1 }); },
-        () => this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 9, range: a.range, r: a.width / 2, look: 'twister', pierce: 1, o: { dmg: 98 * p, air: .85, ab, big: 1 } }),
+        () => this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 9, cover: 1, range: a.range, r: a.width / 2, look: 'twister', pierce: 1, o: { dmg: 98 * p, air: .85, ab, big: 1 } }),
         () => { F('leaf'); this.haste(u, .25, 1.5); this.dash(u, d, a.range, 19, { h: 1.4, w: a.width, o: { dmg: 50 * p, ab }, leaf: 1 }); },
         () => { F('tempest', { r: a.range, half: a.angle }); for (let k = 0; k < 4; k++) this.after(k * .22, () => { if (u.dead) return; F('fanbeat', { r: a.range, half: a.angle, k }); this.cone(u, d, a.range, a.angle, { dmg: 78 * p, kb: 2.6, kd: d, slow: .4, slowT: 1.2, ab, big: k === 3 }); }); }],
       bull: [
@@ -357,7 +460,7 @@ class Sim {
         () => { F('mark', { x, z, r: a.radius, t: .55, foe: 1 }); this.after(.55, () => { F('volcano', { x, z, r: a.radius }); this.circle(u, x, z, a.radius, { dmg: 165 * p, air: .7, ab, big: 1, look: 'fire' }); this.zone({ src: u, team: u.team, x, z, look: 'fire', r: a.radius, dur: 4, tick: .5, o: { dmg: 24 * p, slow: .2, slowT: .6, ab, look: 'fire' } }); }); }],
       bone: [
         () => { F('spikes', { len: a.range }); this.line(u, d, a.range, a.width, { dmg: 95 * p, root: .9, ab, big: 1 }); },
-        () => { const T = this.bestTarget(u, a.range, d, 1.2); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 15, range: a.range + 5, r: .7, look: 'skull', home: T && T.kind !== 'tower' && T.kind !== 'core' ? T : null, turn: 9, o: { dmg: 120 * p, heal: .6, ab, big: 1 } }); },
+        () => { const T = this.bestTarget(u, a.range, d, 1.2); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 15, cover: 1, range: a.range + 5, r: .7, look: 'skull', home: T && T.kind !== 'tower' && T.kind !== 'core' ? T : null, turn: 9, o: { dmg: 120 * p, heal: .6, ab, big: 1 } }); },
         () => { F('disguise'); this.unit({ kind: 'pet', hid: 'bone', D: u.D, owner: u, team: u.team, lvl: u.lvl, life: 3.5, decoy: 1, x: u.x, z: u.z, dir: u.dir, hp: u.max * .3, max: u.max * .3, spd: 0, r: .5, atk: 0, res: 0, boons: [] }); u.st.hide = .9; u.st.inv = .4; this.haste(u, .3, 1.4); this.dash(u, d, a.range, 26, { ghost: 1 }); },
         () => { F('cage', { x, z, r: a.radius }); this.after(.35, () => { this.circle(u, x, z, a.radius, { dmg: 95 * p, root: 1.5, ab, big: 1 }); this.zone({ src: u, team: u.team, x, z, look: 'cage', r: a.radius, dur: 1.8, tick: .4, o: { dmg: 38 * p, ab, slow: .3, slowT: .6 } }); }); }],
     };
@@ -366,9 +469,9 @@ class Sim {
 
   /* ---------- waves ---------- */
   wave() {
-    this.waveN++; const late = this.t > TUNE.surgeAt, g = 1 + .2 * (this.t / 30);
+    this.waveN++; const late = this.t > TUNE.surgeAt, g = 1 + .2 * (this.t / 30), lane = (this.waveN - 1) % MAP.lanes.length, L = MAP.lanes[lane];
     for (const team of [0, 1]) {
-      const a = -fwd(team), mk = (type, k) => { const big = type === 'big', rng = type === 'cast'; const hp = (big ? 520 : rng ? 150 : 215) * g; this.unit({ kind: 'minion', mt: type, big, team, x: (k - 1) * 1.5 + (rng ? .7 : 0), z: a * (MAP.core - 4 + (rng ? 2 : 0) - (big ? 1 : 0)), dir: team ? 0 : Math.PI, hp, max: hp, atk: (big ? 36 : rng ? 17 : 14) * g * (late ? 1.35 : 1), spd: late ? 5 : 4.4, range: rng ? 6.5 : 1.5, r: big ? .8 : .42, as: rng ? 1.5 : 1.2, late }); };
+      const mk = (type, k) => { const big = type === 'big', rng = type === 'cast'; const hp = (big ? 520 : rng ? 150 : 215) * g; const pi = team ? L.length - 1 - (rng ? 0 : big ? 2 : 1) : rng ? 0 : big ? 2 : 1, p = L[pi], q = ((k - 1) * 1.5 + (rng ? .7 : 0)) * -fwd(team); this.unit({ kind: 'minion', mt: type, big, team, lane, pi, x: p[0] + p[2] * q, z: p[1] + p[3] * q, dir: team ? 0 : Math.PI, hp, max: hp, atk: (big ? 36 : rng ? 17 : 14) * g * (late ? 1.35 : 1), spd: late ? 5 : 4.4, range: rng ? 6.5 : 1.5, r: big ? .8 : .42, as: rng ? 1.5 : 1.2, late }); };
       const n = this.o.mode === 1 ? 2 : 3; for (let k = 0; k < n; k++) mk('melee', k); mk('cast', 1); if (this.waveN % 3 === 0 || late) mk('big', 1);
     }
     this.emit('wave', { n: this.waveN });
@@ -381,80 +484,157 @@ class Sim {
     if (this.o.practice) { const P = this.player; for (let i = 0; i < 4; i++) P.cds[i] = Math.max(0, P.cds[i] - dt * 4); P.dodgeCd -= dt * 2; if (!P.dead) P.res = Math.min(100, P.res + 45 * dt); for (const u of this.units) if (u.dummy) { if (u.dead) { u.respawn = Math.min(u.respawn, 1.6); u.home = 1; } else { if (u.home) { u.home = 0; u.x = u.dummy.x; u.z = u.dummy.z; } if (this.t - u.dmgT > 2) u.hp = Math.min(u.max, u.hp + u.max * dt); } } }
     else if (!this.surged && this.t > TUNE.surgeAt) { this.surged = true; this.emit('surge', {}); }
     if (this.t >= TUNE.decreeAt && !this.o.practice) { const s = [0, 1].map(T => this.units.filter(u => u.team === T && (u.kind === 'tower' || u.kind === 'core') && !u.dead).reduce((a, u) => a + u.hp / u.max, 0) + this.kills[T] * .001); this.finish(s[0] >= s[1] ? 0 : 1, 'decree'); return; }
-    for (const p of this.peaches) { if (!p.up) { if ((p.t -= dt) <= 0) { p.up = true; this.emit('peach', { p }); } } else for (const u of this.units) if (u.kind === 'hero' && !u.dead && Math.hypot(u.x - p.x, u.z - p.z) < 1.6) { p.up = false; p.t = 38; this.heal(u, u.max * .35); u.st.peach = 12; this.emit('gotpeach', { u, p }); break; } }
+    for (const p of this.peaches) { if (!p.up) { if ((p.t -= dt) <= 0) { p.up = true; this.emit('peach', { p }); } } else for (const u of this.units) if (u.kind === 'hero' && !u.dead && hyp(u.x - p.x, u.z - p.z) < 1.6) { p.up = false; p.t = 38; this.heal(u, u.max * .35); u.st.peach = 12; this.emit('gotpeach', { u, p }); break; } }
     for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].t -= dt) <= 0) { const f = this.timers[i].fn; this.timers.splice(i, 1); f(); if (this.over) return; }
-    this.gimmick(dt); for (const u of this.units.slice()) this.tick(u, dt);
+    this.n++; this.shrineTick(dt); this.warnTick(dt); this.plan(dt); this.gimmick(dt); for (const u of this.units.slice()) this.tick(u, dt);
     this.tickProj(dt); this.tickZones(dt);
     // keep bodies apart
     const L = this.units.filter(u => !u.dead && !(u.dash) && !(u.st.hide > 0)); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j], sA = a.kind === 'tower' || a.kind === 'core', sB = b.kind === 'tower' || b.kind === 'core'; if (sA && sB) continue; const dx = b.x - a.x, dz = b.z - a.z, m = (a.r + b.r) * (sA || sB ? 1 : .9), q = dx * dx + dz * dz; if (q >= m * m) continue;
-      const l = Math.sqrt(q) || .01, over = m - l, nx = q ? dx / l : 1, nz = q ? dz / l : 0; const wa = sA ? 0 : sB ? 1 : (a.kind === 'hero') === (b.kind === 'hero') ? .5 : a.kind === 'hero' ? .15 : .85; const k = sA || sB ? 1 : Math.min(1, dt * 12); a.x -= nx * over * wa * k; a.z -= nz * over * wa * k; b.x += nx * over * (1 - wa) * k; b.z += nz * over * (1 - wa) * k;
-      if (sA || sB) { const m = sA ? b : a; m.x += (m.x >= 0 ? 1 : -1) * dt * 2.5; }
+      const l = Math.sqrt(q) || .01, over = m - l, nx = q ? dx / l : 1, nz = q ? dz / l : 0; const wa = sA ? 0 : sB ? 1 : a.kind === 'boss' ? .04 : b.kind === 'boss' ? .96 : (a.kind === 'hero') === (b.kind === 'hero') ? .5 : a.kind === 'hero' ? .15 : .85; const k = sA || sB ? 1 : Math.min(1, dt * 12); a.x -= nx * over * wa * k; a.z -= nz * over * wa * k; b.x += nx * over * (1 - wa) * k; b.z += nz * over * (1 - wa) * k;
     }
+    for (const u of L) this.wall(u); for (const u of this.units) if (u.dash && !u.dead) this.wall(u);
     this.units = this.units.filter(u => !(u.dead && u.kind !== 'hero' && u.kind !== 'tower' && u.kind !== 'core' && this.t - u.deadT > .1));
   }
   moveDead() { }
   /* true when a team has lost sight of a unit: vanished, or standing still-hidden in a thicket */
-  onIce(u) { return MAP.gim === 'ice' && Math.abs(u.z) < 9.2; }
+  onIce(u) { return MAP.gim === 'ice' && !(u.ride > .5) && zoneDist(u.x, u.z) < 0; }
+  /* nothing walks, dashes or is thrown through a wall or off the edge. Leaps clear holes; the highest clear walls too */
+  wall(u) {
+    if (u.kind === 'tower' || u.kind === 'core') return; const h = u.dash;
+    if (h && h.h) { if (h.h < 7 && tallAt(u.x, u.z) || Math.abs(u.x) > MAP.hx - 1 || Math.abs(u.z) > MAP.hz - 1) { u.x = u.ox; u.z = u.oz; } return; }
+    if (pushIn(u, Math.min(u.r, 1.3) * .75) && h && !h.bump) { h.bump = 1; this.emit('bump', { u: u.id, x: u.x, z: u.z }); }
+  }
   unseen(e) { return e.st.hide > 0 || !!e.veil; }
+  /* ground that is about to be hit: { shape, x, z, d, r, r0, half, len, w, t, dur, team, look, hit(e) } */
+  inWarn(w, e, pad = 0) {
+    const dx = e.x - w.x, dz = e.z - w.z, D = hyp(dx, dz); switch (w.shape) {
+      case 'ring': return D < w.r + pad && D > w.r0 - pad;
+      case 'cone': return D < w.r + pad && (D < 1 || Math.abs(angDiff(Math.atan2(dx, dz), w.d)) < w.half + pad / Math.max(1, D));
+      case 'line': { const S = Math.sin(w.d), C = Math.cos(w.d), a = dx * S + dz * C; return a > -.5 - pad && a < w.len + pad && Math.abs(dx * C - dz * S) < w.w / 2 + pad; }
+      default: return D < w.r + pad;
+    }
+  }
+  warnTick(dt) { for (const w of this.warn) if ((w.t -= dt) <= 0 && !w.done) { w.done = true; if (w.fire) w.fire(w); } if (this.warn.length) this.warn = this.warn.filter(w => !w.done); }
   gimmick(dt) {
     const heroes = this.units.filter(u => u.kind === 'hero' && !u.dead);
     if (MAP.gim === 'vents') {
-      for (const w of this.warn) if ((w.t -= dt) <= 0 && !w.done) { w.done = true; this.emit('fx', { n: 'vent', x: w.x, z: w.z, r: w.r, team: -1 }); for (const e of this.units) if (!e.dead && e.kind !== 'tower' && e.kind !== 'core' && !(e.dash && e.dash.h) && Math.hypot(e.x - w.x, e.z - w.z) < w.r + e.r * .5) { this.hurt(null, e, e.kind === 'minion' ? e.max * .3 : e.max * .1, { ab: 1 }); if (!e.dead) this.status(null, e, { air: .6 }); this.emit('hit', { x: e.x, z: e.z, to: e.id, look: 'fire', big: 1 }); } } this.warn = this.warn.filter(w => !w.done);
-      if ((this.ventT -= dt) <= 0) { this.ventT = 7.5 - Math.min(2.5, this.t / 90); const n = 3, tg = heroes[this.rnd() * heroes.length | 0]; for (let i = 0; i < n; i++) { let z = (this.rnd() - .5) * 60, x; if (!i && tg && Math.abs(tg.z) < 36) { z = tg.z + (this.rnd() - .5) * 3; x = tg.x + (this.rnd() - .5) * 3; } else x = (this.rnd() * 2 - 1) * (halfWidth(z) - 2.4); const w = { x, z, r: 2.5, t: 1.25 }; this.warn.push(w); this.emit('fx', { n: 'mark', x, z, r: w.r, t: w.t, team: -1, vent: 1 }); } }
-    } else if (MAP.gim === 'current') { for (const u of heroes) { const a = Math.abs(u.x), on = a > 5.4 && a < 9.4 && Math.abs(u.z) < 38; if (on && u.moving > .5 && !(u.st.haste > 0)) { this.haste(u, .3, .2); u.swim = true; } else if (!on) u.swim = false; } }
-    else if (MAP.gim === 'brush') { for (const u of heroes) { const b = MAP.brush.findIndex(q => Math.hypot(u.x - q.x, u.z - q.z) < q.r); u.bush = b + 1; if (u.act && u.act.n !== 'dodge' || this.t - u.dmgT < .9) u.shown = this.t + 1.1; u.veil = u.bush > 0 && !(this.t < (u.shown || 0)) && !this.units.some(e => !e.dead && e.team !== u.team && e.kind !== 'tower' && e.kind !== 'core' && (Math.hypot(e.x - u.x, e.z - u.z) < 2.6 || e.bush && e.bush === u.bush)); } }
+      if ((this.ventT -= dt) <= 0) { this.ventT = 7.5 - Math.min(2.5, this.t / 90); const n = 3, tg = heroes[this.rnd() * heroes.length | 0]; for (let i = 0; i < n; i++) { const c = this.rnd() * MAP.G.n | 0, w = { shape: 'circle', x: MAP.G.x[c], z: MAP.G.z[c], r: 2.5, t: 1.25, dur: 1.25, team: -1, look: 'vent' }; if (!i && tg) { w.x = tg.x + (this.rnd() - .5) * 3; w.z = tg.z + (this.rnd() - .5) * 3; pushIn(w, .5); }
+        w.fire = () => { this.emit('fx', { n: 'vent', x: w.x, z: w.z, r: w.r, team: -1 }); for (const e of this.units) if (!e.dead && e.kind !== 'tower' && e.kind !== 'core' && e.kind !== 'boss' && !(e.dash && e.dash.h) && hyp(e.x - w.x, e.z - w.z) < w.r + e.r * .5) { this.hurt(null, e, e.kind === 'minion' ? e.max * .3 : e.max * .1, { ab: 1 }); if (!e.dead) this.status(null, e, { air: .6 }); this.emit('hit', { x: e.x, z: e.z, to: e.id, look: 'fire', big: 1 }); } };
+        this.warn.push(w); this.emit('fx', { n: 'mark', x: w.x, z: w.z, r: w.r, t: w.t, team: -1, vent: 1 }); } }
+    } else if (MAP.gim === 'current') { for (const u of heroes) { const on = zoneDist(u.x, u.z) < 0; if (on && u.moving > .5 && !(u.st.haste > 0)) { this.haste(u, .3, .2); u.swim = true; } else if (!on) u.swim = false; } }
+    else if (MAP.gim === 'brush') { for (const u of heroes) { const b = MAP.brush.findIndex(q => hyp(u.x - q.x, u.z - q.z) < q.r); u.bush = b + 1; if (u.act && u.act.n !== 'dodge' || this.t - u.dmgT < .9) u.shown = this.t + 1.1; u.veil = u.bush > 0 && !(this.t < (u.shown || 0)) && !this.units.some(e => !e.dead && e.team !== u.team && e.kind !== 'tower' && e.kind !== 'core' && (hyp(e.x - u.x, e.z - u.z) < 2.6 || e.bush && e.bush === u.bush)); } }
     else if (MAP.gim === 'storm') { this.stormT -= dt; if (this.storm > 0 ? this.stormT <= 0 : this.stormT <= 0) { this.storm = this.storm ? 0 : 1; this.stormT = this.storm ? 9 : 17; this.emit('storm', { on: this.storm }); } }
-    else if (MAP.gim === 'webs') { for (const w of this.webs) { if (!w.up) { if ((w.t -= dt) <= 0) { w.up = true; this.emit('web', { w }); } continue; } for (const u of heroes) { const d = Math.hypot(u.x - w.x, u.z - w.z); if (d < w.r && !(u.dash && u.dash.h)) { u.st.slow = Math.max(u.st.slow || 0, .2); u.slowA = Math.max(u.slowA, .42); } if (d < w.r + 1.2 && u.act && u.act.n !== 'dodge' && u.act.t > .12) { w.up = false; w.t = 24; this.emit('fx', { n: 'webcut', x: w.x, z: w.z, r: w.r, team: u.team }); break; } } } }
-    else if (MAP.gim === 'kegs') { for (const k of this.kegs) { if (!k.up) { if ((k.t -= dt) <= 0) { k.up = true; this.emit('keg', { k }); } continue; } if (k.fuse > 0) { if ((k.fuse -= dt) <= 0) { k.up = false; k.t = 26; this.emit('fx', { n: 'kegboom', x: k.x, z: k.z, r: 3.7, team: k.team }); for (const e of this.units) if (!e.dead && e.team !== k.team && e.kind !== 'tower' && e.kind !== 'core' && Math.hypot(e.x - k.x, e.z - k.z) < 3.7 + e.r) { this.hurt(k.by, e, e.kind === 'minion' ? e.max * .55 : e.max * .13, { ab: 1 }); if (!e.dead) this.status(k.by, e, { kb: 2.6, kx: k.x, kz: k.z, stun: .45 }); this.emit('hit', { x: e.x, z: e.z, to: e.id, look: 'fire', big: 1 }); } } continue; } for (const u of heroes) if (u.act && u.act.n !== 'dodge' && u.act.t > .1 && Math.hypot(u.x - k.x, u.z - k.z) < 2.5) { k.fuse = .85; k.team = u.team; k.by = u; this.emit('fx', { n: 'mark', x: k.x, z: k.z, r: 3.7, t: .85, team: u.team }); break; } } }
-    else if (MAP.gim === 'souls') { for (const s of this.souls) { if ((s.t -= dt) <= 0 || !s.u.dead) { s.done = true; continue; } for (const u of heroes) if (Math.hypot(u.x - s.x, u.z - s.z) < 1.5) { s.done = true; if (u.team === s.u.team) { s.u.respawn = Math.min(s.u.respawn, Math.max(.6, s.u.respawn * .4)); } else { this.heal(u, u.max * .2); this.haste(u, .3, 4); } this.emit('soul', { u, s, own: u.team === s.u.team }); break; } } this.souls = this.souls.filter(s => !s.done); }
-    else if (MAP.gim === 'pads') { for (const u of heroes) { if ((u.padT = (u.padT || 0) - dt) > 0 || u.dash || u.st.stun > 0 || u.st.root > 0) continue; const b = MAP.pads.find(q => Math.hypot(u.x - q.x, u.z - q.z) < q.r); if (!b) continue; const m = Math.abs(u.cmd.mz) > .3 ? Math.sign(u.cmd.mz) : fwd(u.team), D = 13.5, tz = b.z + m * D, tx = clamp(u.x * .45, -halfWidth(tz) + 1, halfWidth(tz) - 1); u.padT = 7; const L = Math.hypot(tx - u.x, tz - u.z); this.dash(u, Math.atan2(tx - u.x, tz - u.z), L, L / .8, { h: 5.4, cloud: 1, soft: 0 }); this.emit('fx', { n: 'launch', x: b.x, z: b.z, team: u.team }); } }
+    else if (MAP.gim === 'webs') { for (const w of this.webs) { if (!w.up) { if ((w.t -= dt) <= 0) { w.up = true; this.emit('web', { w }); } continue; } for (const u of heroes) { const d = hyp(u.x - w.x, u.z - w.z); if (d < w.r && !(u.dash && u.dash.h)) { u.st.slow = Math.max(u.st.slow || 0, .2); u.slowA = Math.max(u.slowA, .42); } if (d < w.r + 1.2 && u.act && u.act.n !== 'dodge' && u.act.t > .12) { w.up = false; w.t = 24; this.emit('fx', { n: 'webcut', x: w.x, z: w.z, r: w.r, team: u.team }); break; } } } }
+    else if (MAP.gim === 'kegs') { for (const k of this.kegs) { if (!k.up) { if ((k.t -= dt) <= 0) { k.up = true; this.emit('keg', { k }); } continue; } if (k.fuse > 0) { if ((k.fuse -= dt) <= 0) { k.up = false; k.t = 26; this.emit('fx', { n: 'kegboom', x: k.x, z: k.z, r: 3.7, team: k.team }); for (const e of this.units) if (!e.dead && e.team !== k.team && e.kind !== 'tower' && e.kind !== 'core' && hyp(e.x - k.x, e.z - k.z) < 3.7 + e.r) { this.hurt(k.by, e, e.kind === 'minion' ? e.max * .55 : e.max * .13, { ab: 1 }); if (!e.dead) this.status(k.by, e, { kb: 2.6, kx: k.x, kz: k.z, stun: .45 }); this.emit('hit', { x: e.x, z: e.z, to: e.id, look: 'fire', big: 1 }); } } continue; } for (const u of heroes) if (u.act && u.act.n !== 'dodge' && u.act.t > .1 && hyp(u.x - k.x, u.z - k.z) < 2.5) { k.fuse = .85; k.team = u.team; k.by = u; this.emit('fx', { n: 'mark', x: k.x, z: k.z, r: 3.7, t: .85, team: u.team }); break; } } }
+    else if (MAP.gim === 'souls') { for (const s of this.souls) { if ((s.t -= dt) <= 0 || !s.u.dead) { s.done = true; continue; } for (const u of heroes) if (hyp(u.x - s.x, u.z - s.z) < 1.5) { s.done = true; if (u.team === s.u.team) { s.u.respawn = Math.min(s.u.respawn, Math.max(.6, s.u.respawn * .4)); } else { this.heal(u, u.max * .2); this.haste(u, .3, 4); } this.emit('soul', { u, s, own: u.team === s.u.team }); break; } } this.souls = this.souls.filter(s => !s.done); }
+    else if (MAP.gim === 'pads') { for (const u of heroes) { if ((u.padT = (u.padT || 0) - dt) > 0 || u.dash || u.st.stun > 0 || u.st.root > 0) continue; const b = MAP.pads.find(q => hyp(u.x - q.x, u.z - q.z) < q.r); if (!b) continue; const [tx, tz] = b.to; u.padT = 5; const L = hyp(tx - u.x, tz - u.z); this.dash(u, Math.atan2(tx - u.x, tz - u.z), L, L / clamp(L / 22, .8, 1.3), { h: 7.4, cloud: 1, soft: 0 }); this.emit('fx', { n: 'launch', x: b.x, z: b.z, team: u.team }); } }
   }
   tick(u, dt) {
-    if (u.kind === 'hero') { for (let i = 0; i < 4; i++) u.cds[i] = Math.max(0, u.cds[i] - dt); u.dodgeCd = Math.max(0, u.dodgeCd - dt); }
+    u.ox = u.x; u.oz = u.z; if (u.kind === 'hero') { for (let i = 0; i < 4; i++) u.cds[i] = Math.max(0, u.cds[i] - dt); u.dodgeCd = Math.max(0, u.dodgeCd - dt); }
     if (u.act) { u.act.t += dt; if (u.act.t > u.act.d) u.act = null; }
-    if (u.dead) { if (u.kind === 'hero' && (u.respawn -= dt) <= 0) { u.dead = false; u.hp = u.max; u.x = (u.slot - 1) * 3; u.z = -fwd(u.team) * (MAP.core + 4.5); u.dir = u.team ? 0 : Math.PI; u.kx = u.kz = 0; u.y = 0; u.res = u.D.res === 'spirit' ? 40 : 100; u.st = { inv: 1.2 }; u.ai.mode = 'push'; this.emit('respawn', { u }); } return; }
-    for (const k in u.st) if (u.st[k] > 0) u.st[k] = Math.max(0, u.st[k] - dt); if (u.sh > 0 && (u.shT -= dt) <= 0) u.sh = 0; if (!(u.st.slow > 0)) u.slowA = 0;
-    for (let i = u.dots.length - 1; i >= 0; i--) { const d = u.dots[i]; d.t -= dt; d.tick += dt; if (d.tick > .5) { d.tick -= .5; this.hurt(d.src, u, d.dps * .5, { dot: 1 }); if (u.dead) return; } if (d.t <= 0) u.dots.splice(i, 1); }
+    if (u.dead) { if (u.kind === 'hero' && (u.respawn -= dt) <= 0) { u.dead = false; u.hp = u.max; [u.x, u.z] = u.team ? MapKit.flip(MAP, MAP.spawn) : MAP.spawn; u.x += (u.slot - 1) * 3; pushIn(u, .5); u.actT = u.dmgT = -9; u.dir = u.team ? 0 : Math.PI; u.kx = u.kz = 0; u.y = 0; u.res = u.D.res === 'spirit' ? 40 : 100; u.st = newSt({ inv: 1.2 }); u.ai.mode = 'push'; this.emit('respawn', { u }); } return; }
+    fadeSt(u.st, dt); if (u.sh > 0 && (u.shT -= dt) <= 0) u.sh = 0; if (!(u.st.slow > 0)) u.slowA = 0;
+    for (let i = u.dots.length - 1; i >= 0; i--) { const d = u.dots[i]; d.t -= dt; d.tick += dt; if (d.tick > .5) { d.tick -= .5; this.hurt(d.src, u, d.dps * .5, { dot: 1 }); if (u.dead) return; if (u.dots[i] !== d) break; } if (d.t <= 0) u.dots.splice(i, 1); }
     u.atkCd -= dt; u.y = 0; if (u.st.air > 0) u.y = Math.sin(Math.PI * (1 - u.st.air / u.airD)) * 1.8;
     const K = Math.exp(-5 * dt); if (Math.abs(u.kx) + Math.abs(u.kz) > .05) { u.x += u.kx * dt; u.z += u.kz * dt; u.kx *= K; u.kz *= K; } else u.kx = u.kz = 0;
-    if (u.kind === 'tower' || u.kind === 'core') return this.tickTower(u, dt); if (u.kind === 'minion' || u.kind === 'pet') this.tickMinion(u, dt); else this.tickHero(u, dt);
-    const hw = halfWidth(u.z) - .3; u.x = clamp(u.x, -hw, hw); u.z = clamp(u.z, -MAP.end, MAP.end);
+    if (u.kind === 'tower' || u.kind === 'core') return this.tickTower(u, dt); if (u.kind === 'minion' || u.kind === 'pet') this.tickMinion(u, dt); else if (u.kind === 'boss') this.tickBoss(u, dt); else this.tickHero(u, dt);
   }
-  speed(u) { return u.spd * (1 - (u.slowA || 0)) * (1 + (u.st.haste > 0 ? u.hasteA : 0)); }
+  speed(u) { return u.spd * (1 - (u.slowA || 0)) * (1 + (u.st.haste > 0 ? u.hasteA : 0)) * (1 + TUNE.ride.speed * (u.ride || 0)); }
   tickHero(u, dt) {
     const D = u.D, c = u.cmd; if ((u.comboT -= dt) <= 0) u.combo = 0; u.atkSlow = Math.max(0, (u.atkSlow || 0) - dt);
     u.scale = lerp(u.scale, u.st.giant > 0 ? 1.85 : u.st.huge > 0 ? 3.1 : 1, 1 - Math.exp(-(u.st.huge > 0 ? 5 : 7) * dt)); u.r = .6 * Math.min(1.75, u.scale);
     if (D.res === 'qi') u.res = Math.min(100, u.res + 6.5 * dt); this.xp(u, dt * 1.6);
-    if (Math.abs(u.z - -fwd(u.team) * MAP.core) < 10) this.heal(u, u.max * .16 * dt, true); const ooc = this.t - u.dmgT > 5; this.heal(u, u.max * (ooc ? (u.hid === 'bajie' ? .035 : .012) : .002) * dt, true);
+    if (hyp(u.x, u.z - -fwd(u.team) * MAP.core) < 11) this.heal(u, u.max * .16 * dt, true); const ooc = this.t - u.dmgT > 5; this.heal(u, u.max * (ooc ? (u.hid === 'bajie' ? .035 : .012) : .002) * dt, true);
     if (u.hid === 'tang') for (const a of this.units) if (a.kind === 'hero' && a.team === u.team && !a.dead && dist(a, u) < 9) this.heal(a, a.max * .009 * dt, true);
-    if (!u.isPlayer || this.o.auto) this.think(u, dt);
+    if (!u.isPlayer || this.o.auto) { this.think(u, dt); this.walk(u, dt); }
+    this.cloud(u, dt);
     if (u.casting) { if (u.st.stun > 0) u.casting = null; else if ((u.casting.t -= dt) <= 0) this.fire(u); }
     if (u.dash) {
-      const h = u.dash; h.t += dt; const nx = u.x + h.sx * h.spd * dt, nz = u.z + h.sz * h.spd * dt; u.x = nx; u.z = clamp(nz, -MAP.end, MAP.end); u.dir = Math.atan2(h.sx, h.sz); if (h.h) u.y = Math.sin(Math.PI * clamp(h.t / h.dur, 0, 1)) * h.h;
+      const h = u.dash; h.t += dt; const nx = u.x + h.sx * h.spd * dt, nz = u.z + h.sz * h.spd * dt; u.x = nx; u.z = nz; u.dir = Math.atan2(h.sx, h.sz); if (h.h) u.y = Math.sin(Math.PI * clamp(h.t / h.dur, 0, 1)) * h.h;
       if (h.o && !h.h || h.leaf) for (const e of this.foes(u)) if (!h.hit.has(e.id) && dist(u, e) < h.w / 2 + e.r + .5) { h.hit.add(e.id); const free = !(e.st.inv > 0); this.hit(u, e, h.o); if (free) { if (D.res === 'spirit') u.res = Math.min(100, u.res + 5); h.onHit && h.onHit(e); } }
       if (h.t >= h.dur) { u.dash = null; u.y = 0; h.end && h.end(); } return;
     }
     if (u.st.stun > 0) { u.moving = 0; return; }
-    if (c.dodge && u.dodgeCd <= 0 && !(u.st.root > 0)) { u.dodgeCd = 6; u.casting = null; let d = Math.hypot(c.mx, c.mz) > .2 ? Math.atan2(c.mx, c.mz) : u.dir; u.st.inv = Math.max(u.st.inv || 0, .3); this.dash(u, d, 4.8, 19, { dodge: 1 }); u.act = { n: 'dodge', t: 0, d: .3 }; this.emit('dodge', { u: u.id }); c.dodge = false; return; } c.dodge = false;
+    if (c.dodge && u.dodgeCd <= 0 && !(u.st.root > 0)) { u.dodgeCd = 6; u.casting = null; let d = hyp(c.mx, c.mz) > .2 ? Math.atan2(c.mx, c.mz) : u.dir; u.st.inv = Math.max(u.st.inv || 0, .3); this.dash(u, d, 4.8, 19, { dodge: 1 }); u.act = { n: 'dodge', t: 0, d: .3 }; this.emit('dodge', { u: u.id }); c.dodge = false; return; } c.dodge = false;
     if (c.cast >= 0) { this.cast(u, c.cast); c.cast = -1; if (u.dash) return; }
-    const m = Math.hypot(c.mx, c.mz); u.moving = 0; if (u.ix || u.iz) { if (this.onIce(u)) { u.x += u.ix * dt; u.z += u.iz * dt; if (m <= .12) { const q = Math.exp(-1.5 * dt); u.ix *= q; u.iz *= q; if (Math.abs(u.ix) + Math.abs(u.iz) < .15) u.ix = u.iz = 0; } } else u.ix = u.iz = 0; }
+    const m = hyp(c.mx, c.mz); u.moving = 0; if (u.ix || u.iz) { if (this.onIce(u)) { u.x += u.ix * dt; u.z += u.iz * dt; if (m <= .12) { const q = Math.exp(-1.5 * dt); u.ix *= q; u.iz *= q; if (Math.abs(u.ix) + Math.abs(u.iz) < .15) u.ix = u.iz = 0; } } else u.ix = u.iz = 0; }
     if (m > .12 && !(u.st.root > 0) && !(u.casting && u.casting.i === 3)) { const s = this.speed(u) * Math.min(1, m) * (u.atkSlow > 0 ? .55 : 1) * (u.casting ? .4 : 1); if (this.onIce(u)) { const g = 1 - Math.exp(-2.6 * dt), top = 1.16; u.ix = lerp(u.ix || 0, c.mx / m * s * top, g); u.iz = lerp(u.iz || 0, c.mz / m * s * top, g); } else { u.x += c.mx / m * s * dt; u.z += c.mz / m * s * dt; } u.moving = s; if (u.atkSlow <= 0 && !u.casting && !(u.act && u.act.n[1] === 'b')) { const w = Math.atan2(c.mx, c.mz); u.dir += angDiff(w, u.dir) * (1 - Math.exp(-14 * dt)); } }
     if (c.atk && u.atkCd <= 0 && !u.casting && !(u.st.hide > 0)) this.attack(u);
   }
+  /* where on the troop path is this? the nearest point, on one lane or on whichever is closest */
+  lanePos(u, lane) { let b = 1e9, R = 0, W = 0; MAP.lanes.forEach((L, l) => { if (lane != null && l !== lane) return; for (let i = 0; i < L.length; i++) { const d = (L[i][0] - u.x) ** 2 + (L[i][1] - u.z) ** 2; if (d < b) { b = d; R = i; W = l; } } }); return lane == null ? { lane: W, i: R } : R; }
+  /* the next step down the troop path towards the enemy: sets NAV */
+  march(u) {
+    const L = MAP.lanes[u.lane ||= 0], s = u.team ? -1 : 1; if (u.pi == null) { const p = this.lanePos(u); u.lane = p.lane; u.pi = p.i; return this.march(u); }
+    let b = (L[u.pi][0] - u.x) ** 2 + (L[u.pi][1] - u.z) ** 2; for (let k = 1, i = u.pi; k <= 3; k++) { const p = L[i + s * k]; if (!p) break; const d = (p[0] - u.x) ** 2 + (p[1] - u.z) ** 2; if (d < b) { b = d; u.pi = i + s * k; } }
+    if (u.pi === (u.team ? 0 : L.length - 1)) { const o = this.structs.find(e => e.team !== u.team && !e.dead && this.attackable(e)); if (o) steer(u.x, u.z, o.x, o.z); return; } // got past a guardian: turn back for it
+    const j = clamp(u.pi + 3 * s, 0, L.length - 1), p = L[j], q = u.kind === 'boss' ? 0 : ((u.id % 5) - 2) * .9, tx = p[0] + p[2] * q, tz = p[1] + p[3] * q;
+    if ((this.n + u.id) % 12 === 0 || u.off == null) { if (b > 36 && !(this.t < u.lost)) { u.pi = this.lanePos(u, u.lane); u.lost = this.t + 3; } u.off = !clearLine(u.x, u.z, tx, tz, .3); if (u.off) { steer(u.x, u.z, tx, tz); u.nx = NAV.x; u.nz = NAV.z; } }
+    if (u.off) { NAV.x = u.nx; NAV.z = u.nz; } else { const dx = tx - u.x, dz = tz - u.z, l = hyp(dx, dz) || 1; NAV.x = dx / l; NAV.z = dz / l; }
+  }
+  /* bend a step round any guardian or pagoda in the way: works on NAV */
+  avoid(u, T) { for (const o of this.structs) { if (o.dead || o === T) continue; const dx = o.x - u.x, dz = o.z - u.z, d = hyp(dx, dz), gap = d - o.r - u.r; if (gap > 1.4) continue; const dot = (NAV.x * dx + NAV.z * dz) / d; if (dot <= 0) continue; const tx = -dz / d, tz = dx / d, side = NAV.x * tx + NAV.z * tz, w = o.r + u.r + .7, a = -walkDist(o.x + tx * w, o.z + tz * w), b = -walkDist(o.x - tx * w, o.z - tz * w), g = Math.min(a, b) < .3 ? (a > b ? 1 : -1) : Math.abs(side) > .15 ? Math.sign(side) : a > b ? 1 : -1, k = dot * (1 - Math.max(0, gap) / 1.4); NAV.x += -dx / d * k + tx * g * k; NAV.z += -dz / d * k + tz * g * k; const l = hyp(NAV.x, NAV.z) || 1; NAV.x /= l; NAV.z /= l; } }
   tickMinion(u, dt) {
     const pet = u.kind === 'pet'; if (pet && (u.life -= dt) <= 0) { u.dead = true; u.deadT = this.t; this.emit('death', { u, fade: 1 }); return; } if (u.decoy) return;
     if (u.st.stun > 0) { u.moving = 0; return; } const R = pet ? 2.4 : u.range, ag = pet ? 10 : 7.5;
-    if (!u.tgt || u.tgt.dead || dist(u, u.tgt) > ag + 2 || this.unseen(u.tgt) || (u.rt = (u.rt || 0) - dt) <= 0) {
-      u.rt = .5; let b = null, bs = 1e9; for (const e of this.units) { if (e.dead || e.team === u.team || this.unseen(e)) continue; const d = dist(u, e) - e.r; if (d > ag || !this.attackable(e)) continue; let s = d + (e.kind === 'hero' ? (pet ? -4 : 3) : 0) + (e.decoy ? -5 : 0); if (s < bs) { bs = s; b = e; } } u.tgt = b;
+    u.rt = (u.rt || 0) - dt; if (u.tgt && (u.tgt.dead || dist(u, u.tgt) > ag + 2 || this.unseen(u.tgt))) { u.tgt = null; u.rt = 0; }
+    if (u.rt <= 0) {
+      let b = null, bs = 1e9; for (const e of this.units) { if (e.dead || e.team === u.team || e.sleep || this.unseen(e) || e.kind === 'boss' && e.team === 2 && !pet) continue; const d = dist(u, e) - e.r; if (d > ag || !this.attackable(e)) continue; let s = d + (e.kind === 'hero' ? (pet ? -4 : 3) : 0) + (e.decoy ? -5 : 0); if (s < bs && (d < 2 || (R > 4 ? sees : clearLine)(u.x, u.z, e.x, e.z, .1))) { bs = s; b = e; } } u.tgt = b; u.rt = b ? .5 : .2;
     }
     const T = u.tgt; let mx = 0, mz = 0; u.moving = 0;
     if (T) { const d = dist(u, T) - T.r - u.r; u.dir += angDiff(Math.atan2(T.x - u.x, T.z - u.z), u.dir) * Math.min(1, dt * 10); if (d > R - .3) { mx = T.x - u.x; mz = T.z - u.z; } else if (u.atkCd <= 0) { u.atkCd = pet ? .6 : u.as; u.act = { n: 'atk' + (u.combo++ % 3), t: 0, d: .45 }; const o = { dmg: u.atk, look: pet ? 'wukong' : 'minion' }; if (R > 4) this.after(.2, () => u.dead || this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: u.dir, spd: 14, range: 11, look: 'orb', home: T, o, r: .3 })); else this.after(.2, () => { if (!u.dead && !T.dead) this.hit(u, T, o); }); } }
-    else if (pet) { const O = u.owner; if (dist(u, O) > 3) { mx = O.x - u.x; mz = O.z - u.z; } } else { mz = fwd(u.team); const px = ((u.id % 5) - 2) * .9; mx = clamp((px - u.x) * .25, -.6, .6); }
-    const l = Math.hypot(mx, mz); if (l > 0 && !(u.st.root > 0)) { const s = this.speed(u); u.x += mx / l * s * dt; u.z += mz / l * s * dt; u.moving = s; u.dir += angDiff(Math.atan2(mx, mz), u.dir) * Math.min(1, dt * 9); }
+    else if (pet) { const O = u.owner; if (dist(u, O) > 3) { steer(u.x, u.z, O.x, O.z); mx = NAV.x; mz = NAV.z; } } else { this.march(u); mx = NAV.x; mz = NAV.z; }
+    let l = hyp(mx, mz); if (l > 0 && !(u.st.root > 0)) { NAV.x = mx / l; NAV.z = mz / l; this.avoid(u, T); const s = this.speed(u); u.x += NAV.x * s * dt; u.z += NAV.z * s * dt; u.moving = s; u.dir += angDiff(Math.atan2(NAV.x, NAV.z), u.dir) * Math.min(1, dt * 9); }
+  }
+
+  /* ---------- shrines ---------- */
+  shrineTick(dt) {
+    if (this.t < TUNE.shrine.open) return; const H = this.units.filter(u => u.kind === 'hero' && !u.dead), step = dt / TUNE.shrine.time;
+    for (const s of this.shrines) {
+      const n = [0, 0]; for (const u of H) if (hyp(u.x - s.x, u.z - s.z) < s.r) n[u.team]++; s.contest = !!(n[0] && n[1]); const T = s.contest || !n[0] && !n[1] ? 2 : n[0] ? 0 : 1;
+      if (T === 2) { s.cap = 2; if (!s.contest) { const rest = s.own === 0 ? 1 : s.own === 1 ? -1 : 0; s.p += clamp(rest - s.p, -step * .4, step * .4); } continue; }
+      const goal = T ? -1 : 1; if (s.p !== goal && s.cap !== T) this.emit('shrinetake', { s, team: T }); s.cap = s.p === goal ? 2 : T; if (s.p === goal && s.own === T) continue; s.p = clamp(s.p + goal * step * (n[T] > 1 ? 1.5 : 1), -1, 1);
+      if (s.own === other(T) && s.p * goal >= 0) { s.own = 2; this.emit('shrine', { s, team: 2, from: other(T), by: T }); } if (s.p === goal && s.own !== T) { s.own = T; s.cap = 2; this.emit('shrine', { s, team: T, from: 2, by: T }); }
+    }
+    this.held[0] = this.held[1] = 0; for (const s of this.shrines) if (s.own < 2) this.held[s.own]++;
+  }
+
+  /* ---------- the arena boss: asleep, then neutral in its pit, then marching with whoever beat it ---------- */
+  tickBoss(u, dt) {
+    const K = TUNE.boss, B = MAP.boss, wild = u.team === 2; u.moving = u.mv = 0; for (let i = 0; i < 3; i++) u.cd[i] -= dt;
+    if (u.sleep) { if (this.t < (u.wakeT ?? K.wake)) return; u.sleep = false; u.act = { n: 'roar', t: 0, d: 1.6 }; this.emit('bosswake', { u }); return; }
+    if (!wild && (u.life -= dt) <= 0) { u.hp -= u.max * .06 * dt; if (u.hp <= 0) return this.kill(u, null); }
+    if (u.dash) { const h = u.dash; h.t += dt; u.x += h.sx * h.spd * dt; u.z += h.sz * h.spd * dt; if (h.h) u.y = Math.sin(Math.PI * clamp(h.t / h.dur, 0, 1)) * h.h; if (h.t >= h.dur) { u.dash = null; u.y = 0; } return; }
+    if (u.act) return; const home = hyp(u.x - u.hx, u.z - u.hz), move = (x, z, T) => { steer(u.x, u.z, x, z); go(T); }, go = (T) => { this.avoid(u, T); const s = this.speed(u); u.x += NAV.x * s * dt; u.z += NAV.z * s * dt; u.moving = u.mv = s; u.dir += angDiff(Math.atan2(NAV.x, NAV.z), u.dir) * Math.min(1, dt * 5); };
+    if ((u.rt = (u.rt || 0) - dt) <= 0 || u.tgt && u.tgt.dead) {
+      u.rt = .3; let b = null, bs = 1e9; const angry = this.t - u.agT < 4; for (const e of this.units) { if (e.dead || e.team === u.team || e.kind === 'boss' || this.unseen(e) || e.st.inv > .5) continue; const d = dist(u, e) - e.r, str = e.kind === 'tower' || e.kind === 'core'; if (wild) { if (e.kind !== 'hero' && e.kind !== 'pet' || hyp(e.x - u.hx, e.z - u.hz) > B.r + 2 || d > (angry ? 99 : 6)) continue; } else if (d > (str ? 5 : 6.5) || !this.attackable(e)) continue; const s = d + (e.kind === 'hero' ? 0 : str ? 1 : 2); if (s < bs && (d < 3 || clearLine(u.x, u.z, e.x, e.z, .2))) { bs = s; b = e; } } u.tgt = b;
+    }
+    const T = u.tgt; if (!T) { if (!wild) { this.march(u); go(); } else { if (this.t - u.agT > 5 && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * .05 * dt); if (home > .8) move(u.hx, u.hz); } return; }
+    const d = dist(u, T) - T.r - u.r, str = T.kind === 'tower' || T.kind === 'core', far = { rain: 11, cone: 7, line: 9, fan: 8, rings: 6, leap: 10, charge: 10 }[B.special.kind]; u.dir += angDiff(Math.atan2(T.x - u.x, T.z - u.z), u.dir) * Math.min(1, dt * 6);
+    if (!str && u.cd[2] <= 0 && d < far) this.bossAct(u, 'special', T); else if (u.cd[1] <= 0 && d < 2.6) this.bossAct(u, 'slam', T); else if (u.cd[0] <= 0 && d < 2.2) this.bossAct(u, 'atk', T); else if (d > 1.6) { if (wild && home > B.r - 1.5 && hyp(T.x - u.hx, T.z - u.hz) > home) return; move(T.x, T.z, T); }
+  }
+  /* every blow is shown on the ground first ('tele'), lands halfway through the move ('bosshit') and can be walked out of */
+  bossAct(u, n, T) {
+    const K = TUNE.boss, X = MAP.boss.special, d = u.dir = Math.atan2(T.x - u.x, T.z - u.z), t = { atk: 1.1, slam: 1.9, special: 2.4 }[n], base = (K.dmg + K.dmgT * this.t) * (this.o.mode === 1 ? .8 : 1); u.act = { n, t: 0, d: t }; u.cd[0] = t + .35; if (n !== 'atk') u.cd[n === 'slam' ? 1 : 2] = n === 'slam' ? 7 : 9.5; this.emit('bossact', { u, n, kind: n === 'special' ? X.kind : n, d });
+    const warn = (w, k, o) => { w = Object.assign({ x: u.x, z: u.z, d, r: 0, r0: 0, half: 0, len: 0, w: 0, t: t / 2, team: u.team, look: n === 'special' ? X.look : 'blow', n }, w); w.dur = w.t; w.fire = () => { if (u.dead || u.team !== w.team) return; this.emit('bosshit', Object.assign({ u }, w)); for (const e of this.units) { if (e.dead || e.sleep || e.team === u.team || e.dash && e.dash.h > 2 || !this.inWarn(w, e, e.r * .5)) continue; const str = e.kind === 'tower' || e.kind === 'core'; this.hit(u, e, Object.assign({ dmg: base * k * (str ? K.siege : e.kind === 'minion' ? 1.5 : 1), big: 1, look: w.look }, o)); } }; this.warn.push(w); this.emit('tele', { w, u }); };
+    if (n === 'atk') warn({ shape: 'cone', r: 4.6, half: .8 }, 1); else if (n === 'slam') warn({ shape: 'circle', r: 5.4 }, 1.6, { air: .45 });
+    else if (X.kind === 'rain') { const H = this.units.filter(e => e.kind === 'hero' && !e.dead && e.team !== u.team && dist(e, u) < 13); for (let i = 0; i < X.n; i++) { const e = H[i % (H.length || 1)] || T, s = i < H.length ? .4 : 3.4, p = { x: e.x + (this.rnd() - .5) * 2 * s, z: e.z + (this.rnd() - .5) * 2 * s }; pushIn(p, .3); warn({ shape: 'circle', x: p.x, z: p.z, r: X.r, t: 1.2 + i * .14 }, 1.15, X.o); } }
+    else if (X.kind === 'cone') warn({ shape: 'cone', r: X.len, half: X.half }, 1.45, X.o);
+    else if (X.kind === 'line') warn({ shape: 'line', len: X.len, w: X.w }, 1.5, X.o);
+    else if (X.kind === 'fan') for (let i = 0; i < X.n; i++) warn({ shape: 'line', len: X.len, w: X.w, d: d + (i - (X.n - 1) / 2) * X.spread }, 1.35, X.o);
+    else if (X.kind === 'rings') { warn({ shape: 'circle', r: X.r[0] }, 1.35, X.o); warn({ shape: 'ring', r0: X.r[0], r: X.r[1], t: 1.95 }, 1.35, X.o); }
+    else if (X.kind === 'leap') { const l = Math.min(10, dist(u, T)); warn({ shape: 'circle', x: u.x + Math.sin(d) * l, z: u.z + Math.cos(d) * l, r: X.r }, 1.55, X.o); this.after(.75, () => { if (!u.dead && l > 1.5) this.dash(u, d, l, l / .45, { h: 3 }); }); }
+    else if (X.kind === 'charge') { let l = X.len; while (l > 3 && !clearLine(u.x, u.z, u.x + Math.sin(d) * l, u.z + Math.cos(d) * l, .6)) l -= 1; warn({ shape: 'line', len: l, w: X.w }, 1.5, X.o); this.after(1.1, () => { if (!u.dead) this.dash(u, d, l - 1, (l - 1) / .4); }); }
+  }
+  /* beaten: it kneels to whoever landed the last blow and joins their push */
+  tame(u, S) {
+    const team = S && S.team < 2 ? S.team : u.byT ?? 0, K = TUNE.boss; u.team = team; u.hp = u.max * K.tamed; u.life = K.life; u.dots = []; u.st = newSt({ inv: 1.8 }); u.tgt = null; u.pi = null; u.dash = null; u.y = 0; u.act = { n: 'roar', t: 0, d: 1.8 }; u.cd = [2, 5, 8]; this.warn = this.warn.filter(w => w.team !== 2);
+    for (const h of this.units) if (h.kind === 'hero' && h.team === team) this.xp(h, 80); this.emit('bosstame', { u, team, by: S });
+    if (this.o.practice) this.after(6, () => { u.team = 2; u.hp = u.max; u.tgt = null; u.act = null; });
   }
   tickTower(u, dt) {
-    const R = this.storm ? 6.8 : 9.5; if (u.atkCd > 0) return; if (!this.attackable(u)) return; const near = this.foes(u, e => !this.unseen(e) && dist(u, e) < R + e.r && e.kind !== 'tower'); if (!near.length) { u.tgt = null; u.heat = 0; return; }
+    const R = this.storm ? 6.8 : 9.5; if (u.atkCd > 0) return; if (!this.attackable(u)) return; const near = this.foes(u, e => dist(u, e) < R + e.r && e.kind !== 'tower' && e.team < 2 && !this.unseen(e)); if (!near.length) { u.tgt = null; u.heat = 0; return; }
     let T = near.find(e => e.kind === 'hero' && e.agg && this.t - e.agg < 1.2) || (u.tgt && near.includes(u.tgt) ? u.tgt : null) || near.filter(e => e.kind !== 'hero').sort((a, b) => dist(a, u) - dist(b, u))[0] || near[0];
     if (T !== u.tgt) u.heat = 0; u.tgt = T; u.atkCd = 1.05; const dmg = (T.kind === 'hero' ? 72 + this.t * .3 : 105 + this.t * .6) * (1 + (T.kind === 'hero' ? u.heat * .3 : 0)); u.heat = Math.min(4, u.heat + 1);
     this.proj({ src: u, team: u.team, x: u.x, z: u.z, y: u.kind === 'core' ? 6 : 4.4, dir: Math.atan2(T.x - u.x, T.z - u.z), spd: 17, range: 30, look: 'tower', home: T, sure: 1, r: .4, o: { dmg, look: 'tower' } }); this.emit('towershot', { u: u.id, to: T.id });
@@ -464,66 +644,111 @@ class Sim {
       if (p.home && !p.home.dead) { const w = Math.atan2(p.home.x - p.x, p.home.z - p.z); if (p.sure || p.basic) p.dir = w; else p.dir += clamp(angDiff(w, p.dir), -(p.turn || 5) * dt, (p.turn || 5) * dt); const D = dist(p, p.home); p.y = lerp(p.y, 1.1, Math.min(1, p.spd * dt / Math.max(.5, D))); }
       const s = p.spd * dt; p.x += Math.sin(p.dir) * s; p.z += Math.cos(p.dir) * s; p.trav += s;
       for (const e of this.units) {
-        if (e.dead || e.team === p.team || p.hit.has(e.id) || (e.st.hide > 0 && !p.pierce)) continue; if (p.sure && e !== p.home) continue; if (p.basic && p.home && !p.home.dead && e !== p.home) continue; if (dist(p, e) > p.r + e.r) continue;
+        if (e.dead || e.sleep || e.team === p.team || p.hit.has(e.id) || (e.st.hide > 0 && !p.pierce)) continue; if (p.sure && e !== p.home) continue; if (p.basic && p.home && !p.home.dead && e !== p.home) continue; if (dist(p, e) > p.r + e.r) continue;
         p.hit.add(e.id); this.hit(p.src, e, p.o); if (p.splash) { this.circle(p.src, p.x, p.z, p.splash, { dmg: p.o.dmg * .5, look: 'water' }); this.emit('fx', { n: 'splash', x: p.x, z: p.z, r: p.splash }); } if (!p.pierce) { p.dead = true; break; }
       }
-      if (p.trav > p.range || (p.home && p.home.dead && p.sure)) p.dead = true; if (Math.abs(p.x) > halfWidth(p.z) + 2.5) p.dead = true;
+      if (p.trav > p.range || (p.home && p.home.dead && p.sure)) p.dead = true; if (p.cover && !p.dead && tallAt(p.x, p.z)) { p.dead = true; this.emit('block', { x: p.x, z: p.z, look: p.look }); }
     } this.projs = this.projs.filter(p => { if (p.dead) this.emit('projend', { p }); return !p.dead; });
   }
   tickZones(dt) { for (const z of this.zones) { z.t += dt; z.tk -= dt; if (z.follow) { z.x = z.follow.x; z.z = z.follow.z; if (z.follow.dead) z.t = 99; } if (z.t < z.dur && z.tk <= 0) { z.tk = z.tick; this.circle(z.src, z.x, z.z, z.r, z.o); } if (z.t >= z.dur) { z.dead = true; if (z.t < 90 && z.end) z.end(z); } } this.zones = this.zones.filter(z => !z.dead); }
 
+  /* ============================================================ moving about */
+  /* after a few seconds without a fight a hero's cloud comes and carries them, nearly twice as fast */
+  cloud(u, dt) {
+    const c = u.cmd, was = u.ride, calm = this.t - Math.max(u.dmgT, u.actT) > TUNE.ride.after && (hyp(c.mx, c.mz) > .3 ? !(u.still = 0) : was > 0 && (u.still += dt) < 1.2) && !u.casting && !u.dash && !(u.st.stun > 0) && !(u.st.root > 0) && !u.dummy; u.ride = clamp(was + (calm ? dt * 2 : -dt * 7), 0, 1);
+    if (u.ride > 0 !== was > 0) this.emit('cloud', { u: u.id, on: u.ride > 0 }); if (u.ride > 0 && !u.dash && !(u.st.air > 0)) u.y = .5 * smooth(u.ride);
+  }
+  /* a computer player keeps heading for its goal between decisions */
+  walk(u, dt) {
+    const A = u.ai, c = u.cmd; if (A.un > 0) { A.un -= dt; c.mx = A.ux; c.mz = A.uz; return; } if (!A.go) return; if ((this.n + u.id) % 6 === 0) this.head(u);
+    if ((A.sT = (A.sT || 0) + dt) > 1) { A.sT = 0; const m = hyp(u.x - (A.sx ?? 99), u.z - (A.sz ?? 99)); A.sx = u.x; A.sz = u.z; if (A.go && A.on && m < .5 && !(u.st.stun > 0) && !(u.st.root > 0) && !u.casting && u.atkSlow <= 0) { this.snags = (this.snags || 0) + 1; if (this.snagLog) this.snagLog.push([u.hid, u.x, u.z, A.gx, A.gz, A.job && (A.job === 'boss' ? 'boss' : 'shrine') || A.mode]); const a = this.rnd() * TAU; A.un = .4; A.ux = Math.sin(a); A.uz = Math.cos(a); } A.on = A.go; }
+  }
+  head(u) {
+    const A = u.ai, c = u.cmd, d = hyp(A.gx - u.x, A.gz - u.z); if (d <= A.stop) { c.mx = c.mz = 0; A.on = false; return; }
+    steer(u.x, u.z, A.gx, A.gz); this.avoid(u); c.mx = NAV.x; c.mz = NAV.z;
+  }
+
   /* ============================================================ CPU players */
+  /* twice a second each side shares out its errands: who takes a shrine, who goes for the boss */
+  plan(dt) {
+    if (this.o.practice || (this.planT -= dt) > 0) return; this.planT = .5; const B = this.boss, solo = this.o.mode === 1, up = !B.sleep && !B.dead && B.team === 2, near = (h, o, r) => hyp(h.x - o.x, h.z - o.z) < r; if (up && !this.bossAt) this.bossAt = [this.t + 4 + this.rnd() * 14, this.t + 4 + this.rnd() * 14];
+    for (const team of [0, 1]) {
+      const L = this.units.filter(h => h.kind === 'hero' && h.team === team && !h.dead), E = this.units.filter(h => h.kind === 'hero' && h.team !== team && !h.dead), free = L.filter(h => (!h.isPlayer || this.o.auto) && h.ai.mode !== 'flee'), was = new Map(); for (const h of L) { was.set(h, h.ai.job); h.ai.job = null; } if (!free.length) continue;
+      if (up) {
+        const fit = free.filter(h => h.hp > h.max * (was.get(h) === 'boss' ? .4 : .6)), P = this.player, called = !this.o.auto && team === 0 && P.team === 0 && !P.dead && B.byT === 0 && this.t - B.agT < 3 && near(P, B, 13), on = L.some(h => was.get(h) === 'boss' && near(h, B, 13)), rivals = E.filter(h => near(h, B, 14)).length;
+        const go = called || (solo ? fit.length && (!E.length || on || this.t > this.bossAt[team] && !E.some(h => fit.some(q => near(h, q, 12)))) : fit.length >= 2 && (fit.length > E.length || on && fit.length >= rivals || B.hp < B.max * .5 && fit.length >= E.length || this.t > this.bossAt[team]));
+        if (go) { fit.sort((a, b) => walkLen(a.x, a.z, B.x, B.z) - walkLen(b.x, b.z, B.x, B.z)).slice(0, rivals > 1 ? 3 : 2).forEach(h => { h.ai.job = 'boss'; }); } else if (on) this.bossAt[team] = this.t + 14;
+      }
+      if (this.t > TUNE.shrine.open - 5) {
+        let left = solo ? 1 : E.length < L.length ? 2 : 1; for (const s of this.shrines.slice().sort((a, b) => (b.own === other(team)) - (a.own === other(team)))) {
+          if (!left || s.own === team && !s.contest && s.cap !== other(team)) continue; const foes = E.filter(h => near(h, s, 11)).length; let b = null, bs = 1e9;
+          for (const h of free) { if (h.ai.job || h.hp < h.max * .5) continue; const w = walkLen(h.x, h.z, s.x, s.z), same = was.get(h) === s; if (w > (same ? 60 : solo ? 38 : 46) || foes && !same && !L.some(q => q !== h && near(q, s, 14)) && h.hp < h.max * .8) continue; if (solo && !same && E.some(q => near(q, h, 13))) continue; const v = w - (same ? 12 : 0); if (v < bs) { bs = v; b = h; } }
+          if (b) { b.ai.job = s; left--; }
+        }
+      }
+    }
+  }
   think(u, dt) {
-    if (u.dummy) { const c = u.cmd, dx = u.dummy.x - u.x, dz = u.dummy.z - u.z, l = Math.hypot(dx, dz); c.atk = false; c.cast = -1; c.mx = l > .4 ? dx / l : 0; c.mz = l > .4 ? dz / l : 0; if (l <= .4) u.dir = 0; return; }
-    const A = u.ai, c = u.cmd, S = u.skill; A.t -= dt; if (A.t > 0) return; A.t = S.think * (.7 + this.rnd() * .6); A.n = (A.n || 0) + 1;
-    const f = fwd(u.team), D = u.D, hpf = u.hp / u.max, ranged = D.range > 5; c.atk = false; c.cast = -1; c.mx = c.mz = 0; c.free = true;
-    const seen = e => !this.unseen(e), H = this.foes(u, e => e.kind === 'hero' && seen(e) && dist(u, e) < 15), M = this.foes(u, e => (e.kind === 'minion' || e.kind === 'pet') && dist(u, e) < 12), allies = this.units.filter(a => a.kind === 'hero' && a.team === u.team && !a.dead && a !== u && dist(a, u) < 13);
-    const strength = h => (h.hp / h.max + .25) * (1 + .1 * h.lvl), mine = strength(u) + allies.reduce((s, a) => s + strength(a), 0), theirs = H.reduce((s, a) => s + strength(a), 0);
-    const tower = this.foes(u, e => (e.kind === 'tower' || e.kind === 'core') && this.attackable(e))[0], myWave = this.units.filter(m => m.kind === 'minion' && m.team === u.team), late = this.t > TUNE.surgeAt + 35;
-    const goto = (x, z, stop = .6) => { const dx = x - u.x, dz = z - u.z, l = Math.hypot(dx, dz); if (l > stop) { c.mx = dx / l; c.mz = dz / l; } };
-    const aimAt = (e, lead) => { let x = e.x, z = e.z; if (lead && e.moving && S.err < .3) { const t = dist(u, e) / lead; const mx = e.cmd ? e.cmd.mx : Math.sin(e.dir), mz = e.cmd ? e.cmd.mz : Math.cos(e.dir); x += mx * e.moving * t * .7; z += mz * e.moving * t * .7; } const er = (this.rnd() - .5) * 2 * S.err; const a = Math.atan2(x - u.x, z - u.z) + er; c.ax = Math.sin(a); c.az = Math.cos(a); c.ad = Math.hypot(x - u.x, z - u.z); };
+    if (u.dummy) { const c = u.cmd, dx = u.dummy.x - u.x, dz = u.dummy.z - u.z, l = hyp(dx, dz); c.atk = false; c.cast = -1; c.mx = l > .4 ? dx / l : 0; c.mz = l > .4 ? dz / l : 0; if (l <= .4) u.dir = u.dummy.dir; return; }
+    const A = u.ai, c = u.cmd, S = u.skill; A.t -= dt; if (A.t > 0) return; A.t = S.think * (.7 + this.rnd() * .6); A.n = (A.n || 0) + 1; A.go = 0;
+    const D = u.D, hpf = u.hp / u.max, ranged = D.range > 5; c.atk = false; c.cast = -1; c.mx = c.mz = 0; c.free = true;
+    const seen = e => !this.unseen(e), H = this.foes(u, e => e.kind === 'hero' && dist(u, e) < 15 && seen(e)), M = this.foes(u, e => (e.kind === 'minion' || e.kind === 'pet' || e.kind === 'boss' && e.team < 2) && dist(u, e) < 12), allies = this.units.filter(a => a.kind === 'hero' && a.team === u.team && !a.dead && a !== u && dist(a, u) < 13), B = this.boss;
+    const strength = h => (h.hp / h.max + .25) * (1 + .1 * h.lvl), beast = t => B.team === t && !B.dead && dist(B, u) < 10 ? .9 : 0, mine = strength(u) + allies.reduce((s, a) => s + strength(a), 0) + beast(u.team), theirs = H.reduce((s, a) => s + strength(a), 0) + beast(other(u.team));
+    const tower = this.structs.find(e => e.team !== u.team && !e.dead && this.attackable(e)), myWave = this.units.filter(m => (m.kind === 'minion' || m.kind === 'boss') && m.team === u.team && !m.dead), late = this.t > TUNE.surgeAt + 35;
+    const base = u.team ? MapKit.flip(MAP, MAP.spawn) : MAP.spawn, toBase = navField(navCell(base[0], base[1])), depth = (x, z) => toBase[navCell(x, z)] / 10; // how far from home, on foot
+    const way = e => { const d = dist(u, e); return d < 4 || clearLine(u.x, u.z, e.x, e.z, .4) ? d : walkLen(u.x, u.z, e.x, e.z); };
+    const goto = (x, z, stop = .6) => { A.go = 1; A.gx = x; A.gz = z; A.stop = stop; if (MAP.pads && !(u.padT > 0)) { const l = walkLen(u.x, u.z, x, z); if (l > 16) { let bs = l - 5; for (const p of MAP.pads) { const v = walkLen(u.x, u.z, p.x, p.z) + walkLen(p.to[0], p.to[1], x, z); if (v < bs) { bs = v; A.gx = p.x; A.gz = p.z; A.stop = .1; } } } } this.head(u); };
+    const back = () => goto(base[0], base[1], 1.5), nudge = (dx, dz) => { const a = Math.atan2(dx, dz); for (const q of [0, .8, -.8, 1.6, -1.6, 2.6, -2.6]) if (q === 2.6 || walkDist(u.x + Math.sin(a + q) * 2.2, u.z + Math.cos(a + q) * 2.2) < -.4) { c.mx = Math.sin(a + q); c.mz = Math.cos(a + q); return; } }; // a quick step that stays on solid ground
+    const aimAt = (e, lead) => { let x = e.x, z = e.z; if (lead && e.moving && S.err < .3) { const t = dist(u, e) / lead; const mx = e.cmd ? e.cmd.mx : Math.sin(e.dir), mz = e.cmd ? e.cmd.mz : Math.cos(e.dir); x += mx * e.moving * t * .7; z += mz * e.moving * t * .7; } const er = (this.rnd() - .5) * 2 * S.err; const a = Math.atan2(x - u.x, z - u.z) + er; c.ax = Math.sin(a); c.az = Math.cos(a); c.ad = hyp(x - u.x, z - u.z); };
     // step out of dangerous ground
-    for (const Z of this.zones) if (Z.team !== u.team && Math.hypot(u.x - Z.x, u.z - Z.z) < Z.r + .8 && this.rnd() < S.dodge + .2) { goto(u.x + (u.x - Z.x || .3) * 5, u.z + (u.z - Z.z || .3) * 5 - f * 2); if (this.rnd() < S.dodge * .3 && Z.look !== 'skulls') c.dodge = true; if (hpf < .9) return; }
-    for (const W of this.warn) if (Math.hypot(u.x - W.x, u.z - W.z) < W.r + .7 && this.rnd() < S.dodge + .45) { goto(u.x + (u.x - W.x || .3) * 5, u.z + (u.z - W.z || .3) * 5); return; }
-    for (const p of this.projs) if (p.team !== u.team && p.pierce && dist(p, u) < 7 && Math.abs(angDiff(Math.atan2(u.x - p.x, u.z - p.z), p.dir)) < .5 && this.rnd() < S.dodge * .5) { const s = u.x > p.x ? 1 : -1; c.mx = s; c.mz = 0; if (p.o.big && u.dodgeCd <= 0) c.dodge = true; return; }
+    for (const W of this.warn) if (W.team !== u.team && this.inWarn(W, u, .8) && this.rnd() < S.dodge + .45) {
+      let dx = u.x - W.x || .3, dz = u.z - W.z || .3; if (W.shape === 'line') { const s = dx * Math.cos(W.d) - dz * Math.sin(W.d) >= 0 ? 1 : -1; dx = Math.cos(W.d) * s; dz = -Math.sin(W.d) * s; } else if (W.shape === 'cone') { const s = angDiff(Math.atan2(dx, dz), W.d) >= 0 ? 1 : -1; dx = Math.sin(W.d + s * 1.9); dz = Math.cos(W.d + s * 1.9); } else if (W.shape === 'ring' && hyp(dx, dz) < (W.r + W.r0) / 2 && !this.warn.some(q => q.shape === 'circle' && q.x === W.x && q.t < W.t && q.t > 0)) { dx = -dx; dz = -dz; }
+      nudge(dx, dz); if (W.t < .5 && u.dodgeCd <= 0 && this.rnd() < S.dodge) c.dodge = true; return; }
+    for (const Z of this.zones) if (Z.team !== u.team && hyp(u.x - Z.x, u.z - Z.z) < Z.r + .8 && this.rnd() < S.dodge + .2) { nudge(u.x - Z.x || .3, u.z - Z.z || .3); if (this.rnd() < S.dodge * .3 && Z.look !== 'skulls') c.dodge = true; if (hpf < .9) return; }
+    for (const p of this.projs) if (p.team !== u.team && p.pierce && dist(p, u) < 7 && Math.abs(angDiff(Math.atan2(u.x - p.x, u.z - p.z), p.dir)) < .5 && this.rnd() < S.dodge * .5) { const X = Math.cos(p.dir), Z = -Math.sin(p.dir), s = (u.x - p.x) * X + (u.z - p.z) * Z >= 0 ? 1 : -1; nudge(X * s, Z * s); if (p.o.big && u.dodgeCd <= 0) c.dodge = true; return; }
     const near = H.slice().sort((a, b) => dist(a, u) - dist(b, u))[0];
-    for (const w of this.webs) if (w.up && !c.atk && Math.hypot(u.x - w.x, u.z - w.z) < w.r + .4) { c.atk = true; break; } // cut yourself free
-    for (const k of this.kegs) if (k.up) { const d = Math.hypot(u.x - k.x, u.z - k.z); if (k.fuse > 0 && k.team !== u.team && d < 4.4 && this.rnd() < S.dodge + .4) { goto(u.x + (u.x - k.x || .3) * 5, u.z + (u.z - k.z || .3) * 5); return; } if (!k.fuse && d < 5 && this.rnd() < S.cast * .8 && H.some(e => Math.hypot(e.x - k.x, e.z - k.z) < 3.2)) { if (d < 2.3) { c.atk = true; c.ax = (k.x - u.x) / (d || 1); c.az = (k.z - u.z) / (d || 1); } else goto(k.x, k.z, 1.8); return; } }
-    for (const q of this.souls) if (Math.hypot(q.x - u.x, q.z - u.z) < 9 && (!near || dist(near, u) > 4 || hpf > .5) && this.rnd() < S.cast + .25) { goto(q.x, q.z, .2); return; }
+    for (const w of this.webs) if (w.up && !c.atk && hyp(u.x - w.x, u.z - w.z) < w.r + .4) { c.atk = true; break; } // cut yourself free
+    for (const k of this.kegs) if (k.up) { const d = hyp(u.x - k.x, u.z - k.z); if (k.fuse > 0 && k.team !== u.team && d < 4.4 && this.rnd() < S.dodge + .4) { nudge(u.x - k.x || .3, u.z - k.z || .3); return; } if (!k.fuse && d < 5 && this.rnd() < S.cast * .8 && H.some(e => hyp(e.x - k.x, e.z - k.z) < 3.2) && clearLine(u.x, u.z, k.x, k.z, .3)) { if (d < 2.3) { c.atk = true; c.ax = (k.x - u.x) / (d || 1); c.az = (k.z - u.z) / (d || 1); } else goto(k.x, k.z, 1.8); return; } }
+    for (const q of this.souls) if (hyp(q.x - u.x, q.z - u.z) < 9 && (!near || dist(near, u) > 4 || hpf > .5) && this.rnd() < S.cast + .25 && way(q) < 14) { goto(q.x, q.z, .2); return; }
     // retreat
     if (A.mode === 'flee' && (hpf > .72 || (hpf > .5 && !near && this.t - u.dmgT > 6))) A.mode = 'push';
     if (A.mode !== 'flee' && (hpf < (S.flee || (late ? .2 : .27)) || (theirs > mine * 1.75 && hpf < .55 && H.length))) A.mode = 'flee';
     if (A.mode === 'flee') {
-      const P = this.peaches.find(p => p.up && Math.hypot(p.x - u.x, p.z - u.z) < 14 && (!near || Math.hypot(p.x - near.x, p.z - near.z) > 6)); const hide = MAP.brush && MAP.brush.find(b => (b.z - u.z) * f < 3 && Math.hypot(b.x - u.x, b.z - u.z) < 11), pad = MAP.pads && !(u.padT > 0) && MAP.pads.find(b => (b.z - u.z) * f < 4 && b.z * f < -5 && Math.hypot(b.x - u.x, b.z - u.z) < 9); if (P) goto(P.x, P.z, .2); else if (hide && S.dodge > .04) goto(hide.x, hide.z, .4); else if (pad) { goto(pad.x, pad.z, .1); if (Math.hypot(pad.x - u.x, pad.z - u.z) < 2.2) c.mz = -f; } else goto(u.x * .7, -f * (MAP.core + 3), 1.5);
-      if (near && dist(near, u) < 8) { D.ab.forEach((a, i) => { if (c.cast < 0 && !this.canCast(u, i) && this.rnd() < S.cast) { if (a.ai === 'heal') c.cast = i; else if (a.aim === 'dash') { c.ax = c.mx; c.az = c.mz; c.ad = a.range; c.cast = i; } else if ((a.ai === 'zone' || a.ai === 'pull' || a.ai === 'near' || a.ai === 'dmg') && dist(near, u) < a.range) { aimAt(near); c.cast = i; } } }); if (u.dodgeCd <= 0 && dist(near, u) < 4 && this.rnd() < S.dodge) c.dodge = true; }
+      const deep = depth(u.x, u.z), P = this.peaches.find(p => p.up && hyp(p.x - u.x, p.z - u.z) < 14 && (!near || hyp(p.x - near.x, p.z - near.z) > 6) && way(p) < 20), hide = MAP.brush && S.dodge > .04 && MAP.brush.find(b => hyp(b.x - u.x, b.z - u.z) < 11 && depth(b.x, b.z) < deep + 3 && way(b) < 15); if (P) goto(P.x, P.z, .2); else if (hide) goto(hide.x, hide.z, .4); else back();
+      if (near && dist(near, u) < 8) { D.ab.forEach((a, i) => { if (c.cast < 0 && !this.canCast(u, i) && this.rnd() < S.cast) { if (a.ai === 'heal') c.cast = i; else if (a.aim === 'dash') { c.ax = c.mx; c.az = c.mz; c.ad = a.range; if (c.mx || c.mz) c.cast = i; } else if ((a.ai === 'zone' || a.ai === 'pull' || a.ai === 'near' || a.ai === 'dmg') && dist(near, u) < a.range) { aimAt(near); c.cast = i; } } }); if (u.dodgeCd <= 0 && dist(near, u) < 4 && this.rnd() < S.dodge) c.dodge = true; }
       return;
     }
     if (hpf < .6) { const h = D.ab.findIndex(a => a.ai === 'heal'); if (h >= 0 && !this.canCast(u, h)) { c.cast = h; } }
-    const P = this.peaches.find(p => p.up && Math.hypot(p.x - u.x, p.z - u.z) < 13); if (P && (hpf < .75 || (u.slot === (P.x > 0 ? 1 : 2) || this.o.mode === 1)) && (!near || dist(near, u) > 7)) { goto(P.x, P.z, .2); return; }
+    const P = this.peaches.find(p => p.up && hyp(p.x - u.x, p.z - u.z) < 15); if (P && (hpf < .75 || this.o.mode === 1 || !allies.some(a => dist(a, P) < dist(u, P))) && (!near || dist(near, u) > 7) && way(P) < 22) { goto(P.x, P.z, .2); return; }
     // tower safety
     const waveAt = tower ? myWave.filter(m => dist(m, tower) < 10.5).length : 0, inT = tower && dist(u, tower) < 11.3, dive = late || (tower && tower.hp < tower.max * .12);
-    if (inT && !waveAt && !dive) { goto(u.x * .8, u.z - f * 6); if (near && dist(near, u) < D.range + 1) { c.tid = near.id; c.atk = true; aimAt(near); } return; }
-    if (inT && tower.tgt === u && tower.heat > 2 && hpf < .6) { goto(u.x, u.z - f * 6); return; }
+    if (inT && !waveAt && !dive && A.job !== 'boss') { back(); if (near && dist(near, u) < D.range + 1) { c.tid = near.id; c.atk = true; aimAt(near); } return; }
+    if (inT && tower.tgt === u && tower.heat > 2 && hpf < .6) { back(); return; }
     // choose a target
-    let T = null, bs = 1e9; for (const e of H) { const d = dist(u, e); if (tower && !waveAt && !dive && dist(e, tower) < 9) continue; const s = d * .8 + e.hp / e.max * 9 + (e.D.role === 'Tank' ? 3 : 0) - (e.hp < this.atkd(u) * 3 ? 6 : 0) + (e.you ? S.focus || 0 : 0); if (d < D.range + 8 && s < bs) { bs = s; T = e; } }
+    let T = null, bs = 1e9; for (const e of H) { const d = dist(u, e); if (tower && !waveAt && !dive && dist(e, tower) < 9) continue; const s = d * .8 + e.hp / e.max * 9 + (e.D.role === 'Tank' ? 3 : 0) - (e.hp < this.atkd(u) * 3 ? 6 : 0) + (e.you ? S.focus || 0 : 0); if (d < D.range + 8 && s < bs && way(e) < d + (A.job ? 3 : 9)) { bs = s; T = e; } }
     const brave = mine >= theirs * .8 || hpf > .75 || late;
+    // errands: the boss, or a shrine. A rival who stands in the way comes first
+    if (A.job === 'boss' && !(T && brave && dist(u, T) < D.range + 3)) {
+      const d = dist(u, B) - B.r + .6; if (d < 12) this.tryCast(u, B, [B], M, S, aimAt); if (d > D.range * (ranged ? .85 : .7)) goto(B.x, B.z); else if (ranged && d < 4) nudge(u.x - B.x, u.z - B.z); if (d < D.range + (D.lunge || 0) && (!ranged || sees(u.x, u.z, B.x, B.z))) { c.atk = true; c.tid = B.id; if (c.cast < 0) aimAt(B); } return;
+    }
+    if (A.job && A.job !== 'boss' && !(T && brave && dist(u, T) < D.range + 5)) { const s = A.job, m = M.find(e => dist(u, e) < D.range + e.r); goto(s.x, s.z, s.r * .4); if (m) { c.atk = true; c.tid = m.id; aimAt(m); } return; }
     if (T && brave) {
-      const d = dist(u, T); this.tryCast(u, T, H, M, S, aimAt); const want = ranged ? D.range * .85 : D.range * .7; if (d > want) goto(T.x, T.z); else if (ranged && d < D.range * .5) goto(u.x + (u.x - T.x), u.z + (u.z - T.z) - f * 2); else if (this.rnd() < .5) { const s = (u.id + A.n >> 2) % 2 ? 1 : -1; c.mx = (T.z - u.z) / (d || 1) * s * .6; c.mz = -(T.x - u.x) / (d || 1) * s * .6; }
-      if (d < D.range + T.r + (D.lunge || 0)) { c.atk = true; c.tid = T.id; if (c.cast < 0) aimAt(T); } return;
+      const d = dist(u, T), open = !ranged || sees(u.x, u.z, T.x, T.z); this.tryCast(u, T, H, M, S, aimAt); const want = ranged ? D.range * .85 : D.range * .7; if (d > want || !open) goto(T.x, T.z); else if (ranged && d < D.range * (this.o.mode === 3 ? .5 : .62)) { steer(u.x, u.z, base[0], base[1]); nudge((u.x - T.x) / (d || 1) + NAV.x * .5, (u.z - T.z) / (d || 1) + NAV.z * .5); } else if (this.rnd() < .5) { const s = (u.id + A.n >> 2) % 2 ? 1 : -1; nudge((T.z - u.z) * s, -(T.x - u.x) * s); c.mx *= .6; c.mz *= .6; }
+      if (open && d < D.range + T.r + (D.lunge || 0)) { c.atk = true; c.tid = T.id; if (c.cast < 0) aimAt(T); } return;
     }
     if (tower && inT && waveAt && (M.length < 3 || late)) { const d = dist(u, tower) - tower.r; if (d > D.range * .8) goto(tower.x + (u.slot - 1) * 1.5, tower.z); if (d < D.range + 1) { c.atk = true; c.tid = tower.id; aimAt(tower); if (this.rnd() < .15 * S.cast) { const k = D.ab.findIndex((a, i) => i < 3 && a.ai === 'dmg' && !this.canCast(u, i)); if (k >= 0) c.cast = k; const s = D.ab.findIndex(a => a.ai === 'summon'); if (s >= 0 && !this.canCast(u, s)) c.cast = s; } } return; }
     if (M.length) {
-      const m = M.sort((a, b) => dist(u, a) + a.hp / a.max * 2 - dist(u, b) - b.hp / b.max * 2)[0], d = dist(u, m); if (d > D.range * .8 + m.r) goto(m.x, m.z); if (d < D.range + m.r + (D.lunge || 0)) { c.atk = true; c.tid = m.id; aimAt(m); }
-      if (M.length >= 3 && this.rnd() < S.cast * (D.res === 'spirit' ? .5 : .22)) { const k = D.ab.findIndex((a, i) => i < 3 && ['dmg', 'pull', 'zone', 'near'].includes(a.ai) && !this.canCast(u, i) && d < a.range && (D.res === 'spirit' ? u.res > 55 : u.res > 60)); if (k >= 0) { aimAt(m); c.cast = k; } } return;
+      const m = M.sort((a, b) => dist(u, a) + a.hp / a.max * 2 - dist(u, b) - b.hp / b.max * 2).find(m => way(m) < 16); if (m) { const d = dist(u, m); if (d > D.range * .8 + m.r || ranged && !sees(u.x, u.z, m.x, m.z)) goto(m.x, m.z); if (d < D.range + m.r + (D.lunge || 0)) { c.atk = true; c.tid = m.id; aimAt(m); }
+      if ((M.length >= 3 || m.kind === 'boss') && this.rnd() < S.cast * (D.res === 'spirit' ? .5 : .22)) { const k = D.ab.findIndex((a, i) => i < 3 && ['dmg', 'pull', 'zone', 'near'].includes(a.ai) && !this.canCast(u, i) && d < a.range && (D.res === 'spirit' ? u.res > 55 : u.res > 60)); if (k >= 0) { aimAt(m); c.cast = k; } } return; }
     }
-    // walk up with the wave
-    let front = null; for (const m of myWave) if (front == null || (m.z - front) * f > 0) front = m.z; const mineT = this.units.filter(e => e.team === u.team && !e.dead && (e.kind === 'tower' || e.kind === 'core')).sort((a, b) => a.tier - b.tier)[0];
-    const base = mineT ? mineT.z + f * 4 : 0; let gz = front == null ? base : front - f * (ranged ? 3.5 : 1); if ((gz - base) * f < 0) gz = base; if (MAP.pads && !(u.padT > 0) && front != null && (front - u.z) * f > 16) { const b = MAP.pads.find(b => (b.z - u.z) * f > 0 && (b.z - u.z) * f < 12 && (b.x > 0) === (u.slot > 0)); if (b) { goto(b.x, b.z, .1); return; } } goto((u.slot - 1) * 3.2 + (this.o.mode === 1 ? 1.5 : 0), gz, 1.2);
+    // walk up with the wave: a step behind the soldier who has got furthest, or in front of our own first guardian
+    const s = u.team ? -1 : 1, mineT = this.structs.find(e => e.team === u.team && !e.dead); let fm = null, fs = 1e9; for (const m of myWave) { if (m.pi == null) continue; const L = MAP.lanes[m.lane], v = (u.team ? m.pi : L.length - 1 - m.pi) * 1.5 + dist(u, m) * .4; if (v < fs) { fs = v; fm = m; } }
+    const L = MAP.lanes[fm ? fm.lane : 0], i0 = mineT ? mineT.at.i + 3 * s : L.length >> 1; let i = fm ? fm.pi - s * (ranged ? 2 : 1) : i0; if ((i - i0) * s < 0) i = i0; const p = L[clamp(i, 0, L.length - 1)], q = (u.slot - 1) * 2.8 + (this.o.mode === 1 ? 1.5 : 0); goto(p[0] + p[2] * q, p[1] + p[3] * q, 1.2);
   }
   tryCast(u, T, H, M, S, aimAt) {
-    if (this.rnd() > S.cast) return; const d = dist(u, T), c = u.cmd, safe = H.length <= 1 + this.units.filter(e => e.kind === 'hero' && e.team === u.team && !e.dead && e !== u && dist(e, T) < 10).length;
+    if (this.rnd() > S.cast) return; const d = dist(u, T) - Math.max(0, T.r - .8), open = sees(u.x, u.z, T.x, T.z), c = u.cmd, safe = H.length <= 1 + this.units.filter(e => e.kind === 'hero' && e.team === u.team && !e.dead && e !== u && dist(e, T) < 10).length;
     for (const i of [3, 1, 0, 2]) {
-      const a = u.D.ab[i]; if (this.canCast(u, i)) continue; let ok = false;
+      const a = u.D.ab[i]; if (this.canCast(u, i) || !open && i < 3 && a.aim === 'line' || a.ai === 'gap' && a.aim === 'dash' && !clearLine(u.x, u.z, T.x, T.z, .3)) continue; let ok = false;
       switch (a.ai) {
         case 'dmg': ok = d < a.range * .92; break; case 'zone': ok = d < a.range + 1; break; case 'near': ok = d < a.radius * .95; break; case 'pull': ok = d < a.radius && d > 1; break; case 'summon': ok = d < 8; break;
         case 'gap': ok = safe && (d > u.D.range + 1 || u.D.res === 'spirit' && u.res > 60) && d < a.range + 2; break; case 'flee': ok = d < 3.6 && u.hp < u.max * .7; break; case 'heal': ok = u.hp < u.max * .55; break;
@@ -533,4 +758,4 @@ class Sim {
     }
   }
 }
-if (typeof module !== "undefined") module.exports = { Sim, HERO_IDS, HEROES, MAPS, TUNE };
+if (typeof module !== "undefined") { Object.assign(globalThis, { defMap, arcPts }); for (const id of MAP_IDS) require("./maps/" + id + ".js"); module.exports = { Sim, HERO_IDS, HEROES, MAPS, TUNE, MapKit, setMap, walkDist, edgeDist, pathDist, zoneDist, holeDist, halfWidth, tallAt, mapOutline, walkLen, clearLine, sees }; }

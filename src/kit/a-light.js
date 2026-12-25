@@ -57,8 +57,8 @@ float wiF=farShadow(wiP+inverseTransformDirection(normalize(vNormal),viewMatrix)
 }
 THREE.Material.prototype.onBeforeCompile = function (s) { if (this.isMeshStandardMaterial) LIT(s); };
 
-/* the distance to the edge of the walkable ground, negative inside. Free shapes come from the map; the straight lane is the fallback */
-const walkD = (x, z) => { const A = ARENAS[MAP.id]; return A && A.dist ? A.dist(x, z) : typeof walkDist === 'function' ? walkDist(x, z) : edgeDist(x, z); };
+/* distance to the edge of the floor, negative on it. Solids do not count: ask walkDist (sim.js) where a hero can really stand */
+const walkD = (x, z) => { const A = ARENAS[MAP.id]; return A.dist ? A.dist(x, z) : edgeDist(x, z); };
 
 Object.assign(World.prototype, {
   light(o) {
