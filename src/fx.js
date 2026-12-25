@@ -4,8 +4,8 @@
    ============================================================ */
 const HC = (h, k = 1) => new THREE.Color(h).multiplyScalar(k);
 const FXT = { value: 0 };
-/* the window around the hero: WF = its centre and radius in pixels, and how near a thing must be to count as in front of him. WG = what turns a pixel into a direction. view.js fills both. */
-const WF = new Float32Array(4), WG = new Float32Array(4);
+/* the window around the hero: WF = its centre and radius in pixels, and how near a thing must be to count as in front of him. WG = what turns a pixel into a direction. WH = the one building that is in the way: its place, radius and how far it has thinned out. view.js fills them. */
+const WF = new Float32Array(4), WG = new Float32Array(4), WH = new Float32Array(4);
 const EV = `varying vec2 vUv;varying vec3 vN,vV,vP;void main(){vUv=uv;vP=position;vec4 m=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=-m.xyz;gl_Position=projectionMatrix*m;}`;
 const EH = `varying vec2 vUv;varying vec3 vN,vV,vP;uniform float uT,p,a,sd;uniform vec3 c1,c2;uniform vec4 wiF;${NOISE_GLSL}
 float PI=3.14159265;vec2 pol(vec2 u){vec2 q=u*2.-1.;return vec2(length(q),atan(q.y,q.x));}`;
@@ -168,8 +168,8 @@ class FX {
       if (e.k === 'cleanse') { F.ring(x, z, 2.2, c1, c2, .4); F.burst({ x, z, y: .2, r: .8, n: 14, c: [h1, h2], k: 1.8, sh: 'shard', sp: 5, up: .9, l: .6, s: .24, g: 8 }); }
       if (e.k === 'guard') { F.ring(x, z, 1.6, c1, c2, .35); F.burst({ x, z, y: 1.3, n: 8, c: [h1, h2], k: 2, sh: 'star', sp: 6, l: .3, s: .3 }); } };
     if (far) this.wait(.3, land); else land();
-    if (e.k === 'slow' || e.k === 'weaken') { const cold = e.k === 'slow', on = () => !B.dead && !(B.st.hide > 0) && (cold ? B.st.slow > 0 : B.st.weak > 0); this.ring(B.x, B.z, cold ? 1.8 : 2.2, c1, c2, .5); if (cold) this.burst({ x: B.x, z: B.z, y: .15, r: .8, n: 7, c: [h1, h2], k: 1.5, sh: 'shard', sp: 3, up: 1, l: .5, s: .26, g: 9 }); let acc = 0; // cold gathers at the feet; a curse drips from the head
-      this.run(null, cold ? Math.min(2, Math.max(.6, e.t)) : e.t, (p, _, dt) => { if (!on()) return; acc += dt || 0; const step = (cold ? .09 : .06) / F.q; while (acc > step) { acc -= step; const w = Math.random() * TAU, r = cold ? .75 : .42; F.add.spawn(B.x + Math.cos(w) * r, (cold ? .12 : 2.1) + (B.y || 0), B.z + Math.sin(w) * r, 0, cold ? .5 : -1.5, 0, cold ? .5 : .75, cold ? .42 : .36, .08, Math.random() < .5 ? c1 : c2, .9, cold ? 0 : 3, 0, 1, 2); } }); }
+    if (e.k === 'slow' || e.k === 'weaken') { const cold = e.k === 'slow', on = () => !B.dead && !(B.st.hide > 0) && (cold ? B.st.slow > 0 : B.st.weak > 0); this.ring(B.x, B.z, cold ? 1.8 : 2.2, c1, c2, .5); if (cold) this.burst({ x: B.x, z: B.z, y: .15, r: .8, n: 7, c: [h1, h2], k: 1.5, sh: 'shard', sp: 3, up: 1, l: .5, s: .26, g: 9 }); let acc = 0; const mark = cold ? null : this.decal('rune', B.x, B.z, 1.3, F.col(h1, 1.3), F.col(h2, 1.2), e.t); // cold gathers at the feet; a curse drips from the head and leaves its mark on the ground
+      this.run(null, cold ? Math.min(2, Math.max(.6, e.t)) : e.t, (p, _, dt) => { if (mark) { mark.visible = on(); mark.position.x = B.x; mark.position.z = B.z; } if (!on()) return; acc += dt || 0; const step = (cold ? .09 : .06) / F.q; while (acc > step) { acc -= step; const w = Math.random() * TAU, r = cold ? .75 : .42; F.add.spawn(B.x + Math.cos(w) * r, (cold ? .12 : 2.1) + (B.y || 0), B.z + Math.sin(w) * r, 0, cold ? .5 : -1.5, 0, cold ? .5 : .85, cold ? .42 : .5, .1, Math.random() < .5 ? c1 : c2, .9, cold ? 0 : 3, 0, 1, 2); } }); }
     return true;
   }
 
