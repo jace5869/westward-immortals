@@ -141,7 +141,7 @@ const TUNE = {
       team: { think: .36, cast: .6, dmg: .88, hp: .985, toYou: .9, ally: .89, wall: [.62, .48] } }, // team games had no resistance at all
     { think: .3, err: .18, dmg: .86, hp: .965, dodge: .32, cast: .7, toYou: .87, focus: 1, ally: .92, wall: [.9, .8],
       team: { dmg: .9, hp: 1.005, toYou: .885, ally: .92 } }],
-  duel: { wukong: .9, tang: .88, sha: .88, bajie: .97, dragon: 1.3, fan: 1.2, bull: 1.11, bone: 1.25 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
+  duel: { wukong: .9, tang: .88, sha: .88, bajie: .98, dragon: 1.3, fan: 1.2, bull: 1.11, bone: 1.22 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
   allySkill: { think: .28, err: .15, dodge: .4, cast: .8 },
   /* helping friends. tire = how much less the last of many heals is worth, full = share of their health in recent heals that counts as many, calm = how fast that wears off a second,
      late = what all help is worth at the end, fading from the surge on; guard = the share of a blow Bajie takes for a friend below guardAt health; weak = damage lost to a curse, wilt = healing lost to it */
@@ -197,7 +197,7 @@ const HEROES = {
       { n: 'The River With No Far Shore', d: 'Call the whole river. A towering wave, and the giant who lives in it, carry enemies away.', cd: 46, cost: 0, wind: .45, dur: .9, aim: 'line', range: 22, width: 6, ai: 'ultline' }],
   },
   bajie: {
-    name: 'Zhu Bajie', zh: '豬八戒', title: 'Marshal of the Heavenly Canopy', role: 'Tank', help: 'Stand beside hurt friends and take part of every blow for them. Your buns feed them too.', res: 'qi', hp: 965, hpL: 85, atk: 55, atkL: 5.1, spd: 6, as: .68, range: 3.2, arc: 1.3, lunge: 1, col: '#ff8fa3', dr: .1,
+    name: 'Zhu Bajie', zh: '豬八戒', title: 'Marshal of the Heavenly Canopy', role: 'Tank', help: 'Stand beside hurt friends and take part of every blow for them. Your buns feed them too.', res: 'qi', hp: 950, hpL: 84, atk: 55, atkL: 5.1, spd: 6, as: .68, range: 3.2, arc: 1.3, lunge: 1, col: '#ff8fa3', dr: .1,
     passive: ['Lard Armour', 'Take 10% less damage and heal quickly out of a fight. When a friend beside you is badly hurt, you take a quarter of each blow for them.'],
     ab: [
       { n: 'Plough the Battlefield', d: 'Hook the ground with your rake, dragging foes in front towards you.', cd: 7, cost: 22, wind: .22, dur: .6, aim: 'cone', range: 6.5, angle: .75, ai: 'dmg' },
@@ -233,7 +233,7 @@ const HEROES = {
       { n: 'Eight Hundred Miles of Fire', d: 'Raise the burning mountain under your enemies. It erupts, then keeps burning.', cd: 46, cost: 0, wind: .4, dur: .8, aim: 'spot', range: 11, radius: 5.6, ai: 'ultspot' }],
   },
   bone: {
-    name: 'White Bone Spirit', zh: '白骨精', title: 'Lady of White Tiger Ridge', role: 'Curser', help: 'Curse their strongest fighter. Whoever your skull bites hits softer and heals half as much.', res: 'qi', hp: 710, hpL: 55, atk: 46, atkL: 4.6, spd: 6.5, as: .58, range: 9.5, col: '#c79bff', shot: 'bone',
+    name: 'White Bone Spirit', zh: '白骨精', title: 'Lady of White Tiger Ridge', role: 'Curser', help: 'Curse their strongest fighter. Whoever your skull bites hits softer and heals half as much.', res: 'qi', hp: 725, hpL: 56, atk: 46, atkL: 4.6, spd: 6.5, as: .58, range: 9.5, col: '#c79bff', shot: 'bone',
     passive: ['A Thousand Years Hungry', 'Recover health whenever something dies near you.'],
     ab: [
       { n: 'Graveyard Bouquet', d: 'Bones burst from the ground in a line and pin foes in place.', cd: 7, cost: 24, wind: .2, dur: .45, aim: 'line', range: 11, width: 1.8, ai: 'dmg' },
