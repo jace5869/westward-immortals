@@ -329,7 +329,7 @@ class Sim {
     if (e.hp <= 0) { if (e.kind === 'boss' && e.team === 2) this.tame(e, S); else this.kill(e, S); }
     return amt;
   }
-  heal(u, n, quiet) { if (u.dead) return; if (u.st.weak > 0) n *= 1 - TUNE.aid.wilt; const b = u.hp; u.hp = Math.min(u.max, u.hp + n); if (!quiet && u.hp - b > 8) this.emit('heal', { x: u.x, z: u.z, to: u.id, n: u.hp - b }); }
+  heal(u, n, quiet, by) { if (u.dead) return; if (u.st.weak > 0) n *= 1 - TUNE.aid.wilt; const b = u.hp; u.hp = Math.min(u.max, u.hp + n); if (!quiet && u.hp - b > 8) this.emit('heal', { x: u.x, z: u.z, to: u.id, n: u.hp - b, by }); }
   shield(u, n, t, by) { if (n < u.sh) return; u.sh = n; u.shT = t; u.shBy = by && by !== u ? by : null; } // a smaller shield never cuts a bigger one short
   /* ---------- helping friends: SUPPORT.md explains it and lists the events ---------- */
   friends(u, r, f) { return this.units.filter(e => e.kind === 'hero' && e.team === u.team && e !== u && !e.dead && dist(u, e) < r && (!f || f(e))); }
@@ -337,8 +337,8 @@ class Sim {
   aidK(e) { const K = TUNE.aid; return (1 - K.tire * Math.min(1, (e.fed || 0) / K.full)) * lerp(1, K.late, clamp((this.t - TUNE.surgeAt) / 90, 0, 1)); }
   /* u gives friend e something. k: heal and shield (n = health), haste (n = share of speed, t = seconds), cleanse. by = the ability, 0 to 3 */
   aid(u, e, k, n, by, t = 3) {
-    if (e.dead || this.over) return; if (k === 'heal') { n *= this.aidK(e); const b = e.hp; this.heal(e, n); n = e.hp - b; e.fed += n / e.max; if (e !== u) u.stats.heal += n; if (n < 4) return; }
-    else if (k === 'shield') { n *= this.aidK(e); if (n <= e.sh) return; this.shield(e, n, t, u); }
+    if (e.dead || this.over) return; if (k === 'heal') { n *= this.aidK(e); const b = e.hp; this.heal(e, n, false, e === u ? undefined : u.id); n = e.hp - b; e.fed += n / e.max; if (e !== u) u.stats.heal += n; if (n < 4) return; }
+    else if (k === 'shield') { n *= this.aidK(e); if (n <= e.sh) return; this.shield(e, n, t, u); this.emit('shield', { x: e.x, z: e.z, to: e.id, by: u.id, n }); }
     else if (k === 'haste') { if (e.st.haste > .4 && e.hasteA >= n) return; this.haste(e, n, t); }
     else if (k === 'cleanse') { if (!(e.st.slow > .15 || e.st.root > .15)) return; e.st.slow = e.st.root = e.slowA = 0; }
     if (e !== u) e.aided[u.id] = this.t; this.emit('aid', { k, u: u.id, to: e.id, n, t, i: by, x: e.x, z: e.z });
