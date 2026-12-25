@@ -9,10 +9,10 @@ Everything here lives in `src/sim.js` (search for "helping friends"). It matters
 |---|---|---|---|
 | Tang Sanzang `sup` | Healer | Aura heals slowly. Cold Mountain Bell heals and frees from slows and holds | aura 9 m; bell 4 m either side of its path, and right round him as it starts |
 | Bai Longma `sup` | Healing mage | The Burned Pearl Weeps heals friends in the rain, and him a little less. Every third attack chills | 5.2 m from the middle of the rain (it hurts foes in 3.6 m) |
-| Sha Wujing `sup` | Protector | Drowned Man's Stride leaves a water shield for 3.5 s | 3.4 m either side of his path |
+| Sha Wujing `sup` | Protector | Four of his nine skulls guard the friend who is worst off; Drowned Man's Stride leaves a water shield for 3.5 s, and his river hurries friends | 3.4 m either side of his path |
 | Zhu Bajie | Tank | A Hundred Buns feeds friends too. He takes a quarter of each blow for a friend below half health | buns 7 m, blows 5.5 m |
-| Princess Iron Fan | Controller | Begone, Monkey and her ultimate give friends 30% speed | 9 m, ultimate 10 m |
-| White Bone Spirit | Curser | Fetch Me a Soul weakens for 3 s: 25% less damage dealt, half the healing | whoever the skull bites |
+| Princess Iron Fan | Wind dancer | Begone, Monkey and her ultimate give friends 30% speed; friends who step through her wall of wind get 32% | 9 m, ultimate 10 m |
+| White Bone Spirit | Necromancer | Fetch Me a Soul weakens for 3 s: 25% less damage dealt, half the healing | whoever the skull bites |
 | Sun Wukong | Fighter | Makes space: shoves, clones | |
 | Bull Demon King | Tank | Makes space: stuns, tosses | |
 

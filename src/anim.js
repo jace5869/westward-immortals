@@ -61,7 +61,9 @@ const MV = {
   air: { ch: [-.5, .2, 0], sp: [-.3, 0, 0], hd: [-.4, 0, 0], R: [-.6, .2, .1], L: [.6, .15, .2], W: [-1, .8, 0], g: 0, lR: [-.7, -.3], kR: .6, lL: [-.3, .3], kL: .9, y: 0 },
   stun: { ch: [.35, 0, .1], sp: [.15, 0, 0], hd: [.4, .1, .15], R: [-.3, -.42, .1], L: [.3, -.42, .1], W: [.2, -.5, 0], g: 0, lR: [.05, -.12], kR: .3, lL: [-.15, .12], kL: .4, y: -.07 },
 };
-const ABANIM = { wukong: ['thrust', 'puff', 'leap', 'roar'], tang: ['dash', 'spin', 'raise', 'roar'], sha: ['roar', 'slam', 'dash', 'raise'], bajie: ['slam', 'eat', 'dash', 'leap'], dragon: [['caster', 2], 'raise', 'dash', 'raise'], fan: [['fan', 0], ['fan', 2], 'dash', 'raise'], bull: ['slam', 'roar', 'dash', 'raise'], bone: ['raise', ['caster', 0], 'dash', 'raise'] };
+const ABANIM = { wukong: ['thrust', 'puff', 'leap', 'roar'], tang: ['dash', 'spin', 'raise', 'roar'], sha: ['roar', 'slam', 'dash', 'raise'], bajie: ['slam', 'eat', 'dash', 'leap'], dragon: [['caster', 2], 'raise', 'dash', 'raise'], fan: [['fan', 0], ['fan', 2], 'dash', 'raise'], bull: ['slam', 'roar', 'dash', 'raise'], bone: ['raise', ['caster', 0], ['caster', 2], 'raise'] };
+/* the Bone Spirit keeps her hand on whoever she feeds on; the pull comes in pulses */
+MV.drain = [0, 1, 2].map(i => { const o = { hd: [-.08, .1, 0], lR: [.34, -.1], kR: .16, lL: [-.36, .1], kL: .36, y: -.05 }; return [[0, { ch: [.1, .5, 0], R: [-.05, .2, .57], L: [.27, .05, .26], ...o }], [.45, { ch: [-.04, .3, .03 * (i - 1)], sp: [-.05, 0, 0], R: [-.09, .28 + i * .03, .46], L: [.24, .22, .16], ...o }], [1, { ch: [.1, .5, 0], R: [-.05, .2, .57], L: [.27, .05, .26], ...o }]]; });
 
 MV.sabre = [
   [[0, {}], [.24, { ch: [0, -.85, 0], hp: [0, -.3, 0], R: [-.46, .26, -.06], L: [.16, -.02, .4], W: [-1.5, .9, 0], ...STANCE }], [.42, { ch: [.14, .65, 0], hp: [0, .25, 0], R: [.1, -.06, .5], L: [.3, -.1, .16], W: [1.15, -.15, 0], pz: .14, ...STANCE }], [.7, { ch: [.12, .75, 0], R: [.2, -.1, .4], L: [.32, -.1, .12], W: [1.7, -.2, 0], pz: .1, ...STANCE }], [1, {}]],
@@ -87,7 +89,7 @@ class Rig {
     this.t += dt; const T = this.tgt, c = this.cur, O = PO, t = this.t; let rate = 13; this.ry = 0; const mv = s.moving || 0; let legs = mv > .3, k = legs ? 1 : 0;
     for (let i = 0; i < PN; i++) T[i] = k ? this.run[i] : this.idle[i];
     const br = Math.sin(t * 1.9); if (!k) { T[O.R + 1] += br * .012; T[O.L + 1] += br * .014; T[O.ch] += br * .02; T[O.y] += br * .006; T[O.hd + 1] += Math.sin(t * .6) * .1; }
-    const a = s.act; let mvset = null; if (a) { const p = clamp(a.t / a.d, 0, 1); if (a.n.startsWith('atk')) mvset = MV[this.style][+a.n[3]]; else if (a.n.startsWith('ab')) { let q = (ABANIM[this.id] || [])[+a.n[2]]; if (Array.isArray(q)) mvset = MV[q[0]][q[1]]; else if (q && Array.isArray(MV[q])) mvset = MV[q]; } if (mvset) { this.sample(mvset, p); rate = 26; } }
+    const a = s.act; let mvset = null; if (a) { const p = clamp(a.t / a.d, 0, 1); if (a.n.startsWith('atk')) mvset = this.id === 'bone' ? MV.drain[+a.n[3]] : MV[this.style][+a.n[3]]; else if (a.n.startsWith('ab')) { let q = (ABANIM[this.id] || [])[+a.n[2]]; if (Array.isArray(q)) mvset = MV[q[0]][q[1]]; else if (q && Array.isArray(MV[q])) mvset = MV[q]; } if (mvset) { this.sample(mvset, p); rate = 26; } }
     if (s.dash) { const P = s.belly ? MV.belly : s.h ? MV.leap : MV.dash; const q = this.pd || (this.pd = {}), key = s.belly ? 'b' : s.h ? 'l' : 'd'; T.set(q[key] || (q[key] = packPose(P, this.idle))); rate = 24; legs = false; if (s.dodge) this.ry = 0; this.flip = s.h && !s.belly ? (s.dp * TAU) : s.dodge ? s.dp * TAU : 0; } else this.flip = 0;
     if (s.air) { T.set(this.pa || (this.pa = packPose(MV.air, this.idle))); rate = 14; legs = false; } else if (s.stun) { T.set(this.ps || (this.ps = packPose(MV.stun, this.idle))); T[O.hd + 2] += Math.sin(t * 5) * .15; rate = 12; legs = false; }
     // footwork

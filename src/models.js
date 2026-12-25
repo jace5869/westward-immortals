@@ -77,6 +77,79 @@ function brocade(base) {
       #include <opaque_fragment>`);
   }; m.customProgramCacheKey = () => 'brocade' + (LOW ? 'l' : ''); base.dispose(); return m;
 }
+/* A troop uses the same packed GLB layout as the heroes, with one colour atlas per side.
+   Never hold up a wave for a download. Keep the procedural rig until both parts are ready. */
+const TroopPack = {
+  ready: {}, pending: {}, atlases: {},
+  need(id) {
+    if (this.pending[id]) return this.pending[id];
+    const army = id.replace(/[BC]$/, '');
+    const atlas = this.atlases[army] ||= new THREE.TextureLoader().loadAsync('models/troop-' + army + '.png').then(t => {
+      t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 2 : 4;
+      return t;
+    });
+    return this.pending[id] = Promise.all([Pack.read('troop-' + id), atlas]).then(([{g, X}, texture]) => {
+      const base = TROOPS[id.replace(/C$/, '')](2), spec = rigSpec(base.rig);
+      // The slot order must also work on skeletons that were bound before the GLB arrived.
+      const bones = X.spec.bones;
+      if (X.id !== id || X.style !== base.style || spec.bones.length !== bones.length ||
+          spec.bones.some(([name, parent], i) => bones[i][0] !== name || bones[i][1] !== parent))
+        throw new Error('incompatible rig');
+      const def = { style: base.style, troop: 1, ink: 0, headR: base.headR };
+      const model = {
+        geo: g, spec, def, texture, verts: g.attributes.position.count,
+        rigged(rig) {
+          // Keep the skeleton, pose and View's material and hit uniforms, even on a late swap.
+          rig.S = this;
+          rig.mesh.scale.setScalar(TROOP_SIZE);
+          rig.mesh.geometry = g;
+          rig.mesh.onBeforeRender = THREE.Object3D.prototype.onBeforeRender;
+          rig.far = false;
+          TroopPack.shade(rig.mesh.material, texture);
+        }
+      };
+      this.ready[id] = model;
+      this.retireFallback(army);
+      return model;
+    }).catch(err => { console.warn('Using built-in troop', id, err); return null; });
+  },
+  retireFallback(army) {
+    // The fallback captains share melee geometry. Keep it and the canvas atlas on any failure.
+    const roles = [army, army + 'B', army + 'C'];
+    if (!roles.every(id => this.ready[id])) return;
+    if (typeof FACE_CACHE !== 'undefined') FACE_CACHE[army]?.dispose();
+    for (const id of roles) {
+      const old = SCULPT_CACHE[id];
+      if (old) { old.geo.dispose(); old.far.dispose(); }
+      SCULPT_CACHE[id] = this.ready[id];
+      if (typeof FACE_CACHE !== 'undefined') FACE_CACHE[id] = null;
+    }
+  },
+  shade(m, texture) {
+    m.userData.U.uFace.value = BLANK;
+    m.map = texture;
+    m.onBeforeCompile = s => {
+      LIT(s); s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; Object.assign(s.uniforms, m.userData.U);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre; varying vec3 vMre, vBind;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec3(mre.xy,4.*mre.z); vBind=position;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vMre,vBind; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uDis;
+        float holes(){vec3 p=fract(floor(vBind*32.)*.3183099+.1)*17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}`)
+        .replace('#include <lights_physical_pars_fragment>', () => TOON(THREE.ShaderChunk.lights_physical_pars_fragment))
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          if(uDis>0.&&holes()<uDis)discard;
+          diffuseColor.rgb=mix(diffuseColor.rgb,uTint,uTintA*.42);`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMre.y,.08,1.);')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMre.x;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMre.z;')
+        .replace('#include <opaque_fragment>', `${RIM}
+          if(uDis>0.)outgoingLight+=uTint*(1.-smoothstep(0.,.1,holes()-uDis))*2.;
+          #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => 'troop';
+    m.needsUpdate = true;
+  }
+};
 const Own = {
   async use(id, buf) { await Pack.need([id]); const G = await readGLB(buf); return MODELS[id] = fitModel(id, G); },
   async save(id, buf) { try { await Snd.db('readwrite', s => buf ? s.put(buf, 'glb:' + id) : s.delete('glb:' + id)); } catch { } },

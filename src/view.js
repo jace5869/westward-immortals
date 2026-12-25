@@ -204,7 +204,7 @@ function aimFor(i, A) {
     const g = S ? sight() : groundAt(inp.mx, inp.my); if (!g) return { d: P.dir, ad: R }; if (g.u && OPT.aim) return at(g.u, isBig(g.u)); return { d: Math.atan2(g.x - P.x, g.z - P.z), ad: Math.hypot(g.x - P.x, g.z - P.z) };
   }
   if (a.ai === 'flee' && go) return { d: Math.atan2(m[0], m[1]), ad: R }; const L = eye.lock, e = L && dist(L, P) - L.r < R + 3 ? L : sim.bestTarget(P, R + 3, null), f = sim.helpAim(P, i, e); if (f) return at(f, 0); // a hurt friend the ability would otherwise miss
-  if (e && !(a.aim === 'dash' && go && P.hp < P.max * .3)) return at(e, 1); return go ? { d: Math.atan2(m[0], m[1]), ad: R * .8 } : { d: fwdA, ad: R * .7 };
+  if (e && !(a.aim === 'dash' && go && P.hp < P.max * .3)) { const q = at(e, 1); if (a.wall) q.ad = Math.max(2.2, q.ad * .6); return q; } return go ? { d: Math.atan2(m[0], m[1]), ad: R * .8 } : { d: fwdA, ad: R * .7 };
 }
 function command(dt) {
   const P = sim.player; pickLock(dt); if (sim.o.auto) return; const c = P.cmd, K = inp.keys, S = shoulder(); let sx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), sy = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0); if (inp.stick) { sx = inp.stick.dx; sy = -inp.stick.dy; }
@@ -270,7 +270,7 @@ function guides() {
   const L = play && S && eye.lock, lv = L && !L.dead && views.get(L.id); foeRing.visible = !!lv; if (lv) { foeRing.position.set(lv.x ?? L.x, .07, lv.z ?? L.z); foeRing.scale.setScalar(L.r + .45); foeRing.material.opacity = dist(L, P) - L.r < P.D.range + (P.D.lunge || 0) ? .8 : .35; }
   for (const k in guide) guide[k].visible = false; const A = inp.aim; if (A && play && !P.dead) {
     const a = P.D.ab[A.i], q = aimFor(A.i, A), d = q.d, put = (m, s, y = .09, x = P.x, z = P.z) => { m.visible = true; m.position.set(x, y, z); m.rotation.y = d; Array.isArray(s) ? m.scale.set(...s) : m.scale.setScalar(s); };
-    if (a.aim === 'line' || a.aim === 'dash') { const w = Math.max(.8, a.width || 1); put(guide.line, [w, 1, a.range]); put(guide.edge, [w, .55, a.range], .04); } else if (a.aim === 'spot') { const ad = clamp(q.ad, 1.5, a.range), x = P.x + Math.sin(d) * ad, z = P.z + Math.cos(d) * ad; put(guide.fill, a.radius, .08, x, z); put(guide.circ, a.radius, .1, x, z); put(guide.wall, [a.radius, .9, a.radius], .03, x, z); put(guide.rng, a.range); } else if (a.aim === 'cone') { guide.cone.geometry = sector(.4, a.range, a.angle); put(guide.cone, 1); } else put(guide.rng, a.radius || a.range || 3);
+    if (a.aim === 'line' || a.aim === 'dash') { const w = Math.max(.8, a.width || 1); put(guide.line, [w, 1, a.range]); put(guide.edge, [w, .55, a.range], .04); } else if (a.wall) { const ad = clamp(q.ad, 1.5, a.range), x = P.x + Math.sin(d) * ad, z = P.z + Math.cos(d) * ad, W = a.radius * 2; put(guide.line, [W, 1, 1], .09, x - Math.sin(d) * .5, z - Math.cos(d) * .5); put(guide.edge, [W, 1.2, .5], .04, x, z); put(guide.rng, a.range); } else if (a.aim === 'spot') { const ad = clamp(q.ad, 1.5, a.range), x = P.x + Math.sin(d) * ad, z = P.z + Math.cos(d) * ad; put(guide.fill, a.radius, .08, x, z); put(guide.circ, a.radius, .1, x, z); put(guide.wall, [a.radius, .9, a.radius], .03, x, z); put(guide.rng, a.range); } else if (a.aim === 'cone') { guide.cone.geometry = sector(.4, a.range, a.angle); put(guide.cone, 1); } else put(guide.rng, a.radius || a.range || 3);
   }
   dangers(play && P);
 }
