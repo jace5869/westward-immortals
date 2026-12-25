@@ -1,0 +1,5 @@
+// title screen and its panels at the size given. tools/shoot.sh tools/scene-title.js '{"w":667,"h":375,"touch":1,"H":["wukong"],"panels":1}'
+module.exports = async (p, o) => { for (let i = 0; i < 60; i++) { if (await p.evaluate(() => document.querySelectorAll('#picks canvas').length) >= 8) break; await p.waitForTimeout(300); }
+  const t = `${o.w}x${o.h}`, snap = async n => { await p.evaluate(() => { draw(); step(1 / 60); quiet(); }); await p.waitForTimeout(300); await p.screenshot({ path: `shots/ti_${t}_${n}.jpg`, type: 'jpeg', quality: 92, timeout: 120000 }); };
+  for (const h of o.H || ['wukong']) { await p.evaluate(async h => { quiet(); await Pack.need([h]); pick(h); await Pack.close(h); for (let i = 0; i < 40; i++) step(1 / 30); }, h); await snap(h); }
+  if (o.panels) { await p.evaluate(() => $('opt').click()); await snap('settings'); await p.evaluate(() => { document.querySelector('[data-a=x]').click(); $('match').click(); for (let i = 0; i < 20; i++) step(1 / 30); }); await snap('match'); } console.log('title', t); };
