@@ -74,3 +74,9 @@ You have your own git worktree on your own branch. Work only inside it. Never to
 
 ## When you finish
 Commit on your branch. Reply in under 350 words: what changed (file and function), numbers or picture paths that prove it, what you tried and dropped, what is still weak, and anything the other agents' work could break. Say plainly if something did not work.
+
+## Outfits and trophies (25 Dec)
+- `src/wear.js`: DYES names each hero's own colours, LOOKS says what an outfit turns them into (`paint` rewrites the vertex colours, the hero file stays as it is), GEARS holds the extra shapes, FITS their size and place per hero. `dressUp(rig, { skin, head, back })` puts everything on.
+- Powers of the trophies: TROPHIES in `src/sim.js`, given to the player only through `o.gear`. Check with `node tools/test-trophies.js`.
+- `src/wardrobe.js`: the screen. Saved under `wi.wear` in the browser. Computer heroes get a random outfit, never a trophy.
+- Pictures: `tools/scene-wear.js` (one hero on a plain stage), `tools/scene-ward.js` (the screen), `tools/flow-wear.js` (a whole session with taps).

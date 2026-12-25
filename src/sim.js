@@ -165,6 +165,20 @@ const BOONS = [
   { id: 'siege', n: 'Heaven-Breaking Drum', d: '+35% damage to guardians', f: u => { u.siege += .35; } },
 ];
 
+/* Trophies won from the arena bosses, one for each arena: worn on the head or on the back, small and always on. Only the player's hero gets the power (o.gear = [arena ids]). wear.js draws them. */
+const TROPHIES = {
+  flame: { slot: 'head', n: 'Samadhi Flame', d: 'Abilities hit 6% harder', f: u => { u.powB += .06; } },
+  bamboo: { slot: 'head', n: 'Tiger Hood', d: 'Attacks hit 5% harder', f: u => { u.atkB += .05; } },
+  snow: { slot: 'head', n: 'Rhino Horn Helm', d: '7% more health', f: u => { u.maxB += .07; } },
+  market: { slot: 'head', n: 'Lion Dance Mask', d: 'Abilities recharge 6% faster', f: u => { u.cdB += .06; } },
+  hell: { slot: 'head', n: 'Underworld Horns', d: 'Heal for 4% of the damage you deal', f: u => { u.ls += .04; } },
+  terrace: { slot: 'back', n: 'Crane Wings', d: 'Move 5% faster', f: u => { u.spdB += .05; } },
+  palace: { slot: 'back', n: 'Dragon Turtle Shell', d: 'Take 5% less damage', f: u => { u.dr = 1 - (1 - u.dr) * .95; } },
+  court: { slot: 'back', n: 'Celestial Ribbon', d: 'Dodge is ready one second sooner', f: u => { u.dodgeB = 1; } },
+  desert: { slot: 'back', n: 'Scorpion Tail', d: 'Attacks poison the target', f: u => { u.burn += .45; } },
+  webs: { slot: 'back', n: 'Spider Legs', d: 'Attack 5% faster', f: u => { u.asB += .05; } },
+};
+
 /* ---------------- Hero roster ----------------
    range <= 3.5 is melee. res: 'spirit' heroes (the monks) build resource
    by hitting things and spend it freely on short cooldowns. */
@@ -267,7 +281,7 @@ class Sim {
     })();
     if (this.o.practice && !this.o.picks) picks = [[this.o.hero], [picks[1][0], ...pool.slice(-2)]];
     picks.forEach((P, team) => P.forEach((h, i) => this.hero(h, team, i, team === 0 && i === 0 && !this.o.auto)));
-    this.player = this.units.find(u => u.isPlayer) || this.units.find(u => u.kind === 'hero');
+    this.player = this.units.find(u => u.isPlayer) || this.units.find(u => u.kind === 'hero'); for (const g of this.o.gear || []) if (TROPHIES[g]) TROPHIES[g].f(this.player); if (this.o.gear) { this.restat(this.player); this.player.hp = this.player.max; }
     if (this.o.practice) { const P = this.player; P.lvl = 9; this.restat(P); P.hp = P.max; const L = MAP.lanes[0], mid = L.length >> 1, at = (k, s) => { const p = L[mid + k], o = { x: p[0] + p[2] * s, z: p[1] + p[3] * s }; pushIn(o, .8); return o; }; Object.assign(P, at(-5, 0)); P.dir = Math.atan2(L[mid][0] - P.x, L[mid][1] - P.z); this.boss.wakeT = 4; this.waveT = 1e9; this.units.filter(u => u.kind === 'hero' && u !== P).forEach((u, i) => { u.dummy = at(i === 1 ? 2 : 1, (i - 1) * 3); u.dummy.dir = Math.atan2(P.x - u.dummy.x, P.z - u.dummy.z); u.lvl = 9; this.restat(u); u.hp = u.max; u.x = u.dummy.x; u.z = u.dummy.z; u.dir = u.dummy.dir; }); }
     for (const u of this.units) if (u.kind === 'hero') pushIn(u, .5);
   }
@@ -586,7 +600,7 @@ class Sim {
       if (h.t >= h.dur) { u.dash = null; u.y = 0; h.end && h.end(); } return;
     }
     if (u.st.stun > 0) { u.moving = 0; return; }
-    if (c.dodge && u.dodgeCd <= 0 && !(u.st.root > 0)) { u.dodgeCd = 6; u.casting = null; let d = hyp(c.mx, c.mz) > .2 ? Math.atan2(c.mx, c.mz) : u.dir; u.st.inv = Math.max(u.st.inv || 0, .3); this.dash(u, d, 4.8, 19, { dodge: 1 }); u.act = { n: 'dodge', t: 0, d: .3 }; this.emit('dodge', { u: u.id }); c.dodge = false; return; } c.dodge = false;
+    if (c.dodge && u.dodgeCd <= 0 && !(u.st.root > 0)) { u.dodgeCd = 6 - (u.dodgeB || 0); u.casting = null; let d = hyp(c.mx, c.mz) > .2 ? Math.atan2(c.mx, c.mz) : u.dir; u.st.inv = Math.max(u.st.inv || 0, .3); this.dash(u, d, 4.8, 19, { dodge: 1 }); u.act = { n: 'dodge', t: 0, d: .3 }; this.emit('dodge', { u: u.id }); c.dodge = false; return; } c.dodge = false;
     if (c.cast >= 0) { this.cast(u, c.cast); c.cast = -1; if (u.dash) return; }
     const m = hyp(c.mx, c.mz); u.moving = 0; if (u.ix || u.iz) { if (this.onIce(u)) { u.x += u.ix * dt; u.z += u.iz * dt; if (m <= .12) { const q = Math.exp(-1.5 * dt); u.ix *= q; u.iz *= q; if (Math.abs(u.ix) + Math.abs(u.iz) < .15) u.ix = u.iz = 0; } } else u.ix = u.iz = 0; }
     if (m > .12 && !(u.st.root > 0) && !(u.casting && u.casting.i === 3)) { const s = this.speed(u) * Math.min(1, m) * (u.atkSlow > 0 ? .55 : 1) * (u.casting ? .4 : 1); if (this.onIce(u)) { const g = 1 - Math.exp(-2.6 * dt), top = 1.16; u.ix = lerp(u.ix || 0, c.mx / m * s * top, g); u.iz = lerp(u.iz || 0, c.mz / m * s * top, g); } else { u.x += c.mx / m * s * dt; u.z += c.mz / m * s * dt; } u.moving = s; if (u.atkSlow <= 0 && !u.casting && !(u.act && u.act.n[1] === 'b')) { const w = Math.atan2(c.mx, c.mz); u.dir += angDiff(w, u.dir) * (1 - Math.exp(-14 * dt)); } }

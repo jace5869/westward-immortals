@@ -97,7 +97,7 @@ class Rig {
     }
     if (this.U) { this.blink -= dt; if (this.blink < -.12) this.blink = 1.6 + Math.random() * 3.5; const at = a && (a.n[1] === 'b' || a.t / a.d > .12); this.U.uMood.value = s.stun || s.air ? 1 : at || s.dash ? 2 : this.blink < 0 ? 1 : 0; if (this.ink) this.ink.visible = !(this.U.uDis.value > 0) && !this.noInk; }
     if (this.S.def.troop) rate = this.troop(dt, s, rate);
-    const f = 1 - Math.exp(-rate * dt); for (let i = 0; i < PN; i++) c[i] += (T[i] - c[i]) * f; this.apply(dt);
+    const f = 1 - Math.exp(-rate * dt); for (let i = 0; i < PN; i++) c[i] += (T[i] - c[i]) * f; this.apply(dt); if (this.worn && this.worn.length) wearLive(this, mv);
   }
   /* soldiers flinch when struck (the hit flash tells us) and crumple when they fall */
   troop(dt, s, rate) {
