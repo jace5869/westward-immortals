@@ -68,10 +68,13 @@ function turn(dt) {
   if (inp.stick) { const s = inp.stick.dx; eye.yaw -= s * Math.abs(s) * 1.1 * w * dt; if (eye.idle > 2) eye.pitch += (PITCH - eye.pitch) * Math.min(1, dt * .9); }
   const e = eye.lock; if (e && OPT.aim) { const a = angDiff(facing(P, e), eye.yaw), b = Math.abs(a); if (b > .1 && b < 2.1) eye.yaw += Math.sign(a) * Math.min(2 * dt, (b - .1) * (1 - Math.exp(-(inp.tatk ? 2.6 : isBig(e) ? 1.1 : .4) * w * dt))); }
 }
-/* 1 = clear view from the hero to the lens, less = the part of the way that is clear */
+/* 1 = clear view from the hero to the lens, less = the part of the way that is clear. Never so little that the lens sits in his neck: what is left in the way thins out. */
 function clearTo(a, b) {
-  const n = Math.ceil(a.distanceTo(b) / .35); let wall = 0; for (let i = 1; i <= n; i++) { const k = i / n, x = lerp(a.x, b.x, k), y = lerp(a.y, b.y, k), z = lerp(a.z, b.z, k);
-    if (edgeDist(x, z) > 3) return (i - 1) / n; if (!tallAt(x, z)) wall = 0; else { wall ||= i; if (i - wall > 6 || i === n) return (wall - 1) / n; } /* a pillar thins out, a wall or a rock pushes the lens in */ for (const u of sim.units) if ((isTeam(u) || u.kind === 'boss') && !u.dead && !(u.hazy > .5) && y < tallOf(u) + .3 && Math.hypot(x - u.x, z - u.z) < u.r + .45) return (i - 1) / n; }
+  const n = Math.ceil(a.distanceTo(b) / .35); let wall = 0; for (let i = 1; i <= n; i++) {
+    const k = i / n, x = lerp(a.x, b.x, k), y = lerp(a.y, b.y, k), z = lerp(a.z, b.z, k), stop = (j) => Math.max(.38, j / n);
+    if (edgeDist(x, z) > 3) return stop(i - 1); if (!tallAt(x, z)) wall = 0; else { wall ||= i; if (i - wall > 6 || i === n) return stop(wall - 1); } // a pillar thins out, a wall or a rock pushes the lens in
+    for (const u of sim.units) if (!u.dead && (isTeam(u) ? !(u.hazy > .5) : u.kind === 'boss' && k > .5) && y < tallOf(u) + .3 && Math.hypot(x - u.x, z - u.z) < u.r + .45) return stop(i - 1);
+  }
   return 1;
 }
 function shoulderCam(dt) {
@@ -124,7 +127,7 @@ function camera(dt) {
 let intro = null;
 function startIntro() {
   const P = sim.player, foes = sim.units.filter(u => u.kind === 'hero' && u.team !== P.team), L = MAP.lanes[0], n = L.length - 1, B = sim.boss, at = (f, s, y) => { const q = clamp((1 - f) * n, 0, n), i = Math.min(n - 1, q | 0), k = q - i, a = L[i], b = L[i + 1]; return V3(lerp(a[0], b[0], k) + lerp(a[2], b[2], k) * s, y, lerp(a[1], b[1], k) + lerp(a[3], b[3], k) * s); }, W9 = [0, 1, 2, 3, 4, 5, 6, 7, 8], near = [0, 0, .12, .34, .5, .34, .1, 0, 0]; /* a bow towards the boss as it passes */
-  intro = { t: CALM ? 0 : -LEAD, i: -1, hits: null, shots: [foes[0], foes[1] || foes[0], P], way: new THREE.CatmullRomCurve3(W9.map(k => at(lerp(.15, .9, k / 8), 3.6 * Math.cos(k * .55), [1.8, 4, 6, 7, 7, 6.2, 5.2, 4.2, 3][k]))), aim: new THREE.CatmullRomCurve3(W9.map(k => at(Math.max(0, lerp(-.06, .7, k / 8)), 0, [6.4, 5, 3.4, 2.4, 2, 1.8, 1.6, 1.5, 1.5][k]).lerp(V3(B ? B.x : 0, 2.6, B ? B.z : 0), B ? near[k] : 0))) };
+  intro = { t: CALM ? 0 : -LEAD, i: -1, hits: null, shots: [foes[0], foes[1] || foes[0], P], way: new THREE.CatmullRomCurve3(W9.map(k => at(lerp(.15, .9, k / 8), 2.4 * Math.cos(k * .55), [1.8, 4, 6, 7, 7, 6.2, 5.2, 4.2, 3][k]))), aim: new THREE.CatmullRomCurve3(W9.map(k => at(Math.max(0, lerp(-.06, .7, k / 8)), 0, [6.4, 5, 3.4, 2.4, 2, 1.8, 1.6, 1.5, 1.5][k]).lerp(V3(B ? B.x : 0, 2.6, B ? B.z : 0), B ? near[k] : 0))) };
   $('game').classList.add('intro'); eyeHome(); if (!CALM) say(MAP.name, MAP.d);
 }
 function skipIntro() { if (intro && intro.t < -.05) intro.t = -.01; }
