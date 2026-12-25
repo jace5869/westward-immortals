@@ -56,5 +56,9 @@ You have your own git worktree on your own branch. Work only inside it. Never to
 - Two CPU cores and no GPU, shared by many agents. Give Bash calls that take pictures a timeout of 600000 ms, because they wait in a queue. A frame takes 1 to 3 seconds. The scripts already queue for the browser, so use them, take few pictures, and run at most one long job at a time.
 - To drive the player in a scene use `inp` (for example `inp.atk = true`) or `sim.o.auto = true`: the game overwrites `P.cmd` every step. CSS animations run in real time while the clock is stopped, so hide `#cut` in stills.
 
+- Keep scratch files inside your worktree, not in /tmp: other agents overwrite it.
+- `tools/shoot.sh tools/scene-eye.js` (KIT.md, section 14) films from behind the hero. `tools/scene-shoulder.js` is the same idea; a better version with the final camera is coming from the camera agent.
+- All ten boss models exist in `src/bosses/`. `node tools/check-maps.js <id> --draw` checks a map.
+
 ## When you finish
 Commit on your branch. Reply in under 350 words: what changed (file and function), numbers or picture paths that prove it, what you tried and dropped, what is still weak, and anything the other agents' work could break. Say plainly if something did not work.
