@@ -815,4 +815,4 @@ class Sim {
     }
   }
 }
-if (typeof module !== "undefined") { Object.assign(globalThis, { defMap, arcPts }); for (const id of MAP_IDS) require("./maps/" + id + ".js"); module.exports = { Sim, HERO_IDS, HEROES, MAPS, TUNE, MapKit, setMap, walkDist, edgeDist, pathDist, zoneDist, holeDist, halfWidth, tallAt, mapOutline, walkLen, clearLine, sees }; }
+if (typeof module !== "undefined") { Object.assign(globalThis, { defMap, arcPts }); for (const id of MAP_IDS) require("./maps/" + id + ".js"); module.exports = { Sim, HERO_IDS, HEROES, MAPS, TUNE, BOONS, MapKit, setMap, newSt, clamp, lerp, angDiff, hyp, dist, smooth, pushIn, steer, TAU, walkDist, edgeDist, pathDist, zoneDist, holeDist, halfWidth, tallAt, mapOutline, walkLen, clearLine, sees }; }
