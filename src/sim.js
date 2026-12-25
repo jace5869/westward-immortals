@@ -399,7 +399,7 @@ class Sim {
   }
   offer(u) {
     const pool = BOONS.filter(b => !u.boons.includes(b.id) && !u.offers.some(O => O.includes(b))).sort(() => this.rnd() - .5).slice(0, 3);
-    if (u.isPlayer) { u.offers.push(pool); this.emit('offer', {}); } else { const w = u.D.range > 5 ? ['pow', 'cd', 'spd', 'hp'] : u.D.role === 'Tank' ? ['hp', 'dr', 'atk', 'ls'] : ['atk', 'as', 'ls', 'pow', 'burn']; this.boon(u, pool.find(b => w.includes(b.id)) || pool[0]); }
+    if (u.isPlayer) { u.offers.push(pool); this.emit('offer', {}); } else { const w = u.D.range > 5 || u.D.sup ? ['pow', 'cd', 'spd', 'hp'] : u.D.role === 'Tank' ? ['hp', 'dr', 'atk', 'ls'] : ['atk', 'as', 'ls', 'pow', 'burn']; this.boon(u, pool.find(b => w.includes(b.id)) || pool[0]); }
   }
   boon(u, b) { u.boons.push(b.id); b.f(u); this.restat(u); }
   choose(i) { const p = this.player, O = p.offers[0]; if (O && O[i]) { p.offers.shift(); this.boon(p, O[i]); this.emit('boon', { b: O[i] }); } }
