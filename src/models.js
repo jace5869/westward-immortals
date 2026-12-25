@@ -61,15 +61,15 @@ const Pack = {
 function brocade(base) {
   const T = Pack.textures(), U = base.userData.U, m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, map: T.map, roughnessMap: T.orm, metalnessMap: T.orm, aoMap: T.orm, aoMapIntensity: .48, normalMap: LOW ? null : T.relief }); m.normalScale.setScalar(.5); m.envMapIntensity = .8; m.userData.U = U;
   m.onBeforeCompile = (s) => {
-    LIT(s); s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre;varying vec4 vMre;varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec4(mre.xy,4.*mre.z,mre.w);vBind=position;');
+    LIT(s); s.uniforms.nzT = NZ; s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre;varying vec4 vMre;varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec4(mre.xy,4.*mre.z,mre.w);vBind=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vMre;varying vec3 vBind;uniform vec3 uRim,uTint,uSunD,uSunC;uniform float uRimS,uFlash,uTintA,uDis;
+      ${LOW ? '' : 'uniform sampler2D nzT;'}varying vec4 vMre;varying vec3 vBind;uniform vec3 uRim,uTint,uSunD,uSunC;uniform float uRimS,uFlash,uTintA,uDis;
       float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       float nn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}
       float holes(){return ${LOW ? 'hh(floor(vBind*25.))' : 'nn(vBind*9.)*.75+nn(vBind*30.)*.25'};}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       if(uDis>0.&&holes()<uDis)discard;vec3 orm=texture2D(roughnessMap,vRoughnessMapUv).rgb;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.57,.14),.57*vMre.w*orm.b);
-      float gr=${LOW ? '.5' : 'nn(vBind*26.)*.6+nn(vBind*70.)*.4'};diffuseColor.rgb*=.86+.28*gr;diffuseColor.rgb=mix(diffuseColor.rgb,uTint,uTintA);`)
+      float gr=${LOW ? '.5' : '(texture2D(nzT,vBind.xy*2.1+vBind.z*1.7).r*.6+texture2D(nzT,vBind.zy*5.7+vBind.x*3.3).r*.4-.47)*1.9+.5'};diffuseColor.rgb*=.86+.28*gr;diffuseColor.rgb=mix(diffuseColor.rgb,uTint,uTintA);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.64*vMre.y+.36*orm.g+(gr-.5)*.1,.08,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=clamp(.65*vMre.x+.35*orm.b,0.,1.);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMre.z;')
       .replace('#include <opaque_fragment>', `${RIM}

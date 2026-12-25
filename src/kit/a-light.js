@@ -9,53 +9,57 @@ const SH = {
   mA: { value: null }, mN: { value: null }, nzT: NZ, t: { value: 0 },
   glT: { value: null }, glB: { value: new THREE.Vector4(-60, -60, 1 / 120, 1 / 120) }, // painted lamp light (rgb) and contact shade (a), and the box it covers
   farT: { value: null }, farM: { value: new THREE.Matrix4() }, farS: { value: 0 },      // the arena's still shadow
-  sunD: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(1, 1, 1) },
+  sunD: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(1, 1, 1) }, ambK: { value: .7 },
   cov: { value: new THREE.Vector4(0, 0, .5, 0) }, covC: { value: new THREE.Color(1, 1, 1) }, // what settles on upward faces: layer, amount, softness
   gri: { value: new THREE.Vector4(.1, .08, .06, .5) },                                  // grime rising from the ground: colour, amount
   push: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, wind: { value: new THREE.Vector4(.8, .6, 1, 0) },
 };
 /* haze, one 4x4 block: [colour, density] [sun glow colour, tightness] [sun direction, height falloff] [start, most, floor, 0] */
 const HZ = new Float32Array(16);
-const HAZE_GLSL = `vec3 haze(vec3 c,vec3 w){vec3 v=w-cameraPosition;float d=length(v);vec3 r=v/max(d,1e-3);float k=hzM[2].w,a=min(3.,-(cameraPosition.y-hzM[3].z)*k),b=min(3.,-(w.y-hzM[3].z)*k);float m=abs(a-b)<.01?exp(a):(exp(a)-exp(b))/(a-b);float f=(1.-exp(-hzM[0].w*max(0.,d-hzM[3].x)*m))*hzM[3].y;float s=pow(max(dot(r,hzM[2].xyz),0.),hzM[1].w);return mix(c,hzM[0].rgb+hzM[1].rgb*s,f);}`;
+const HAZE_GLSL = `vec4 hazeV(vec3 w){vec3 v=w-cameraPosition;float d=length(v);vec3 r=v/max(d,1e-3);float k=hzM[2].w,a=min(3.,-(cameraPosition.y-hzM[3].z)*k),b=min(3.,-(w.y-hzM[3].z)*k);float m=abs(a-b)<.01?exp(a):(exp(a)-exp(b))/(a-b);float f=(1.-exp(-hzM[0].w*max(0.,d-hzM[3].x)*m))*hzM[3].y;float s=pow(max(dot(r,hzM[2].xyz),0.),hzM[1].w);return vec4(hzM[0].rgb+hzM[1].rgb*s,f);}`; // worked out at the corners of each triangle: rgb = haze colour, a = how much
+/* the sky's soft light as six colours (+x +y +z, -x -y -z), measured once per arena: replaces the costly filtered map on everything that is not shiny */
+const AMBP = new Float32Array(9), AMBN = new Float32Array(9);
+const AMB_GLSL = 'uniform mat3 ambP,ambN;vec3 ambCube(vec3 n){vec3 q=n*n;return q.x*(n.x>0.?ambP[0]:ambN[0])+q.y*(n.y>0.?ambP[1]:ambN[1])+q.z*(n.z>0.?ambP[2]:ambN[2]);}\n';
+const LITE = typeof location !== 'undefined' && (new URLSearchParams(location.search).has('low') || matchMedia('(pointer:coarse)').matches); // the same test as LOW in main.js, which does not exist yet when this runs
 { const S = THREE.ShaderChunk, L = THREE.ShaderLib;
-  for (const k in L) if (L[k].uniforms && L[k].uniforms.fogColor) L[k].uniforms.hzM = { value: HZ };
-  S.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vHz;\n#endif'; S.fog_vertex = '#ifdef USE_FOG\n vHz=cameraPosition+mvPosition.xyz*mat3(viewMatrix);\n#endif';
-  S.fog_pars_fragment = `#ifdef USE_FOG\n uniform vec3 fogColor;uniform float fogNear,fogFar;varying vec3 vHz;uniform mat4 hzM;\n ${HAZE_GLSL}\n#endif`; S.fog_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb=haze(gl_FragColor.rgb,vHz);\n#endif';
+  for (const k in L) if (L[k].uniforms && L[k].uniforms.fogColor) L[k].uniforms.hzM = { value: HZ }; for (const k of ['standard', 'physical']) { L[k].uniforms.ambP = { value: AMBP }; L[k].uniforms.ambN = { value: AMBN }; }
+  S.fog_pars_vertex = `#ifdef USE_FOG\n varying vec3 vHz;varying vec4 vHc;uniform mat4 hzM;\n ${HAZE_GLSL}\n#endif`; S.fog_vertex = '#ifdef USE_FOG\n vHz=cameraPosition+mvPosition.xyz*mat3(viewMatrix);vHc=hazeV(vHz);\n#endif';
+  S.fog_pars_fragment = '#ifdef USE_FOG\n varying vec3 vHz;varying vec4 vHc;\n#endif'; S.fog_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb=mix(gl_FragColor.rgb,vHc.rgb,vHc.a);\n#endif';
+  // only the sun makes highlights, and only on what is smooth enough to show them; other lights just brighten, and cost nothing while they are out
+  const cut = (k, a, b) => { if (S[k].includes(b)) return; if (!S[k].includes(a)) throw new Error('shader text changed: ' + k); S[k] = S[k].replace(a, b); }, RD = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', soft = 'reflectedLight.directDiffuse+=saturate(dot(geometryNormal,directLight.direction))*directLight.color*BRDF_Lambert(material.diffuseColor);';
+  if (!S.lights_fragment_begin.includes('pointLight.color.r+')) { const p = S.lights_fragment_begin, a = p.indexOf('getPointLightInfo( pointLight'), b = p.indexOf(RD, a), c = p.indexOf('getDirectionalLightInfo( directionalLight'), d = p.indexOf(RD, c); if (a < 0 || b < 0 || c < 0 || d < 0) throw new Error('shader text changed: lights'); S.lights_fragment_begin = p.slice(0, a) + 'if(pointLight.color.r+pointLight.color.g+pointLight.color.b>0.){' + p.slice(a, b) + soft + '}' + p.slice(b + RD.length, d) + '#if UNROLLED_LOOP_INDEX == 0\n' + RD + '\n#else\n' + soft + '\n#endif\n' + p.slice(d + RD.length); }
+  cut('lights_physical_pars_fragment', 'reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', `if(material.roughness<${LITE ? '.74' : '.88'}&&dotNL>0.)reflectedLight.directSpecular+=irradiance*BRDF_GGX(directLight.direction,geometryViewDir,geometryNormal,material);`);
+  cut('envmap_physical_pars_fragment', '#ifdef USE_ENVMAP', '#ifdef USE_ENVMAP\n' + AMB_GLSL); cut('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance+=ambCube(inverseTransformDirection(geometryNormal,viewMatrix))*envMapIntensity;');
+  cut('lights_fragment_maps', 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', `{float ek=smoothstep(${LITE ? '.34,.46' : '.46,.6'},material.roughness);if(ek<1.)radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*(1.-ek);if(ek>0.)radiance+=ambCube(inverseTransformDirection(normalize(mix(reflect(-geometryViewDir,geometryNormal),geometryNormal,material.roughness*material.roughness)),viewMatrix))*envMapIntensity*RECIPROCAL_PI*ek;}`);
   // no single sample may outshine the sun: thin metal and grazing edges used to give lone, endlessly bright pixels that bloomed into white blobs
   S.opaque_fragment = '{float mx=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));outgoingLight=mx<1e4?outgoingLight*(mx>5.?(5.+7.*(1.-exp(-(mx-5.)*.12)))/mx:1.):diffuseColor.rgb*.4;}\n' + S.opaque_fragment;
   // and shine spreads where the surface turns quickly inside one pixel
   S.lights_physical_fragment = S.lights_physical_fragment.replace('material.roughness = min( material.roughness, 1.0 );', '{vec3 wx=dFdx(normal),wy=dFdy(normal);float wv=min(.32,(dot(wx,wx)+dot(wy,wy))*.55);material.roughness=min(sqrt(material.roughness*material.roughness+wv),1.);}');
-  // heroes' own shadow: nine reads with smooth weights instead of sixteen
+  // heroes' own shadow: four reads, and five more only along its soft edge
   const p = S.shadowmap_pars_fragment, i = p.indexOf('vec2 texelSize', p.indexOf('SHADOWMAP_TYPE_PCF_SOFT')), j = p.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )');
-  S.shadowmap_pars_fragment = p.slice(0, i) + `vec2 q=shadowCoord.xy*shadowMapSize-.5,b=floor(q+.5),f=q-b;vec3 X=vec3(.5*(.5-f.x)*(.5-f.x),.75-f.x*f.x,.5*(.5+f.x)*(.5+f.x)),Y=vec3(.5*(.5-f.y)*(.5-f.y),.75-f.y*f.y,.5*(.5+f.y)*(.5+f.y));vec2 o=1./shadowMapSize,c=(b+.5)*o;shadow=0.;
-      shadow+=Y.x*(X.x*texture2DCompare(shadowMap,c-o,shadowCoord.z)+X.y*texture2DCompare(shadowMap,c+vec2(0.,-o.y),shadowCoord.z)+X.z*texture2DCompare(shadowMap,c+vec2(o.x,-o.y),shadowCoord.z));
-      shadow+=Y.y*(X.x*texture2DCompare(shadowMap,c+vec2(-o.x,0.),shadowCoord.z)+X.y*texture2DCompare(shadowMap,c,shadowCoord.z)+X.z*texture2DCompare(shadowMap,c+vec2(o.x,0.),shadowCoord.z));
-      shadow+=Y.z*(X.x*texture2DCompare(shadowMap,c+vec2(-o.x,o.y),shadowCoord.z)+X.y*texture2DCompare(shadowMap,c+vec2(0.,o.y),shadowCoord.z)+X.z*texture2DCompare(shadowMap,c+o,shadowCoord.z));\n\t\t` + p.slice(j);
+  S.shadowmap_pars_fragment = p.slice(0, i) + `vec2 q=shadowCoord.xy*shadowMapSize-.5,b=floor(q+.5),f=q-b;vec2 o=1./shadowMapSize,c=(b+.5)*o;float z=shadowCoord.z,s0=texture2DCompare(shadowMap,c-o,z),s1=texture2DCompare(shadowMap,c+vec2(o.x,-o.y),z),s2=texture2DCompare(shadowMap,c+vec2(-o.x,o.y),z),s3=texture2DCompare(shadowMap,c+o,z),sm=s0+s1+s2+s3;
+      if(sm<.5||sm>3.5)shadow=sm*.25;else{vec3 X=vec3(.5*(.5-f.x)*(.5-f.x),.75-f.x*f.x,.5*(.5+f.x)*(.5+f.x)),Y=vec3(.5*(.5-f.y)*(.5-f.y),.75-f.y*f.y,.5*(.5+f.y)*(.5+f.y));shadow=Y.x*(X.x*s0+X.y*texture2DCompare(shadowMap,c+vec2(0.,-o.y),z)+X.z*s1)+Y.y*(X.x*texture2DCompare(shadowMap,c+vec2(-o.x,0.),z)+X.y*texture2DCompare(shadowMap,c,z)+X.z*texture2DCompare(shadowMap,c+vec2(o.x,0.),z))+Y.z*(X.x*s2+X.y*texture2DCompare(shadowMap,c+vec2(0.,o.y),z)+X.z*s3);}\n\t\t` + p.slice(j);
 }
 /* soft reads of the arena's still shadow: the texture unit compares and blends four depths at a time */
-const FAR_GLSL = (n) => `uniform highp sampler2DShadow farT;uniform mat4 farM;uniform float farS;
-float farShadow(vec3 w){if(farS<=0.)return 1.;vec3 c=(farM*vec4(w,1.)).xyz;if(c.x<=.002||c.x>=.998||c.y<=.002||c.y>=.998||c.z>=1.)return 1.;vec2 q=c.xy*farS,b=floor(q+.5),s=q+.5-b;b-=.5;float o=1./farS;
-${n ? `vec3 X=vec3(4.-3.*s.x,7.,1.+3.*s.x),Y=vec3(4.-3.*s.y,7.,1.+3.*s.y);vec3 u=vec3((3.-2.*s.x)/X.x-2.,(3.+s.x)/7.,s.x/X.z+2.),v=vec3((3.-2.*s.y)/Y.x-2.,(3.+s.y)/7.,s.y/Y.z+2.);float r=0.;
-r+=Y.x*(X.x*texture(farT,vec3((b+vec2(u.x,v.x))*o,c.z))+X.y*texture(farT,vec3((b+vec2(u.y,v.x))*o,c.z))+X.z*texture(farT,vec3((b+vec2(u.z,v.x))*o,c.z)));
-r+=Y.y*(X.x*texture(farT,vec3((b+vec2(u.x,v.y))*o,c.z))+X.y*texture(farT,vec3((b+vec2(u.y,v.y))*o,c.z))+X.z*texture(farT,vec3((b+vec2(u.z,v.y))*o,c.z)));
-r+=Y.z*(X.x*texture(farT,vec3((b+vec2(u.x,v.z))*o,c.z))+X.y*texture(farT,vec3((b+vec2(u.y,v.z))*o,c.z))+X.z*texture(farT,vec3((b+vec2(u.z,v.z))*o,c.z)));return r/144.;`
-  : `vec2 X=vec2(3.-2.*s.x,1.+2.*s.x),Y=vec2(3.-2.*s.y,1.+2.*s.y),u=vec2((2.-s.x)/X.x-1.,s.x/X.y+1.),v=vec2((2.-s.y)/Y.x-1.,s.y/Y.y+1.);return (Y.x*(X.x*texture(farT,vec3((b+vec2(u.x,v.x))*o,c.z))+X.y*texture(farT,vec3((b+vec2(u.y,v.x))*o,c.z)))+Y.y*(X.x*texture(farT,vec3((b+vec2(u.x,v.y))*o,c.z))+X.y*texture(farT,vec3((b+vec2(u.y,v.y))*o,c.z))))/16.;`}}`;
+const FAR_GLSL = `uniform highp sampler2DShadow farT;uniform mat4 farM;uniform float farS;
+float farShadow(vec3 w){if(farS<=0.)return 1.;vec3 c=(farM*vec4(w,1.)).xyz;if(c.x<=.002||c.x>=.998||c.y<=.002||c.y>=.998||c.z>=1.)return 1.;vec2 q=c.xy*farS,b=floor(q+.5),s=q+.5-b;b-=.5;float o=1./farS;vec2 X=vec2(3.-2.*s.x,1.+2.*s.x),Y=vec2(3.-2.*s.y,1.+2.*s.y),u=vec2((2.-s.x)/X.x-1.,s.x/X.y+1.),v=vec2((2.-s.y)/Y.x-1.,s.y/Y.y+1.);return (Y.x*(X.x*texture(farT,vec3((b+vec2(u.x,v.x))*o,c.z))+X.y*texture(farT,vec3((b+vec2(u.y,v.x))*o,c.z)))+Y.y*(X.x*texture(farT,vec3((b+vec2(u.x,v.y))*o,c.z))+X.y*texture(farT,vec3((b+vec2(u.y,v.y))*o,c.z))))/16.;}`;
 /* lamp light and the still shadow, added to any standard material: call it first in onBeforeCompile */
 const WP = '((-vViewPosition)*mat3(viewMatrix)+cameraPosition)';
+const WPD = (n) => `\n#ifdef USE_FOG\nvec3 ${n}=vHz;\n#else\nvec3 ${n}=${WP};\n#endif\n`; // world position, already worked out for the haze
 function LIT(s) {
-  if (!s.fragmentShader.includes('#include <lights_fragment_begin>')) return s; for (const k of ['glT', 'glB', 'farT', 'farM', 'farS']) s.uniforms[k] = SH[k];
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D glT;uniform vec4 glB;\n${FAR_GLSL(!LOW)}`)
-    .replace('#include <lights_fragment_begin>', () => `vec3 wiP=${WP};vec4 wiG=texture2D(glT,(wiP.xz-glB.xy)*glB.zw);
+  if (!s.fragmentShader.includes('#include <lights_fragment_begin>')) return s; const lam = s.fragmentShader.includes('#define LAMBERT'); if (lam) { s.uniforms.ambP = { value: AMBP }; s.uniforms.ambN = { value: AMBN }; s.uniforms.ambK = SH.ambK; } for (const k of ['glT', 'glB', 'farT', 'farM', 'farS']) s.uniforms[k] = SH[k];
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D glT;uniform vec4 glB;\n${FAR_GLSL}\n${lam ? AMB_GLSL + 'uniform float ambK;' : ''}`)
+    .replace('#include <lights_fragment_begin>', () => `${WPD('liP_')}vec4 liG_=texture2D(glT,(liP_.xz-glB.xy)*glB.zw);
 #ifdef FLAT_SHADED
-float wiF=farShadow(wiP);
+float liF_=farShadow(liP_);
 #else
-float wiF=farShadow(wiP+inverseTransformDirection(normalize(vNormal),viewMatrix)*(gl_FrontFacing?.07:-.07));
+float liF_=farShadow(liP_+inverseTransformDirection(normalize(vNormal),viewMatrix)*(gl_FrontFacing?.07:-.07));
 #endif
-` + THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#if UNROLLED_LOOP_INDEX == 0\n directLight.color*=wiF;\n#endif'))
-    .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n irradiance+=wiG.rgb*wiG.rgb*22.*exp(-max(wiP.y-1.,0.)*.42);');
+` + THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#if UNROLLED_LOOP_INDEX == 0\n directLight.color*=liF_;\n#endif'))
+    .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n irradiance+=liG_.rgb*liG_.rgb*(22./(1.+max(liP_.y-1.,0.)*(.5+.12*liP_.y)));${lam ? 'irradiance+=ambCube(inverseTransformDirection(geometryNormal,viewMatrix))*ambK;' : ''}`);
   return s;
 }
-THREE.Material.prototype.onBeforeCompile = function (s) { if (this.isMeshStandardMaterial) LIT(s); };
+THREE.Material.prototype.onBeforeCompile = function (s) { if (this.isMeshStandardMaterial || this.isMeshLambertMaterial) LIT(s); };
 
 /* distance to the edge of the floor, negative on it. Solids do not count: ask walkDist (sim.js) where a hero can really stand */
 const walkD = (x, z) => { const A = ARENAS[MAP.id]; return A.dist ? A.dist(x, z) : edgeDist(x, z); };

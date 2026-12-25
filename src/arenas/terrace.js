@@ -30,7 +30,7 @@ ARENAS.terrace = {
     this.later(() => { this.peaks3({ list: [{ x: -58, z: -86, h: 78, r: 12, seed: 3, slim: .7 }, { x: 52, z: -104, h: 92, r: 15, seed: 5, slim: .6 }, { x: 78, z: -30, h: 66, r: 13, seed: 8 }, { x: -82, z: -12, h: 60, r: 12, seed: 12, slim: .8 }], foot: -36, tint: '#97877a', green: '#5c6a34' }); });
     this.later(() => { this.peaks3({ n: 24, near: 75, far: 250, foot: -40, h: 74, r: 13, slim: .7, tint: '#97877a', green: '#626e3a', seed: 3, skip: (x, z) => Math.abs(x) < 30 && z > -230 }); });
     this.place(KIT.pavilion({ r: 3, h: 3, style: 'dark', detail: 0 }), 78, -30, { far: true, y: 28.4, scale: 1.2 }); this.waterfall(g1[0] - 27.5, -.8, g1[1] - 2, 2.6, 15, -Math.PI / 2, { out: 1.6 }); this.waterfall(24, -1.4, -E - 24, 4.2, 24, 1.2, { out: 2.4 });
-    { const L = []; for (const c of this.contour(9, 9)) for (const [x, z] of c) if (!gapAt(x, z)) L.push([x + (rnd() - .5) * 6, -9 - rnd() * 4, z + (rnd() - .5) * 6, 6 + rnd() * 4]); this.puffs(L, { lit: '#ffdcb0', shade: '#a493a8', k: .8 }); }
+    { const L = []; for (const c of this.contour(9, 14)) for (const [x, z] of c) if (!gapAt(x, z)) L.push([x + (rnd() - .5) * 6, -9 - rnd() * 4, z + (rnd() - .5) * 6, 7.5 + rnd() * 4]); this.puffs(L, { lit: '#ffdcb0', shade: '#a493a8', k: .8 }); }
   },
   air(fx, at, x, z, r, P) { if (r() < .55) fx.nor.spawn(x, 4 + r() * 3, z, 1.2 + r(), -.6 - r() * .4, .5, 5, .13, .11, fx.col(r() < .5 ? '#f3b3c2' : '#ffe0e6'), .95, 2, 0, .1, 3); else fx.add.spawn(x, .5 + r() * 3.5, z, .4 + r() * .5, (r() - .5) * .15, .2, 5, .05, .04, fx.col('#ffd9a0', 1.3), .7, 0, 0, 0, .3); },
 };
