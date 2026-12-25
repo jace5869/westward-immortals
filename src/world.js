@@ -246,7 +246,7 @@ const STRUCT_AT = [.72, .45, .22];
 class Structure {
   constructor(world, u, D) {
     const tc = PAL.team[u.team], G = this.G = new THREE.Group(); G.position.set(u.x, 0, u.z); G.rotation.y = u.dir; this.u = u; this.D = D; this.h = D.h; this.fall = 1; this.ring = []; this.world = world; this.stage = 0; this.sets = []; this.bits = []; this.t = 0; this.pulse = 0; this.cd = u.atkCd || 0; this.ph = u.z * .37 + u.team;
-    const mat = this.mat = heroMaterial({ rim: tc, rimS: D.pagoda ? .18 : .26 }); mat.side = THREE.DoubleSide; this.orb = new THREE.Object3D(); /* the world still bobs an 'orb'; ours stays put in its own group */ this.fxg = new THREE.Group(); G.add(this.fxg); this.m = this.mesh(D, G);
+    const mat = this.mat = heroMaterial({ rim: tc, rimS: D.pagoda ? .18 : .26 }); mat.side = THREE.DoubleSide; { let f = 0; Object.defineProperty(mat.userData.U.uFlash, 'value', { get: () => f, set: (v) => { f = v * .3; } }); } /* a whole building flashing white is too much up close */ this.orb = new THREE.Object3D(); /* the world still bobs an 'orb'; ours stays put in its own group */ this.fxg = new THREE.Group(); G.add(this.fxg); this.m = this.mesh(D, G);
     const col = new THREE.Color(tc), hot = u.team ? new THREE.Color('#ff6a1a') : new THREE.Color('#7ffff0'), halo = (x, y, z, s, k = 1) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: Structure.glow(), color: hot.clone().multiplyScalar(k), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); sp.position.set(x, y, z); sp.scale.setScalar(s); sp.userData.s = s; this.fxg.add(sp); return sp; };
     if (D.head) {
       this.neck = new THREE.Group(); this.neck.position.set(...D.head.pivot); G.add(this.neck); this.mesh(D.head, this.neck); this.yaw = 0;
@@ -295,5 +295,5 @@ class Structure {
   }
 }
 /* build the four structures a little at a time before the first match, so the match does not wait for them */
-function structData(kind, team, low) { const key = kind + team; return BUILT[key] || (BUILT[key] = kind === 'tower' ? guardianBuild(team, low) : pagodaBuild(team, low)); }
+function structData(kind, team, low) { const key = kind + team; if (!BUILT[key]) { const t = typeof performance !== 'undefined' ? performance.now() : 0, D = BUILT[key] = kind === 'tower' ? guardianBuild(team, low) : pagodaBuild(team, low); D.ms = (typeof performance !== 'undefined' ? performance.now() : 0) - t; } return BUILT[key]; }
 function structWarm(low) { if (BUILT.warm) return; BUILT.warm = 1; const L = [['core', 0], ['core', 1], ['tower', 0], ['tower', 1]]; const next = () => { const q = L.shift(); if (!q) return; structData(q[0], q[1], low); setTimeout(next, 180); }; setTimeout(next, 900); }
