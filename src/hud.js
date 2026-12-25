@@ -106,11 +106,11 @@ function mates() {
 }
 /* ---------- kindness: who healed or shielded you, just above your health bar ----------
    Call aid('heal' | 'shield' | 'haste' | 'cleanse', amount, unit it came from). Quick repeats from the same friend add up. */
-const AID = { heal: ['#8dff9a', '+'], shield: ['#dfeaff', '+'], haste: ['#ffe27a', ''], cleanse: ['#b6fff6', ''] }, aidL = [];
+const AIDH = { heal: ['#8dff9a', '+'], shield: ['#dfeaff', '+'], haste: ['#ffe27a', ''], cleanse: ['#b6fff6', ''] }, aidL = [];
 function aid(kind, n, by) { const P = sim.player, who = by && by !== P ? by.D ? by.D.name : by.name || '' : ''; const L = aidL.find(q => q.kind === kind && q.who === who && q.t < 1.3); if (L) { L.n += n || 0; L.t = Math.min(L.t, .25); } else { aidL.unshift({ kind, who, n: n || 0, t: 0 }); aidL.length = Math.min(aidL.length, 3); } if (who) aidGlow = 1; }
 let aidGlow = 0; function aids(dt) {
   aidGlow = Math.max(0, aidGlow - dt * 1.3); const por = HH > W; if (aidGlow > 0 && !CALM) { const g = hx.createLinearGradient(0, HH, 0, HH * .72); g.addColorStop(0, `rgba(120,255,170,${.3 * aidGlow})`); g.addColorStop(1, 'rgba(120,255,170,0)'); hx.fillStyle = g; hx.fillRect(0, HH * .72, W, HH * .28); }
-  for (let i = aidL.length - 1; i >= 0; i--) { const q = aidL[i]; q.t += dt; if (q.t > 2.2) { aidL.splice(i, 1); continue; } const [c, s] = AID[q.kind], r = $('stats').getBoundingClientRect(), tall = por && inp.touch, y = (tall ? HH - 222 : inp.touch ? r.top - 12 : r.top - 92) - i * 20; hx.globalAlpha = clamp((2.2 - q.t) * 2, 0, 1) * clamp(q.t * 8, .3, 1); hx.textAlign = tall ? 'left' : 'center'; inkText(`${q.n ? s + Math.round(q.n) + ' ' : ''}${{ heal: tall ? '' : 'health ', shield: 'shield ', haste: 'Swift ', cleanse: 'Cleansed ' }[q.kind]}${q.who ? 'from ' + (tall ? q.who.split(' ').pop() : q.who) : ''}`, tall ? 12 : W / 2, y, c, `800 ${tall ? 15 : 16}px ${UIF}`, 4); hx.textAlign = 'center'; hx.globalAlpha = 1; }
+  for (let i = aidL.length - 1; i >= 0; i--) { const q = aidL[i]; q.t += dt; if (q.t > 2.2) { aidL.splice(i, 1); continue; } const [c, s] = AIDH[q.kind], r = $('stats').getBoundingClientRect(), tall = por && inp.touch, y = (tall ? HH - 222 : inp.touch ? r.top - 12 : r.top - 92) - i * 20; hx.globalAlpha = clamp((2.2 - q.t) * 2, 0, 1) * clamp(q.t * 8, .3, 1); hx.textAlign = tall ? 'left' : 'center'; inkText(`${q.n ? s + Math.round(q.n) + ' ' : ''}${{ heal: tall ? '' : 'health ', shield: 'shield ', haste: 'Swift ', cleanse: 'Cleansed ' }[q.kind]}${q.who ? 'from ' + (tall ? q.who.split(' ').pop() : q.who) : ''}`, tall ? 12 : W / 2, y, c, `800 ${tall ? 15 : 16}px ${UIF}`, 4); hx.textAlign = 'center'; hx.globalAlpha = 1; }
 }
 
 /* ---------- settings: one short panel, the same from the title and from the pause screen ---------- */

@@ -174,7 +174,7 @@ function aimFor(i, A) {
     if (a.aim === 'dash' && go && S && Math.abs(angDiff(Math.atan2(m[0], m[1]), eye.yaw)) > 1) return { d: Math.atan2(m[0], m[1]), ad: R }; // holding back or sideways: go that way
     const g = S ? sight() : groundAt(inp.mx, inp.my); if (!g) return { d: P.dir, ad: R }; if (g.u && OPT.aim) return at(g.u, isBig(g.u)); return { d: Math.atan2(g.x - P.x, g.z - P.z), ad: Math.hypot(g.x - P.x, g.z - P.z) };
   }
-  if (a.ai === 'flee' && go) return { d: Math.atan2(m[0], m[1]), ad: R }; const L = eye.lock, e = L && dist(L, P) - L.r < R + 3 ? L : sim.bestTarget(P, R + 3, null);
+  if (a.ai === 'flee' && go) return { d: Math.atan2(m[0], m[1]), ad: R }; const L = eye.lock, e = L && dist(L, P) - L.r < R + 3 ? L : sim.bestTarget(P, R + 3, null), f = sim.helpAim(P, i, e); if (f) return at(f, 0); // a hurt friend the ability would otherwise miss
   if (e && !(a.aim === 'dash' && go && P.hp < P.max * .3)) return at(e, 1); return go ? { d: Math.atan2(m[0], m[1]), ad: R * .8 } : { d: fwdA, ad: R * .7 };
 }
 function command(dt) {
