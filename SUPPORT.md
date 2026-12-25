@@ -19,7 +19,7 @@ Everything here lives in `src/sim.js` (search for "helping friends"). It matters
 No ability needs a friend to be picked. A tap on a phone goes to the nearest foe as before, unless a friend below 60% health would be missed: then `sim.helpAim(hero, ability, foe)` sends it to the friend (one line in `aimFor`, `view.js`).
 
 ## Rules that keep it fair and quick (`TUNE.aid`)
-- **Healing the same friend again and again is worth less:** down to 35% once they have been healed for 40% of their health. It wears off at 4.5% a second.
+- **Healing the same friend again and again is worth less:** down to 35% once friends have lately given them 30% of their health. It wears off at 3% a second. One healer at a normal pace hardly notices it; two healers on one friend do.
 - **Healing and shields for friends fade to half** between 2:30, when the gate opens, and 4:00.
 - **Shields do not add up.** The bigger one counts, and a small one never cuts a big one short.
 - **A curse halves healing.**

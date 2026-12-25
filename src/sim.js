@@ -145,7 +145,7 @@ const TUNE = {
   allySkill: { think: .28, err: .15, dodge: .4, cast: .8 },
   /* helping friends. tire = how much less the last of many heals is worth, full = share of their health in recent heals that counts as many, calm = how fast that wears off a second,
      late = what all help is worth at the end, fading from the surge on; guard = the share of a blow Bajie takes for a friend below guardAt health; weak = damage lost to a curse, wilt = healing lost to it */
-  aid: { tire: .65, full: .4, calm: .045, late: .5, guard: .25, guardAt: .5, guardR: 5.5, weak: .25, wilt: .5 },
+  aid: { tire: .65, full: .3, calm: .03, late: .5, guard: .25, guardAt: .5, guardR: 5.5, weak: .25, wilt: .5 },
   lateFall: .07, // each second after 3:00 a fallen hero stays away this much longer, so that a won fight ends the match
   ride: { after: 3, speed: .9 }, // seconds without a fight before a hero's cloud comes, and how much faster it is
   shrine: { open: 20, time: 3.5, dmg: .1 }, // opens at, seconds to take a neutral one, damage bonus for each one held
