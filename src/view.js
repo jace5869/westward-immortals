@@ -14,27 +14,32 @@ function setOpt(k, v) { OPT[k] = v; store.set('opt', OPT); if (k === 'calm') set
 {
   const n = cam.near, f = cam.far, C = THREE.ShaderChunk, on = '#if !defined(DEPTH_PACKING)&&!defined(DISTANCE)&&!defined(WI_SOLID)\n';
   C.clipping_planes_pars_fragment += `\n${on}uniform vec4 wiF,wiG;\n#endif\n`;
-  C.clipping_planes_fragment = `${on}{float wd=${(n * f).toFixed(4)}/(${f.toFixed(4)}-gl_FragCoord.z*${(f - n).toFixed(4)}),wa=smoothstep(.3,1.15,wd);
+  C.clipping_planes_fragment = `${on}{float wd=${(n * f).toFixed(4)}/(${f.toFixed(4)}-gl_FragCoord.z*${(f - n).toFixed(4)}),wa=smoothstep(.45,2.1,wd);
     if(wiF.w>0.&&wd<wiF.w){vec2 q=(gl_FragCoord.xy-wiF.xy)/wiF.z;float b=1.-smoothstep(.5,1.,length(q*vec2(1.15,.8)));b*=smoothstep(0.,.8,wiF.w-wd);
       vec2 r=(gl_FragCoord.xy/wiG.zw*2.-1.)*wiG.xy;float y=cameraPosition.y+dot(viewMatrix[1].xyz,vec3(r*wd,-wd));wa*=1.-.94*b*smoothstep(.25,.8,y);}
     if(wa<.995&&wa<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}\n#endif\n` + C.clipping_planes_fragment;
   for (const k of ['basic', 'lambert', 'phong', 'toon', 'standard', 'physical', 'matcap']) Object.assign(THREE.ShaderLib[k].uniforms, { wiF: { value: WF }, wiG: { value: WG } });
 }
 /* after an arena loads: the ground and the far scenery never need the window, and phones draw them faster without it */
-function viewMap() { mini.id = null; world.G.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!(g.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 30)) return; for (const m of [].concat(o.material)) if (m && !m.isShaderMaterial) (m.defines ||= {}).WI_SOLID = ''; }); }
+function viewMap() {
+  mini.id = null; const small = new Set(), big = new Set(); world.G.traverse(o => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const far = !o.isInstancedMesh && g.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 30; for (const m of [].concat(o.material)) if (m && !m.isShaderMaterial) (far ? big : small).add(m); });
+  for (const m of big) if (!small.has(m) && !m.userData.keep) (m.defines ||= {}).WI_SOLID = ''; // a material shared with near things keeps the window
+}
+/* metres to the edge of the walkable ground, negative inside */
+const offEdge = (x, z) => typeof walkD === 'function' ? walkD(x, z) : edgeDist(x, z);
 
 /* ---------- the eye ---------- */
 const LENS = { wide: { fov: 54, d: 6.5, side: 1.2, up: .3 }, tall: { fov: 62, d: 7.6, side: .85, up: .35 } }, PITCH = .19, LEAD = 2.8;
 /* yaw, pitch: where the player looks. idle: seconds since a hand turned it. p, f: the steady lens position and direction that aiming uses.
    lock: the foe being fought. hot: the foe under the reticle. U: the ultimate being shown. land: seconds left of the swing in behind the hero. */
-const eye = { yaw: Math.PI, pitch: PITCH, idle: 9, spd: 0, y: 0, g: 1, close: 0, ult: 0, lift: 0, down: 0, pull: 1, fov: 54, step: 0, p: V3(0, 3, 50), f: V3(0, 0, -1), t: 12, lock: null, hot: null, keep: 0, U: null, land: 0, L: null, lx: 0, lz: 0, look: null };
+const eye = { yaw: Math.PI, pitch: PITCH, idle: 9, spd: 0, y: 0, g: 1, close: 0, ult: 0, lift: 0, down: 0, pull: 1, fov: 54, step: 0, p: V3(0, 3, 50), f: V3(0, 0, -1), t: 12, lock: null, hot: null, keep: 0, U: null, land: 0, L: null, lx: 0, lz: 0, side: 1.2, held: 0, drift: 0 };
 const ev1 = V3(), ev2 = V3(), ev3 = V3(), ev4 = V3();
 const isTeam = (u) => u.kind === 'tower' || u.kind === 'core', isBig = (u) => u.kind === 'hero' || u.kind === 'boss';
 const tallOf = (u) => u.kind === 'hero' || u.kind === 'pet' ? 2.2 * (u.scale || 1) : u.kind === 'tower' ? 4.6 : u.kind === 'core' ? 9 : u.kind === 'boss' ? (typeof BOSSES !== 'undefined' && BOSSES[u.boss]?.h || 4) : u.big ? 2 : 1.2;
 const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 /* the enemy building to march on next */
 function nextFoe(P) { let b = null; for (const u of sim.units) if (isTeam(u) && !u.dead && u.team !== P.team && sim.attackable(u) && (!b || dist(u, P) < dist(b, P))) b = u; return b; }
-function eyeHome() { const P = sim.player, T = nextFoe(P); eye.yaw = T ? bearing(P, T) : P.team ? 0 : Math.PI; eye.pitch = PITCH; eye.idle = 9; eye.pull = 1; eye.y = 0; eye.lx = P.x; eye.lz = P.z; eye.lock = null; camP.set(P.x, 0, P.z); }
+function eyeHome() { const P = sim.player, T = nextFoe(P); eye.yaw = T ? bearing(P, T) : P.team ? 0 : Math.PI; eye.pitch = PITCH; eye.idle = 9; eye.pull = 1; eye.y = eye.down = eye.drift = 0; eye.lx = P.x; eye.lz = P.z; eye.lock = null; camP.set(P.x, 0, P.z); }
 function eyeUlt(u) { const c = u.casting; eye.U = { x: c ? c.x : u.x, z: c ? c.z : u.z, x0: u.x, z0: u.z }; }
 function lookBy(dx, dy, k) { eye.yaw -= dx * k * OPT.look; eye.pitch = clamp(eye.pitch + dy * k * OPT.look * .8, -.3, .95); eye.idle = 0; }
 
@@ -47,22 +52,24 @@ function offCam(x, z) {
 /* where drifting petals, embers and bubbles should be: in front of the lens */
 const airP = { x: 0, z: 0 }; function airAt() { if (state !== 'play' && state !== 'end') return MENU_AT; if (!shoulder() || camFocus) return camP; airP.x = camP.x + Math.sin(eye.yaw) * 5; airP.z = camP.z + Math.cos(eye.yaw) * 5 + 3; return airP; }
 
+/* the heading that puts a foe on the reticle, clear of the hero's own back */
+const facing = (P, e) => bearing(P, e) + Math.asin(Math.min(.6, eye.side / Math.max(1, dist(P, e))));
 /* what turns the view besides the player's own hand */
 function turn(dt) {
   const P = sim.player; eye.idle += dt; if (P.dead) return;
-  if (sim.o.auto) { const T = eye.lock && !eye.lock.dead ? eye.lock : nextFoe(P); if (T) eye.yaw += angDiff(bearing(P, T), eye.yaw) * (1 - Math.exp(-2.4 * dt)); return; }
+  if (sim.o.auto) { const T = eye.lock && !eye.lock.dead ? eye.lock : nextFoe(P); if (T) eye.yaw += clamp(angDiff(facing(P, T), eye.yaw) * (1 - Math.exp(-3 * dt)), -2.6 * dt, 2.6 * dt); return; }
   if (!inp.touch) { // no pointer lock (a frame may refuse it): the view swings towards the cursor
     if (inp.mouse && !inp.locked && inp.steer && !inp.rmb) { const q = v => Math.sign(v) * Math.pow(clamp((Math.abs(v) - .26) / .7, 0, 1), 1.5); eye.yaw -= q(inp.mx / W * 2 - 1) * 2.4 * OPT.look * dt; eye.pitch = clamp(eye.pitch + q(inp.my / HH * 2 - 1) * .8 * OPT.look * dt, -.2, .7); }
     return;
   }
   if (inp.look) return; const w = smooth((eye.idle - .35) / 1.1); if (!w) return;
   if (inp.stick) { const s = inp.stick.dx; eye.yaw -= s * Math.abs(s) * 1.1 * w * dt; if (eye.idle > 2) eye.pitch += (PITCH - eye.pitch) * Math.min(1, dt * .9); }
-  const e = eye.lock; if (e && OPT.aim) { const a = angDiff(bearing(P, e), eye.yaw), b = Math.abs(a); if (b > .1 && b < 2.1) eye.yaw += Math.sign(a) * (b - .1) * (1 - Math.exp(-(inp.tatk ? 2.6 : isBig(e) ? 1.1 : .4) * w * dt)); }
+  const e = eye.lock; if (e && OPT.aim) { const a = angDiff(facing(P, e), eye.yaw), b = Math.abs(a); if (b > .1 && b < 2.1) eye.yaw += Math.sign(a) * Math.min(2 * dt, (b - .1) * (1 - Math.exp(-(inp.tatk ? 2.6 : isBig(e) ? 1.1 : .4) * w * dt))); }
 }
 /* 1 = clear view from the hero to the lens, less = the part of the way that is clear */
 function clearTo(a, b) {
   const n = Math.ceil(a.distanceTo(b) / .35); for (let i = 1; i <= n; i++) { const k = i / n, x = lerp(a.x, b.x, k), y = lerp(a.y, b.y, k), z = lerp(a.z, b.z, k);
-    if (edgeDist(x, z) > 5.5) return (i - 1) / n; for (const u of sim.units) if (isTeam(u) && !u.dead && !(u.hazy > .5) && y < tallOf(u) + .3 && Math.hypot(x - u.x, z - u.z) < u.r + .45) return (i - 1) / n; }
+    if (offEdge(x, z) > 3) return (i - 1) / n; for (const u of sim.units) if (isTeam(u) && !u.dead && !(u.hazy > .5) && y < tallOf(u) + .3 && Math.hypot(x - u.x, z - u.z) < u.r + .45) return (i - 1) / n; }
   return 1;
 }
 function shoulderCam(dt) {
@@ -74,11 +81,11 @@ function shoulderCam(dt) {
   let near = 99; for (const e of sim.units) if (!e.dead && e.team !== P.team && isBig(e) && !sim.unseen(e)) near = Math.min(near, dist(e, P)); eye.close += ((near < 5 ? 1 : 0) - eye.close) * ease(2.2);
   if (ultT <= 0) eye.U = null; eye.ult += ((ultT > 0 ? eye.U ? 1 : .35 : 0) - eye.ult) * ease(ultT > 0 ? 5 : 2.4); eye.down += ((P.dead ? 1 : 0) - eye.down) * ease(1.6);
   const A = inp.aim && !P.dead ? P.D.ab[inp.aim.i] : null; eye.lift += ((A && (inp.touch || inp.locked) ? A.aim === 'spot' ? 1 : .45 : 0) - eye.lift) * ease(6);
-  turn(dt); const t = clockT, sw = CALM ? 0 : 1, yaw = eye.yaw + sw * Math.sin(t * .43) * .0035 + eye.down * t * .06, pitch = clamp(eye.pitch + sw * Math.sin(t * .61 + 1) * .0025 + eye.down * .22, -.35, 1.1), cp = Math.cos(pitch), S = Math.sin(yaw), C = Math.cos(yaw), f = ev1.set(S * cp, -Math.sin(pitch), C * cp);
-  const D = L.d * zoom * g * (1 + .13 * eye.close), side = L.side * g * (1 + .15 * eye.close), up = (L.up + .3 * eye.close) * g, H = 1.85 * g + eye.y, head = ev2.set(camP.x, H + .25, camP.z);
+  turn(dt); eye.drift += eye.down * dt * (CALM ? 0 : .09); const t = clockT, sw = CALM ? 0 : 1, yaw = eye.yaw + sw * Math.sin(t * .43) * .0035 + eye.drift, pitch = clamp(eye.pitch + sw * Math.sin(t * .61 + 1) * .0025 + eye.down * .22, -.35, 1.1), cp = Math.cos(pitch), S = Math.sin(yaw), C = Math.cos(yaw), f = ev1.set(S * cp, -Math.sin(pitch), C * cp);
+  const D = L.d * zoom * g * (1 + .13 * eye.close), side = eye.side = L.side * g * (1 + .35 * eye.close), up = (L.up + .5 * eye.close) * g, H = 1.85 * g + eye.y, head = ev2.set(camP.x, H + .25, camP.z);
   // the steady pose, then the shown one: raised and drawn back for aiming at the ground, ultimates and defeat, but turned to the same point
   const at = (o, d, u, s) => { o.set(camP.x - C * s - f.x * d, H + u - f.y * d, camP.z + S * s - f.z * d); o.y = Math.max(o.y, .7, groundH(o.x, o.z) + .55); return o; }, base = at(ev3, D, up, side), far = at(ev4, D + 3 * eye.ult + 1.3 * eye.lift + 3 * eye.down, up + 1.5 * eye.ult + 1.5 * eye.lift + 1.4 * eye.down, side + 1.3 * eye.ult);
-  const free = clearTo(head, far); eye.pull += (free - eye.pull) * (free < eye.pull ? ease(22) : ease(3)); const q = eye.pull;
+  const free = clearTo(head, far); if (free < eye.pull - .02) eye.held = .35; else eye.held -= dt; if (free < eye.pull) eye.pull = Math.max(free, eye.pull - clamp((eye.pull - free) * 7, .5, 1.7) * dt); else if (eye.held < 0) eye.pull += (free - eye.pull) * ease(2.2); const q = eye.pull; // slides in, waits, eases out; what it slides past is thinned anyway
   eye.p.copy(base).lerp(head, 1 - Math.min(1, q * 1.02)); eye.f.copy(f); const T = eye.t = clamp(f.y < -.02 ? eye.p.y / -f.y : 40, 7, 40);
   const pos = far.lerp(head, 1 - q); pos.y += (1 - q) * .9; cam.position.copy(pos);
   let roll = 0; if (sw && !P.dead) { eye.step += Math.min(eye.spd, 9) * dt * 1.25; const b = clamp(eye.spd / 7, 0, 1) * (P.dash ? 0 : 1); cam.position.y += Math.sin(eye.step * 2) * .022 * b; roll = Math.sin(eye.step) * .0022 * b; }
@@ -86,7 +93,7 @@ function shoulderCam(dt) {
   ev2.copy(eye.p).addScaledVector(f, T); if (eye.land > 0) swingIn(dt, x, z, ev2); cam.lookAt(ev2); cam.rotation.z += roll;
   const go = CALM ? 0 : clamp((eye.spd - 6) / 12, 0, 1); eye.fov += (L.fov + 7 * go + 5 * eye.ult - eye.fov) * ease(5); cam.fov = eye.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   // the soft window around the hero
-  ev3.set(x, 1.15 * g + (P.dead ? 0 : P.y), z); const deep = -ev4.copy(ev3).applyMatrix4(cam.matrixWorldInverse).z, th = Math.tan(cam.fov * Math.PI / 360); ev3.project(cam); WF[0] = (ev3.x * .5 + .5) * Post.w; WF[1] = (ev3.y * .5 + .5) * Post.h; WF[2] = 1.55 * g / (Math.max(1, deep) * th) * Post.h / 2; WF[3] = P.dead ? 0 : deep - .9 * P.scale; WG[0] = th * cam.aspect; WG[1] = th; WG[2] = Post.w; WG[3] = Post.h;
+  ev3.set(x, 1.15 * g + (P.dead ? 0 : P.y), z); const deep = -ev4.copy(ev3).applyMatrix4(cam.matrixWorldInverse).z, th = Math.tan(cam.fov * Math.PI / 360); ev3.project(cam); WF[0] = (ev3.x * .3 + .5) * Post.main.width; WF[1] = (ev3.y * .4 + .5) * Post.main.height; WF[2] = 2.1 * g / (Math.max(1, deep) * th) * Post.main.height / 2; /* leans from the hero towards the reticle, so neither is hidden */ WF[3] = P.dead ? 0 : deep - .9 * P.scale; WG[0] = th * cam.aspect; WG[1] = th; WG[2] = Post.main.width; WG[3] = Post.main.height;
   world.focus(camP.x + S * 9, camP.z + C * 9 + 3);
 }
 /* your own pagoda melts away while it stands between you and the field */
@@ -101,7 +108,7 @@ function overCam(dt) {
   const por = HH > W, P = sim.player, v = views.get(P.id), F = camFocus || { x: v ? v.x : P.x, z: v ? v.z : P.z }, k = 1 - Math.exp(-(camFocus ? 3 : 9) * dt); camP.x += (F.x * .9 - camP.x) * k; camP.z += (F.z - camP.z) * k; cam.fov = por ? 56 : 43; cam.updateProjectionMatrix(); const gi = v && P.st.giant > 0 ? 1.18 : 1, z = zoom * (v ? (v.cz = lerp(v.cz || 1, gi, dt * 3)) : 1) * (camFocus ? 1.35 : 1) * (1 + (ultK += ((ultT > 0 ? 1 : 0) - ultK) * Math.min(1, dt * 4)) * .3), h = (por ? 12.4 : 9.2) * z, b = (por ? 9.4 : 9.2) * z; cam.position.set(camP.x, h, camP.z + b); cam.lookAt(camP.x, .7, camP.z - (por ? .4 : 1.6)); const s = CALM ? 0 : Math.min(1.1, fx.shake) ** 1.6 * .5; if (s > .001) { const t = clockT * 38; cam.position.x += Math.sin(t * 1.1) * s; cam.position.y += Math.sin(t * 1.7 + 2) * s * .8; cam.rotation.z += Math.sin(t * 1.3) * s * .025; } world.focus(camP.x, camP.z);
 }
 /* the last blow: stand back from the falling pagoda and drift round it */
-function endCam(dt) { const F = camFocus, P = sim.player; F.a ??= bearing(F, dist(F, P) > 3 ? P : { x: 0, z: 0 }) - .5; F.t = (F.t || 0) + dt; const a = F.a + (CALM ? .3 : F.t * .1), R = HH > W ? 25 : 17, x = F.x + Math.sin(a) * R, z = F.z + Math.cos(a) * R; cam.fov = 48; cam.updateProjectionMatrix(); cam.position.set(x, Math.max(4.6, groundH(x, z) + 1.5), z); const s = CALM ? 0 : Math.min(1.1, fx.shake) ** 1.6 * .35, t = clockT * 38; cam.position.x += Math.sin(t * 1.1) * s; cam.position.y += Math.sin(t * 1.7 + 2) * s; cam.lookAt(F.x, 4.6, F.z); camP.set(F.x, 0, F.z); world.focus(F.x, F.z + 3); }
+function endCam(dt) { const F = camFocus, P = sim.player; F.a ??= bearing(F, dist(F, P) > 3 ? P : { x: 0, z: 0 }) - .28; F.t = (F.t || 0) + dt; const a = F.a + (CALM ? .2 : F.t * .09), R = HH > W ? 24 : 15.5, x = F.x + Math.sin(a) * R, z = F.z + Math.cos(a) * R; cam.fov = 48; cam.updateProjectionMatrix(); cam.position.set(x, Math.max(4.6, groundH(x, z) + 1.5), z); const s = CALM ? 0 : Math.min(1.1, fx.shake) ** 1.6 * .35, t = clockT * 38; cam.position.x += Math.sin(t * 1.1) * s; cam.position.y += Math.sin(t * 1.7 + 2) * s; cam.lookAt(F.x, 4.6, F.z); camP.set(F.x, 0, F.z); world.focus(F.x, F.z + 3); }
 function menuCam(dt) {
   const por = HH > W, flat = !por && HH < 520, o = Math.sin(clockT * .2) * .5, m = MENU_AT, op = $('menu').classList.contains('open') && state === 'menu' ? 1 : 0; cam.fov = por ? 40 : 34; cam.updateProjectionMatrix(); menuK += (op - menuK) * Math.min(1, dt * 7);
   if (por) { cam.position.set(m.x + o * .6, 1.55, m.z + 6.3); cam.lookAt(m.x, lerp(.84, .42, menuK), m.z); } else { const d = flat ? 6.7 : 6.1, hw = Math.tan(cam.fov * Math.PI / 360) * d * W / HH; cam.position.set(m.x + o * .8, 1.75, m.z + d); cam.lookAt(m.x - hw * lerp(flat ? .04 : .16, -.18, menuK), flat ? lerp(.78, 1.15, menuK) : 1.2, m.z); } world.focus(m.x, m.z); // on a short wide screen the feet stand above the bottom row
