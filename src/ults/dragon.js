@@ -264,7 +264,7 @@ const DRG = { step: 0, ready: false, live: [], pool: [], LEN: 38, SEG: .72, NB: 
   D.watch = (F, dt) => {
     const m = typeof sim !== 'undefined' && sim; if (!D.ready) { if (m ? m.units.some(u => u.hid === 'dragon') : (D.idle = (D.idle || 0) + dt) > 3) { if ((D.rest = (D.rest || 0) - 1) < 0) { D.rest = 3; D.build(F.low); } } }
     else if (!D.warm && m && m.units.some(u => u.hid === 'dragon')) { D.warm = 1; const s = new Show(F.low); D.pool.push(s); s.G.visible = true; const all = []; s.G.traverse(o => { all.push([o, o.visible]); o.visible = true; }); gl.compile(s.G, cam, F.scene); for (const [o, v] of all) o.visible = v; }
-    if (m) for (const u of m.units) if (u.hid === 'dragon' && u.casting && u.casting.i === 3 && !D.live.some(s => s.u === u && !s.fired && !s.ab)) D.show(F, { x: u.x, z: u.z, d: u.casting.d, len: u.D.ab[3].range, t: -u.casting.t, u });
+    if (m) for (const u of m.units) if (u.hid === 'dragon' && u.casting && u.casting.i === 3 && !u.D.ab[3].alt && !D.live.some(s => s.u === u && !s.fired && !s.ab)) D.show(F, { x: u.x, z: u.z, d: u.casting.d, len: u.D.ab[3].range, t: -u.casting.t, u });
     for (const s of D.live.slice()) { if (!m || s.sim !== m) s.stop(); else { s.update(dt); s.bow(); } }
   };
   /* the prince bows his head while the disguise goes */

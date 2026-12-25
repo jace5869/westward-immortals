@@ -14,7 +14,7 @@ FX.prototype.shaOf = function (id, fired) { return (this.shaL || []).find(R => R
 FX.prototype.shaRise = function (id, x, z, d, lead) { const L = this.shaL ||= []; let R = L.find(q => !q.on); if (!R) { if (L.length > 3) R = L[0]; else L.push(R = new ShaRiver(this)); } R.start(id, x, z, d, lead); return R; };
 /* the wind-up has no event of its own, so look for it. Also builds and compiles one river before the first fight, where a pause does not show */
 { const up = FX.prototype.update; FX.prototype.update = function (dt, cam, h) {
-  if (typeof sim !== 'undefined' && sim && !sim.over) for (const u of sim.units) if (u.hid === 'sha' && u.kind === 'hero') { if (!this.shaL) (this.shaL = []).push(new ShaRiver(this, 1)); const c = u.casting; if (c && c.i === 3 && !u.dead && Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < 70) { const R = this.shaOf(u.id) || this.shaRise(u.id, u.x, u.z, c.d, c.t); R.seen = .12; } }
+  if (typeof sim !== 'undefined' && sim && !sim.over) for (const u of sim.units) if (u.hid === 'sha' && u.kind === 'hero') { if (!this.shaL) (this.shaL = []).push(new ShaRiver(this, 1)); const c = u.casting; if (c && c.i === 3 && !u.D.ab[3].alt && !u.dead && Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < 70) { const R = this.shaOf(u.id) || this.shaRise(u.id, u.x, u.z, c.d, c.t); R.seen = .12; } }
   up.call(this, dt, cam, h); }; }
 
 /* ---- the shape of the wave: a line from the back foot, over the crest and the lip, down the face, for five moments ----

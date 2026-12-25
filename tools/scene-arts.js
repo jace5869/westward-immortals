@@ -1,0 +1,15 @@
+/* The second version of abilities, from the default high camera. Pictures: shots/art_<hero>_<ability>_<k>.jpg
+   node build.js && node tools/cap.js tools/scene-arts.js '{"heroes":["sha"],"abs":[0,1,2,3],"map":"court","T":[0.3,0.7,1.2]}'     add "first":1 for the first versions, "touch":1,"w":390,"h":844 for a phone */
+module.exports = async (p, o) => {
+  const T = { ultspot: [.5, 1.1, 1.9, 2.8], ultnear: [.55, 1.2, 1.9, 2.8] };
+  for (const h of o.heroes || ['wukong', 'tang', 'sha', 'bajie', 'dragon', 'fan', 'bull', 'bone']) {
+    await p.evaluate(async ([map, hero, o]) => { quiet(); setOpt('cam', 'high'); sel.map = map; sel.hero = hero; sel.mode = 3; sel.diff = 1; state = 'menu'; await startMatch(); Snd.on = false; intro = null; $('game').classList.remove('intro'); coach = 9; for (const q of ['cut', 'load']) $(q).style.display = 'none'; $('game').style.opacity = 0; window.__ov ||= overlay; overlay = () => { }; sim.think = () => { }; inp.mouse = false; for (let i = 0; i < 6; i++) step(1 / 30); }, [o.map || 'court', h, o]);
+    for (const i of o.abs || [0, 1, 2, 3]) {
+      const ai = await p.evaluate(([i, first]) => { const s = sim, P = s.player; P.dead = false; P.st = {}; P.casting = P.dash = P.act = null; P.sh = 0; P.scale = 1; P.D = first ? HEROES[P.hid] : kitOf(HEROES[P.hid], P.hid, [0, 1, 2, 3].map(k => +(k === i))); fx.L.forEach(e => e.o && scene.remove(e.o)); fx.L = []; fx.later = []; s.zones = []; s.projs = []; s.timers = []; s.warn = []; for (const u of s.units) if (u.kind === 'pet') u.life = 0; P.lvl = 9; s.restat(P); P.hp = P.max * .8; P.res = 100; P.cds = [0, 0, 0, 0]; s.waveT = 99; const L = MAP.lanes[0], n = Math.round(L.length * .44), A = L[n], B = L[n + 6], D = Math.atan2(B[0] - A[0], B[1] - A[1]), S = Math.sin(D), C = Math.cos(D); window.__d = D; P.x = A[0]; P.z = A[1]; P.dir = D; let k = 0, f0 = 0;
+        for (const u of s.units) if (u !== P && (u.kind === 'hero' || u.kind === 'minion')) { u.kx = u.kz = 0; u.dots = []; u.st = {}; if (u.team === 1) { const a = [-1.6, 1.7, .2, 3, -3][k % 5], f = 3.4 + (k % 4) * 1.3; u.x = P.x + S * f + C * a; u.z = P.z + C * f - S * a; u.hp = u.max = 5000; u.dir = D + Math.PI; k++; } else if (u.kind === 'hero') { const a = f0++ ? 2.6 : -2.6; u.x = P.x - S * 1.5 + C * a; u.z = P.z - C * 1.5 - S * a; u.hp = u.max * .5; u.dir = D; } else { u.x = -90; u.z = 30; } }
+        $('boon').hidden = true; P.offers = []; eyeHome(); for (let q = 0; q < 14; q++) step(1 / 60); for (const u of s.units) u.kx = u.kz = 0; P.cmd.ax = S; P.cmd.az = C; P.cmd.ad = 6; P.res = 100; const ok = s.cast(P, i); slowT = 0; window.__t = 0; return ok ? P.D.ab[i].ai : 'CAST FAILED ' + s.canCast(P, i); }, [i, o.first]);
+      if (/FAILED/.test(ai)) { console.log(h, i, ai); continue; }
+      for (const [k, t] of (o.T || T[ai] || [.22, .5, .9]).entries()) { await p.evaluate(t => { while (window.__t < t) { slowT = 0; step(1 / 60); window.__t += 1 / 60; } $('say').textContent = ''; draw(); slowT = 0; step(1 / 240); quiet(); }, t); await p.screenshot({ path: `shots/art_${h}_${i}_${k}.jpg`, type: 'jpeg', quality: 88, timeout: 120000 }); }
+    } console.log(h, 'done');
+  }
+};

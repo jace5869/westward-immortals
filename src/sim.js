@@ -762,7 +762,7 @@ class Sim {
     if (A.mode !== 'flee' && (hpf < (S.flee || (late ? .2 : .27)) || (theirs > mine * 1.75 && hpf < .55 && H.length))) A.mode = 'flee';
     if (A.mode === 'flee') {
       const deep = depth(u.x, u.z), P = this.peaches.find(p => p.up && hyp(p.x - u.x, p.z - u.z) < 14 && (!near || hyp(p.x - near.x, p.z - near.z) > 6) && way(p) < 20), hide = MAP.brush && S.dodge > .04 && MAP.brush.find(b => hyp(b.x - u.x, b.z - u.z) < 11 && depth(b.x, b.z) < deep + 3 && way(b) < 15); if (P) goto(P.x, P.z, .2); else if (hide) goto(hide.x, hide.z, .4); else back();
-      if (near && dist(near, u) < 8) { D.ab.forEach((a, i) => { if (c.cast < 0 && !this.canCast(u, i) && this.rnd() < S.cast) { if (a.ai === 'heal') c.cast = i; else if (a.aim === 'dash') { c.ax = c.mx; c.az = c.mz; c.ad = a.range; if (c.mx || c.mz) c.cast = i; } else if ((a.ai === 'zone' || a.ai === 'pull' || a.ai === 'near' || a.ai === 'dmg') && dist(near, u) < a.range) { aimAt(near); c.cast = i; } } }); if (u.dodgeCd <= 0 && dist(near, u) < 4 && this.rnd() < S.dodge) c.dodge = true; }
+      if (near && dist(near, u) < 8) { D.ab.forEach((a, i) => { if (c.cast < 0 && !this.canCast(u, i) && this.rnd() < S.cast) { if (a.ai === 'heal') c.cast = i; else if (a.aim === 'dash' || a.ai === 'flee') { c.ax = c.mx; c.az = c.mz; c.ad = a.range; if (c.mx || c.mz) c.cast = i; } else if ((a.ai === 'zone' || a.ai === 'pull' || a.ai === 'near' || a.ai === 'dmg') && dist(near, u) < a.range) { aimAt(near); c.cast = i; } } }); if (u.dodgeCd <= 0 && dist(near, u) < 4 && this.rnd() < S.dodge) c.dodge = true; }
       return;
     }
     if (hpf < .6) { const h = D.ab.findIndex(a => a.ai === 'heal'); if (h >= 0 && !this.canCast(u, h)) { c.cast = h; } }
@@ -823,7 +823,7 @@ class Sim {
     for (const i of [3, 1, 0, 2]) {
       const a = u.D.ab[i]; if (this.canCast(u, i) || i < 2 && u.hid === 'tang' && u.res - a.cost < 40 && this.friends(u, 12, e => e.hp < e.max * .6).length || !open && i < 3 && a.aim === 'line' || a.ai === 'gap' && a.aim === 'dash' && !clearLine(u.x, u.z, T.x, T.z, .3)) continue; let ok = false;
       switch (a.ai) {
-        case 'dmg': ok = d < a.range * .92; break; case 'zone': ok = d < a.range + 1; break; case 'near': ok = d < a.radius * .95; break; case 'pull': ok = d < a.radius && d > 1; break; case 'summon': ok = d < 8; break;
+        case 'dmg': ok = d < a.range * .92; break; case 'zone': ok = d < a.range + 1; break; case 'near': ok = d < (a.reach || a.radius * .95); break; case 'pull': ok = d < a.radius && d > 1; break; case 'summon': ok = d < 8; break;
         case 'gap': ok = safe && (d > u.D.range + 1 || u.D.res === 'spirit' && u.res > 60) && d < a.range + 2; break; case 'flee': ok = d < 3.6 && u.hp < u.max * .7; break; case 'heal': ok = u.hp < u.max * .55; break;
         case 'ultself': ok = d < 7 && T.hp > T.max * .25; break; case 'ultnear': ok = d < 6 && T.hp > T.max * .15; break; case 'ultline': ok = d < 10 && (H.length > 1 || T.hp < T.max * .75); break; case 'ultspot': ok = d < a.range && (H.length > 1 || T.hp < T.max * .75); break;
       }

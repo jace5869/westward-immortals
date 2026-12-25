@@ -274,7 +274,7 @@
 
   /* ---------- kept on the FX object: the stages, and what they do to light and grass ---------- */
   const stageNew = F => { const L = F.fanS ||= []; let s = L.find(q => !q.busy); if (!s) L.push(s = new FanStage(F)); return s; }, stageOf = (F, id) => (F.fanS || []).find(s => s.busy && !s.warm && s.u.id === id && s.T < 1.4 && !s.cancel);
-  const casting = u => u.hid === 'fan' && !u.dead && u.casting && u.casting.i === 3 ? u.casting : null;
+  const casting = u => u.hid === 'fan' && !u.dead && u.casting && u.casting.i === 3 && !u.D.ab[3].alt ? u.casting : null;
   /* light and wind belong to the arena, so only a share is added and the same share is taken back: others may do likewise */
   const lend = (F, k, gx, gz) => { let L = F.fanL; if (!L || L.w !== world) L = F.fanL = { w: world, k: 1, x: 0, z: 0 }; if (k !== L.k) { world.sun.intensity *= k / L.k; world.hemi.intensity *= (1 + (k - 1) * .85) / (1 + (L.k - 1) * .85); L.k = k; } const v = SH.wind.value; v.x += gx - L.x; v.y += gz - L.z; L.x = gx; L.z = gz; };
   function fanTick(F, dt) {

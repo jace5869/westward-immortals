@@ -2,7 +2,7 @@
 // node build.js hosted   -> dist/           (the live version: Three.js and fonts from a CDN, assets fetched from music/ and models/)
 const fs = require('fs'), path = require('path'); process.chdir(__dirname);
 const dir = d => fs.readdirSync('src/' + d).filter(f => f.endsWith('.js')).sort().map(f => d + '/' + f.slice(0, -3)); // whole folders
-const order = ['sim', 'arts', ...dir('maps'), 'sculpt', 'faces', 'heroes', 'anim', 'models', 'world', ...dir('kit'), 'post', ...dir('arenas'), 'fx', ...dir('ults'), ...dir('bosses'), 'wear', 'audio', 'music', 'cards', 'main', 'view', 'hud', 'wardrobe'], mode = process.argv[2] || 'playable';
+const order = ['sim', 'arts', ...dir('maps'), 'sculpt', 'faces', 'heroes', 'anim', 'models', 'world', ...dir('kit'), 'post', ...dir('arenas'), 'fx', 'fx2', ...dir('ults'), ...dir('bosses'), 'wear', 'audio', 'music', 'cards', 'main', 'view', 'hud', 'wardrobe'], mode = process.argv[2] || 'playable';
 const read = f => fs.readFileSync(f, 'utf8');
 // the offline game cannot fetch files from disk, so assets/ is packed as text into two scripts beside it (made again when a file in assets/ is newer)
 const files = () => ['music', 'models'].flatMap(d => fs.readdirSync('assets/' + d).filter(f => !f.startsWith('.')).sort().map(f => d + '/' + f)), key = f => f.replace('.glb', '.json'), b64 = f => fs.readFileSync('assets/' + f).toString('base64');

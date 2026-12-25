@@ -253,7 +253,7 @@ FX.prototype.boneWatch = function () {
   if (typeof sim === 'undefined') return; const P = this.graves ||= []; for (const H of P) if (H.busy && !this.L.includes(H.it)) H.free();
   if (sim !== this.graveSim) { this.graveSim = sim; if (sim) { if (sim.units.some(u => u.hid === 'bone')) this.graveWarm = 3; else { this.graveWarm = 0; for (const H of P.splice(0)) H.drop(); } } }
   if (this.graveWarm > 0 && boneReady()) { this.graveWarm--; if (!P.length) P.push(new GraveHand(this)); const H = P[0]; if (!H.busy) { H.G.position.y = this.graveWarm ? -70 : 0; if (this.graveWarm) this.scene.add(H.G); else this.scene.remove(H.G); } }
-  if (sim) for (const u of sim.units) if (u.hid === 'bone' && u.kind === 'hero' && u.casting && u.casting.i === 3 && !P.some(g => g.busy && !g.on && g.who === u.id)) { const c = { x: u.casting.x, z: u.casting.z }; pushIn(c, 0); if (P[0]) P[0].G.position.y = 0; this.boneRise(c.x, c.z, u.D.ab[3].radius, u.casting.d, -Math.max(.02, u.casting.t), u.id); }
+  if (sim) for (const u of sim.units) if (u.hid === 'bone' && u.kind === 'hero' && u.casting && u.casting.i === 3 && !u.D.ab[3].alt && !P.some(g => g.busy && !g.on && g.who === u.id)) { const c = { x: u.casting.x, z: u.casting.z }; pushIn(c, 0); if (P[0]) P[0].G.position.y = 0; this.boneRise(c.x, c.z, u.D.ab[3].radius, u.casting.d, -Math.max(.02, u.casting.t), u.id); }
   const m = P.reduce((a, H) => Math.max(a, H.busy ? H.mood : 0), 0); if (m > 0 || this.graveMood) { Post.look(world.K); const V = Post.fin.uniforms; V.sat.value *= 1 - .55 * m; V.ev.value *= 1 - .38 * m; this.graveMood = m > 0; }
 };
 { const go = FX.prototype.update; FX.prototype.update = function (dt, cam, h) { this.boneWatch(); go.call(this, dt, cam, h); }; }

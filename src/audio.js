@@ -246,6 +246,11 @@ const FXSND = {
   giant: 'giant', seapillar: [[0, 'staffgrow', 1], [.62, 'staffland', 8]], greatbell: [[0, 'bellfall'], [.42, 'belldrop']], toll: e => e.k > 7 ? 'tolllast' : 'toll', belly: 'belly', flood: [[0, 'flood', 0, 19]], truedragon: [[0, 'truedragon', -4, 24]],
   tempest: 'tempest', fanbeat: [[0, 'fanbeat', 5]], volcano: 'volcano', cage: [[0, 'cage'], [.36, 'cageshut'], [.82, 'cagebite']], mark: e => e.vent ? 'ventwarn' : e.t === .85 ? 'fuse' : e.t === .9 ? 'pigfall' : '',
   slam: 'boom', burst: 'holy', sandend: 'boom', splash: 'hit_dragon', shadow: 'hitbig', stone: 'stone', vent: 'vent', launch: 'wind', webcut: 'dash', kegboom: 'kegboom',
+  // second versions, sets and charms (arts.js)
+  whirlstaff: [[.02, 'swingbig'], [.3, 'swingbig'], [.34, 'boom']], onehair: [[.12, 'boom']], stolen: 'hit_wukong', stamp: e => e.k > 1 ? 'staffland' : 'boom', belltoll: 'toll', bellroof: [[0, 'bellfall'], [.3, 'belldrop']], roofend: 'tolllast', palm: e => e.great ? '' : 'holy',
+  poolburst: 'water', banks: 'water', spout: [[0, 'flood']], spoutfall: [[0, 'water'], [.05, 'thumpbig']], rakespin: [[0, 'swingbig'], [.05, 'hit_bajie']], pigdrop: 'belly', downhill: [[0, 'boom'], [.5, 'boom', 6], [1, 'boom', 12]], sink: 'water', surface: 'water', fourseas: 'roar', icespear: [[.3, 'ice']],
+  gustdown: 'wind', bigstorm: 'tempest', stormend: [[0, 'fanbeat'], [.05, 'crash']], threedoors: 'fire', anger: 'fire', throwdown: 'boom', whitebull: [[0, 'giant'], [.1, 'volcano']], ribs: 'cageshut', funeral: [[0, 'ghost'], [.03, 'boom']], graves: [[0, 'cage'], [.4, 'cagebite']],
+  saved: [[0, 'stone'], [.1, 'gong']], lastwalk: 'ghost', blaze: 'fire', claws: 'swingbig', recharge: 'level',
 };
 const HITSND = { rain: 'hit_dragon', lance: 'hit_dragon', water: 'hit_dragon', dragonhit: 'hit_dragon', flood: 'hit_sha', skulls: 'hit_bone', skull: 'hit_bone', cage: 'hit_bone', sand: 'hit_minion', twister: 'hit_fan', wind: 'hit_fan', peal: 'hit_tang', tower: 'hit_fire', orb: 'hit_fire', minion: 'hit_minion' };
 const PLAIN = new Set(['crash', 'boom', 'bell', 'gong', 'roar', 'water', 'wind', 'fire', 'bone', 'holy']); // stand aside when a sound marked 'over' plays at the same place and moment
@@ -311,7 +316,7 @@ const Snd = {
 
   /* ---- what the match events sound like (called from handle() in main.js) ---- */
   onFx(e, u) { let S = FXSND[e.n]; if (typeof S === 'function') S = S(e); if (!S) return; const X = e.x ?? u?.x ?? 0, Z = e.z ?? u?.z ?? 0, d = e.d || 0, s = Math.sin(d), k = Math.cos(d); for (const [t, n, a = 0, sp = 0] of typeof S === 'string' ? [[0, S]] : S) this.after(t, () => this.play(n, 1, { x: X + s * a, z: Z + k * a, vx: s * sp, vz: k * sp })); },
-  onCast(u, i) { if (i === 3) this.play('ult_' + u.hid, 1, { x: u.x, z: u.z }); else this.play(ABSND[u.hid][i], 1, { x: u.x, z: u.z }); },
+  onCast(u, i) { if (i === 3) this.play('ult_' + u.hid, 1, { x: u.x, z: u.z }); else this.play(u.D.ab[i].snd || ABSND[u.hid][i], 1, { x: u.x, z: u.z }); },
   onSwing(u, big) { const n = 'swing_' + u.hid; this.play(SFX[n] ? n : 'swing', u.kind === 'pet' ? .5 : 1, { x: u.x, z: u.z, v: big ? 1.7 : 1, rate: big ? .78 : 1 }); },
   onShoot(u) { const n = 'shoot_' + u.hid; this.play(SFX[n] ? n : 'shoot', .9, { x: u.x, z: u.z }); },
   onHit(e, u) { const L = e.look, wall = u && (u.kind === 'tower' || u.kind === 'core'), n = L === 'minion' ? 'hit_minion' : wall && !e.big ? 'hit_stone' : HITSND[L] || (SFX['hit_' + L] ? 'hit_' + L : 'hit'), o = { x: e.x, z: e.z }; this.play(n, 1, Object.assign({ v: e.big ? 1.5 : 1, rate: e.big ? .86 : 1 }, o)); if (L !== 'minion') { if (e.big) this.play('thumpbig', .9, o); else if (this.spot(e.x, e.z).g > .6) this.play('thump', .8, o); if (wall && e.big) this.play('hit_stone', 1, o); } },
