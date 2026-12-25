@@ -99,10 +99,10 @@ function bossBar() {
 }
 /* ---------- team-mates under the map: who is hurt, shielded, or coming back ---------- */
 function mates() {
-  const P = sim.player, L = sim.units.filter(u => u.kind === 'hero' && u.team === P.team && u !== P); let y = mini.low + 9; const x = 12, w = 58; for (const u of L) {
+  const P = sim.player, L = sim.units.filter(u => u.kind === 'hero' && u.team === P.team && u !== P); const z = inp.touch ? 1 : 1.22, x = 12 / z, w = 58; let y = (mini.low + 9) / z; hx.save(); hx.scale(z, z); for (const u of L) {
     hx.globalAlpha = .95; hx.fillStyle = '#2b0709c0'; hx.beginPath(); hx.roundRect(x - 2, y - 1, w + 30, 21, 10.5); hx.fill(); hx.fillStyle = u.dead ? '#5a4a48' : GOLDC[u.hid]; hx.beginPath(); hx.arc(x + 9, y + 9.5, 9, 0, 7); hx.fill(); hx.strokeStyle = u.dead ? '#8a7a70' : u.hp < u.max * .35 && Math.sin(clockT * 9) > 0 ? '#ff6a5a' : '#ffcf6b'; hx.lineWidth = 1.5; hx.stroke(); hx.font = `800 11px ${UIF}`; hx.fillStyle = '#fff3d8'; hx.fillText(u.dead ? Math.ceil(u.respawn) : u.lvl, x + 9, y + 13.5);
     hx.textAlign = 'left'; hx.font = `700 11px ${UIF}`; hx.fillStyle = u.dead ? '#b8a898' : '#ffe9c4'; hx.fillText(u.D.name.split(' ').pop(), x + 23, y + 8.5); hx.textAlign = 'center'; const T = Math.max(u.max, u.hp + u.sh), X = x + 23, a = w * u.hp / T; hx.fillStyle = '#1a0506'; hx.fillRect(X, y + 11.5, w, 5); if (!u.dead) { hx.fillStyle = u.hp < u.max * .35 ? '#ff6a5a' : '#6fe07a'; hx.fillRect(X, y + 11.5, a, 5); if (u.sh > 0) { hx.fillStyle = '#eaf2ff'; hx.fillRect(X + a, y + 11.5, w * u.sh / T, 5); } } hx.globalAlpha = 1; y += 25;
-  }
+  } hx.restore();
 }
 /* ---------- kindness: who healed or shielded you, just above your health bar ----------
    Call aid('heal' | 'shield' | 'haste' | 'cleanse', amount, unit it came from). Quick repeats from the same friend add up. */

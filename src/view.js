@@ -31,7 +31,7 @@ function viewMap() {
 const headTo = (a, b) => { const w = steer(a.x, a.z, b.x, b.z); return Math.atan2(w.x, w.z); };
 
 /* ---------- the eye ---------- */
-const LENS = { wide: { fov: 54, d: 6.5, side: 1.2, up: .3 }, tall: { fov: 62, d: 7.6, side: .85, up: .35 } }, PITCH = .19, LEAD = 2.8;
+const LENS = { wide: { fov: 54, d: 6.5, side: 1.2, up: .3, rise: .5 }, tall: { fov: 62, d: 7.6, side: .95, up: .35, rise: 1.3 } }, PITCH = .19, LEAD = 2.8;
 /* yaw, pitch: where the player looks. idle: seconds since a hand turned it. p, f: the steady lens position and direction that aiming uses.
    lock: the foe being fought. hot: the foe under the reticle. U: the ultimate being shown. land: seconds left of the swing in behind the hero. */
 const eye = { yaw: Math.PI, pitch: PITCH, idle: 9, spd: 0, y: 0, g: 1, close: 0, ult: 0, lift: 0, down: 0, pull: 1, fov: 54, step: 0, p: V3(0, 3, 50), f: V3(0, 0, -1), t: 12, lock: null, hot: null, keep: 0, U: null, land: 0, L: null, lx: 0, lz: 0, side: 1.2, held: 0, drift: 0 };
@@ -71,7 +71,7 @@ function turn(dt) {
 /* 1 = clear view from the hero to the lens, less = the part of the way that is clear */
 function clearTo(a, b) {
   const n = Math.ceil(a.distanceTo(b) / .35); let wall = 0; for (let i = 1; i <= n; i++) { const k = i / n, x = lerp(a.x, b.x, k), y = lerp(a.y, b.y, k), z = lerp(a.z, b.z, k);
-    if (edgeDist(x, z) > 3) return (i - 1) / n; if (!tallAt(x, z)) wall = 0; else { wall ||= i; if (i - wall > 6 || i === n) return (wall - 1) / n; } /* a pillar thins out, a wall or a rock pushes the lens in */ for (const u of sim.units) if (isTeam(u) && !u.dead && !(u.hazy > .5) && y < tallOf(u) + .3 && Math.hypot(x - u.x, z - u.z) < u.r + .45) return (i - 1) / n; }
+    if (edgeDist(x, z) > 3) return (i - 1) / n; if (!tallAt(x, z)) wall = 0; else { wall ||= i; if (i - wall > 6 || i === n) return (wall - 1) / n; } /* a pillar thins out, a wall or a rock pushes the lens in */ for (const u of sim.units) if ((isTeam(u) || u.kind === 'boss') && !u.dead && !(u.hazy > .5) && y < tallOf(u) + .3 && Math.hypot(x - u.x, z - u.z) < u.r + .45) return (i - 1) / n; }
   return 1;
 }
 function shoulderCam(dt) {
@@ -84,7 +84,7 @@ function shoulderCam(dt) {
   if (ultT <= 0) eye.U = null; eye.ult += ((ultT > 0 ? eye.U ? 1 : .35 : 0) - eye.ult) * ease(ultT > 0 ? 5 : 2.4); eye.down += ((P.dead ? 1 : 0) - eye.down) * ease(1.6);
   const A = inp.aim && !P.dead ? P.D.ab[inp.aim.i] : null; eye.lift += ((A && (inp.touch || inp.locked) ? A.aim === 'spot' ? 1 : .45 : 0) - eye.lift) * ease(6);
   turn(dt); eye.drift += eye.down * dt * (CALM ? 0 : .09); const t = clockT, sw = CALM ? 0 : 1, yaw = eye.yaw + sw * Math.sin(t * .43) * .0035 + eye.drift, pitch = clamp(eye.pitch + sw * Math.sin(t * .61 + 1) * .0025 + eye.down * .22, -.35, 1.1), cp = Math.cos(pitch), S = Math.sin(yaw), C = Math.cos(yaw), f = ev1.set(S * cp, -Math.sin(pitch), C * cp);
-  const D = L.d * zoom * g * (1 + .13 * eye.close), side = eye.side = L.side * g * (1 + .35 * eye.close), up = (L.up + .5 * eye.close) * g, H = 1.85 * g + eye.y, head = ev2.set(camP.x, H + .25, camP.z);
+  const D = L.d * zoom * g * (1 + .13 * eye.close), side = eye.side = L.side * g * (1 + .35 * eye.close), up = (L.up + L.rise * eye.close) * g, H = 1.85 * g + eye.y, head = ev2.set(camP.x, H + .25, camP.z);
   // the steady pose, then the shown one: raised and drawn back for aiming at the ground, ultimates and defeat, but turned to the same point
   const at = (o, d, u, s) => { o.set(camP.x - C * s - f.x * d, H + u - f.y * d, camP.z + S * s - f.z * d); o.y = Math.max(o.y, .7, groundH(o.x, o.z) + .55); return o; }, base = at(ev3, D, up, side), far = at(ev4, D + 3 * eye.ult + 1.3 * eye.lift + 3 * eye.down, up + 1.5 * eye.ult + 1.5 * eye.lift + 1.4 * eye.down, side + 1.3 * eye.ult);
   const free = clearTo(head, far); if (free < eye.pull - .02) eye.held = .35; else eye.held -= dt; if (free < eye.pull) eye.pull = Math.max(free, eye.pull - clamp((eye.pull - free) * 7, .5, 1.7) * dt); else if (eye.held < 0) eye.pull += (free - eye.pull) * ease(2.2); const q = eye.pull; // slides in, waits, eases out; what it slides past is thinned anyway
@@ -248,7 +248,7 @@ const HOT = { circle: ['#ff4a22', '#ff3a1a'], mate: ['#5fe8ff', '#35b8d6'] }, co
 const coneWall = (h) => conesG[h] || (conesG[h] = (() => { const P = [], U = [], I = [], n = 18, seg = (x0, z0, x1, z1, a, b) => { const k = P.length / 3; P.push(x0, 0, z0, x1, 0, z1, x0, 1, z0, x1, 1, z1); U.push(a, 0, b, 0, a, 1, b, 1); I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }; for (let i = 0; i < n; i++) { const a = lerp(-h, h, i / n), b = lerp(-h, h, (i + 1) / n); seg(Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), i / n, (i + 1) / n); } for (const k of [-1, 1]) seg(0, 0, Math.sin(k * h), Math.cos(k * h), 0, 1); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; })());
 const ringG = {}; const ringFlat = (k) => ringG[k] || (ringG[k] = (() => { const g = new THREE.RingGeometry(k, 1, 48); g.rotateX(-Math.PI / 2); return g; })());
 function hotMesh(kind, wall) { const L = hot.pool[kind] ||= [], n = hot.used[kind] = (hot.used[kind] || 0) + 1; return L[n - 1] || (L[n - 1] = fxGuide(G3.disc, wall ? wallM('#ff4a22') : flatM('#ff3a1a', .2))); }
-function hotPut(geo, wall, x, z, d, sc, k, mate, o) { const m = hotMesh(wall ? 'wall' : 'flat', wall); m.geometry = geo; m.visible = true; m.position.set(x, wall ? .03 : .08, z); m.rotation.y = d; m.scale.set(...sc); const c = HOT[mate ? 'mate' : 'circle'][wall ? 0 : 1]; if (wall) { m.material.uniforms.c.value.set(o || c); m.material.uniforms.k.value = (o ? .42 : .6 + .4 * k) * (mate ? .5 : 1); } else { m.material.color.set(c); m.material.opacity = mate ? .1 : .13 + .2 * k; } }
+function hotPut(geo, wall, x, z, d, sc, k, mate, o) { const m = hotMesh(wall ? 'wall' : 'flat', wall); m.geometry = geo; m.visible = true; m.position.set(x, wall ? .03 : .08, z); m.rotation.y = d; m.scale.set(...sc); const c = HOT[mate ? 'mate' : 'circle'][wall ? 0 : 1]; if (wall) { m.material.uniforms.c.value.set(o || c); m.material.uniforms.k.value = (o ? .42 : .6 + .4 * k) * (mate ? .5 : 1); } else { m.material.color.set(c); m.material.opacity = mate ? .08 : .1 + .17 * k; } }
 /* one warning: circle r, ring r0 r, cone r half, line len w. k runs from 0 to 1 as it lands */
 function hotShape(w, k, mate) {
   const { x, z, d = 0 } = w, h = .75 + .5 * k; if (offCam(x, z) && dist(w, sim.player) > 14) return;
