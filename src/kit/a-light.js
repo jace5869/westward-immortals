@@ -43,7 +43,7 @@ r+=Y.z*(X.x*texture(farT,vec3((b+vec2(u.x,v.z))*o,c.z))+X.y*texture(farT,vec3((b
 /* lamp light and the still shadow, added to any standard material: call it first in onBeforeCompile */
 const WP = '((-vViewPosition)*mat3(viewMatrix)+cameraPosition)';
 function LIT(s) {
-  if (!s.fragmentShader.includes('#include <lights_fragment_begin>')) return s; if (!gl.capabilities.isWebGL2) { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', 'float wiF=1.;vec4 wiG=vec4(0.,0.,0.,1.);\n#include <lights_fragment_begin>'); return s; } for (const k of ['glT', 'glB', 'farT', 'farM', 'farS']) s.uniforms[k] = SH[k];
+  if (!s.fragmentShader.includes('#include <lights_fragment_begin>')) return s; for (const k of ['glT', 'glB', 'farT', 'farM', 'farS']) s.uniforms[k] = SH[k];
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D glT;uniform vec4 glB;\n${FAR_GLSL(!LOW)}`)
     .replace('#include <lights_fragment_begin>', () => `vec3 wiP=${WP};vec4 wiG=texture2D(glT,(wiP.xz-glB.xy)*glB.zw);
 #ifdef FLAT_SHADED
@@ -80,7 +80,7 @@ Object.assign(World.prototype, {
   },
   /* one shadow picture of everything that stands still. Runs once per arena; set this.stale = true if scenery changes */
   bake(r) {
-    this.stale = false; const L = [], sz = this.low ? 2048 : 4096, B = this.B, box = [B.x0 - 14, B.x1 + 14, B.z0 - 14, B.z1 + 14]; if (!r.capabilities.isWebGL2) return;
+    this.stale = false; const L = [], sz = this.low ? 2048 : 4096, B = this.B, box = [B.x0 - 14, B.x1 + 14, B.z0 - 14, B.z1 + 14];
     this.G.traverse(o => { if (o.isMesh && (o.userData.cs || o.castShadow && !o.userData.dyn)) { o.userData.cs = 1; o.castShadow = false; L.push(o); } });
     const c = this.farCam ||= new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400), d = this.sunV; c.position.set((B.x0 + B.x1) / 2 + d.x * 160, d.y * 160, (B.z0 + B.z1) / 2 + d.z * 160); c.lookAt((B.x0 + B.x1) / 2, 0, (B.z0 + B.z1) / 2); c.updateMatrixWorld(true);
     let a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const x of [box[0], box[1]]) for (const z of [box[2], box[3]]) for (const y of [-3, 16]) { const p = tv3K.set(x, y, z).applyMatrix4(c.matrixWorldInverse); [p.x, p.y, p.z].forEach((v, i) => { a[i] = Math.min(a[i], v); b[i] = Math.max(b[i], v); }); }
