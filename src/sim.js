@@ -776,6 +776,11 @@ class Sim {
     const s = u.team ? -1 : 1, mineT = this.structs.find(e => e.team === u.team && !e.dead); let fm = null, fs = 1e9; for (const m of myWave) { if (m.pi == null) continue; const L = MAP.lanes[m.lane], v = (u.team ? m.pi : L.length - 1 - m.pi) * 1.5 + dist(u, m) * .4; if (v < fs) { fs = v; fm = m; } }
     const L = MAP.lanes[fm ? fm.lane : 0], i0 = mineT ? mineT.at.i + 3 * s : L.length >> 1; let i = fm ? fm.pi - s * (ranged ? 2 : 1) : i0; if ((i - i0) * s < 0) i = i0; const p = L[clamp(i, 0, L.length - 1)], q = (u.slot - 1) * 2.8 + (this.o.mode === 1 ? 1.5 : 0); goto(p[0] + p[2] * q, p[1] + p[3] * q, 1.2);
   }
+  /* a tap with no aim: T is the foe it would go to. Returns the hurt friend it should go to instead, or null when T is right, also because the friend is close enough to that line or spot anyway */
+  helpAim(u, i, T) {
+    const a = u.D.ab[i], K = a.aid; if (!K || a.aim === 'self' || K.k === 'haste') return null; const reach = (a.radius || a.width / 2) + K.r - .4; let b = null, bs = T ? .6 : .93;
+    for (const e of this.friends(u, a.range + 1)) { const f = e.hp / e.max; if (f >= bs || K.k === 'shield' && e.sh > 0) continue; if (T) { const dx = T.x - u.x, dz = T.z - u.z, l = hyp(dx, dz) || 1, ex = e.x - u.x, ez = e.z - u.z, along = (ex * dx + ez * dz) / l; if (a.aim === 'spot' ? dist(e, T) < reach : along > -reach && Math.abs(ex * dz - ez * dx) / l < reach) continue; } b = e; bs = f; } return b;
+  }
   /* computer players look after friends: heal and shield whoever needs it, get chasers off them, and stay near enough to do so.
      It runs right after think() and may change its mind about which ability to use and where to walk */
   lookAfter(u) {
@@ -800,7 +805,7 @@ class Sim {
   tryCast(u, T, H, M, S, aimAt) {
     if (u.cmd.cast >= 0 || this.rnd() > S.cast) return; const d = dist(u, T) - Math.max(0, T.r - .8), open = sees(u.x, u.z, T.x, T.z), c = u.cmd, safe = H.length <= 1 + this.units.filter(e => e.kind === 'hero' && e.team === u.team && !e.dead && e !== u && dist(e, T) < 10).length;
     for (const i of [3, 1, 0, 2]) {
-      const a = u.D.ab[i]; if (this.canCast(u, i) || !open && i < 3 && a.aim === 'line' || a.ai === 'gap' && a.aim === 'dash' && !clearLine(u.x, u.z, T.x, T.z, .3)) continue; let ok = false;
+      const a = u.D.ab[i]; if (this.canCast(u, i) || i < 2 && u.hid === 'tang' && u.res - a.cost < 40 && this.friends(u, 12, e => e.hp < e.max * .6).length || !open && i < 3 && a.aim === 'line' || a.ai === 'gap' && a.aim === 'dash' && !clearLine(u.x, u.z, T.x, T.z, .3)) continue; let ok = false;
       switch (a.ai) {
         case 'dmg': ok = d < a.range * .92; break; case 'zone': ok = d < a.range + 1; break; case 'near': ok = d < a.radius * .95; break; case 'pull': ok = d < a.radius && d > 1; break; case 'summon': ok = d < 8; break;
         case 'gap': ok = safe && (d > u.D.range + 1 || u.D.res === 'spirit' && u.res > 60) && d < a.range + 2; break; case 'flee': ok = d < 3.6 && u.hp < u.max * .7; break; case 'heal': ok = u.hp < u.max * .55; break;
