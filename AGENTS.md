@@ -17,7 +17,8 @@ Claude, Codex, Gemini and the owner all work in this repo, so:
 3. One job per pull request. Never push to `main` and never rewrite its history: the owner merges.
 4. In the pull request say what changed, how you checked it (numbers, pictures), and what is still weak. Say plainly if something did not work.
 5. Do not reformat, rename or tidy files you were not asked to change. Lines here are long and hold several functions, so make small exact edits or merging will hurt.
-6. The live game is updated from `main` only, after the owner has said yes. Do not publish it elsewhere.
+6. This repo is public. Never commit keys, passwords, personal details or files somebody else owns.
+7. The live game is updated from `main` only, after the owner has said yes. Do not publish it elsewhere.
 
 ## What the owner wants
 - **Looks:** realistic but stylised, like a modern console game: believable light and materials on characterful shapes. Never flat, toy-like or like sprites. "WOW me. I want to be in the world."
