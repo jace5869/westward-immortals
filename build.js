@@ -16,6 +16,7 @@ const shim = `(() => { const P = window.PACK || {}, F = window.fetch.bind(window
   THREE.DefaultLoadingManager.setURLModifier(u => P[u] ? 'data:image/png;base64,' + P[u] : u); })();`;
 let h = read('src/index.html');
 const code = order.map(n => read('src/' + n + '.js').replace(/if \(typeof module.*\n/, '')).join('\n');
+try { new (require('vm').Script)(code, { filename: 'joined source' }); } catch (e) { console.error('BUILD ERROR (all files share one scope):', e.message, '\n' + (e.stack || '').split('\n').slice(0, 3).join('\n').slice(0, 400)); process.exit(1); }
 const libs = mode === 'hosted'
   ? '<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>'
   : '<script>' + read('lib/three.min.js').replace(/<\/script/gi, '<\\/script') + '</script>\n<script src="assets.js"></script>\n<script src="assets-closeups.js"></script>\n<script>' + shim + '</script>';
