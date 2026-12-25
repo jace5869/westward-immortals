@@ -8,19 +8,19 @@ const meterAt = r => ({ qi: 100, spirit: 30, gale: 60, bones: 40, tide: 45 })[r]
 Object.assign(Sim.prototype, {
   /* the slow filling of each meter */
   meter(u, dt) {
-    const r = u.D.res; if (r === 'spirit') return; u.res = Math.min(100, u.res + (r === 'qi' ? 6.5 : r === 'gale' ? u.moving > 1 ? 12.5 : 2.5 : r === 'bones' ? 3.6 : 2.4) * dt);
+    const r = u.D.res; if (r !== 'spirit') u.res = Math.min(100, u.res + (r === 'qi' ? 6.5 : r === 'gale' ? u.moving > 1 ? 12.5 : 2.5 : r === 'bones' ? 3.6 : 2.4) * dt);
     if (u.hopN > 0 && (u.hopT -= dt) <= 0) { u.hopN = 0; u.cds[u.hopI] = Math.max(u.cds[u.hopI], u.D.ab[u.hopI].cd / (1 + u.cdB) - 2.6); } if (u.ward > 0 && (u.wardT -= dt) <= 0) u.ward = 0;
   },
   /* a hero was hurt: the river rises for every Sha on their side who is near */
   swell(e, amt) { for (const s of this.rivers[e.team]) if (!s.dead && (s === e || dist(s, e) < 9)) s.res = Math.min(100, s.res + amt / e.max * (s === e ? 80 : 40)); },
   /* a skull takes part of the blow and bites. Returns what it took */
   skull(e, S, amt) {
-    const by = e.wardBy, n = Math.min(amt, 17 * this.pow(by)); e.ward--; by.stats.shield += n; if (by !== e) e.aided[by.id] = this.t; this.emit('fx', { n: 'skullblock', u: e.id, x: e.x, z: e.z, d: Math.atan2(S.x - e.x, S.z - e.z), team: e.team, left: e.ward });
+    const by = e.wardBy, n = Math.min(amt, 15 * this.pow(by)); e.ward--; by.stats.shield += n; if (by !== e) e.aided[by.id] = this.t; this.emit('fx', { n: 'skullblock', u: e.id, x: e.x, z: e.z, d: Math.atan2(S.x - e.x, S.z - e.z), team: e.team, left: e.ward });
     if (!S.dead && S.kind !== 'tower' && S.kind !== 'core' && dist(S, e) < 13) this.proj({ src: by, team: e.team, x: e.x, z: e.z, dir: Math.atan2(S.x - e.x, S.z - e.z), spd: 20, range: 16, r: .5, look: 'mouth', home: S, turn: 12, o: { dmg: 32 * this.pow(by), slow: .2, slowT: 1, ab: true } }); return n;
   },
   guardWith(u, e, n, t) { e.ward = n; e.wardT = t; e.wardBy = u; if (e !== u) { e.aided[u.id] = this.t; this.emit('aid', { k: 'shield', u: u.id, to: e.id, n: 0, t, i: 0, x: e.x, z: e.z }); } },
-  /* river water on the ground: slows and wears down foes, hurries friends, heals Sha. Two pools on one spot count once */
-  pour(u, x, z, r, dur) { const p = this.pow(u); this.zone({ src: u, team: u.team, x, z, look: 'stream', r, dur, tick: .4, wet: 1, o: { dmg: 5 * p, slow: .2, slowT: .6, ab: true, look: 'stream' }, aidR: 0, aid: e => { if (this.t < e.wetT) return; e.wetT = this.t + .35; if (e === u) this.heal(u, 3 * p, true); if (!(e.st.haste > .3 && e.hasteA > .22)) this.haste(e, .22, .7); } }); },
+  /* river water on the ground: slows and wears down foes, hurries friends, heals Sha. Two pools of one side on one spot count once: wetT for harm, wetA for help */
+  pour(u, x, z, r, dur) { const p = this.pow(u); this.zone({ src: u, team: u.team, x, z, look: 'stream', r, dur, tick: .4, wet: 1, o: { dmg: 5 * p, slow: .2, slowT: .6, ab: true, look: 'stream' }, aidR: 0, aid: e => { if (this.t < e.wetA) return; e.wetA = this.t + .35; if (e === u) this.heal(u, 2 * p, true); if (!(e.st.haste > .3 && e.hasteA > .22)) this.haste(e, .22, .7); } }); },
   /* a wall of wind across direction d */
   windWall(u, x, z, d) { const w = { x, z, d, nx: Math.sin(d), nz: Math.cos(d), half: 3.8, t: 4.5, team: u.team, src: u, seen: new Map() }; this.walls.push(w); this.emit('fx', { n: 'windwall', u: u.id, x, z, d, half: w.half, t: w.t, team: u.team }); },
   tickWalls(dt) {
@@ -44,7 +44,7 @@ Object.assign(Sim.prototype, {
   /* the Bone Spirit's touch: one pulse of the thread between her and T. It grows while it holds the same one */
   drain(u, T, per, range, fin) {
     this.after(per * .18, () => {
-      if (u.dead || u.st.stun > 0) return; if (T.dead || dist(u, T) - T.r > range + 1.6 || this.unseen(T)) { u.hold = 0; u.held = 0; return; } u.hold = u.held === T.id ? Math.min(5, u.hold + 1) : 0; u.held = T.id; const amb = u.ambush > this.t; u.ambush = 0;
+      if (u.dead || u.st.stun > 0) return; if (T.dead || dist(u, T) - T.r > range + 1.6 || this.unseen(T)) { u.hold = 0; u.held = 0; return; } u.hold = u.held === T.id && this.t - u.heldT < per * 1.7 ? Math.min(5, u.hold + 1) : 0; u.held = T.id; u.heldT = this.t; const amb = u.ambush > this.t; u.ambush = 0;
       const o = { dmg: this.atkd(u) * (.62 + .13 * u.hold) * (amb ? 2.6 : 1), look: 'bone', big: amb }; if (u.burn) { o.burn = 6 * u.burn * this.pow(u); o.burnT = 2.5; } if (amb) o.fear = 1.1; const n = this.hit(u, T, o); if (T.kind !== 'tower' && T.kind !== 'core') this.heal(u, n * (T.kind === 'hero' ? .13 : .06), true); this.emit('drain', { u: u.id, to: T.id, k: u.hold, amb }); if (fin && u.set3 === 'beast' && !T.dead) this.after(.1, () => { if (!T.dead) { this.hit(u, T, { dmg: this.atkd(u) * .8, look: 'bone', big: 1 }); this.emit('fx', { n: 'claws', u: u.id, x: u.x, z: u.z, d: u.dir, r: 3, team: u.team }); } });
     });
   },
