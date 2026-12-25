@@ -4,8 +4,10 @@
    ============================================================ */
 const HC = (h, k = 1) => new THREE.Color(h).multiplyScalar(k);
 const FXT = { value: 0 };
+/* the window around the hero: WF = its centre and radius in pixels, and how near a thing must be to count as in front of him. WG = what turns a pixel into a direction. view.js fills both. */
+const WF = new Float32Array(4), WG = new Float32Array(4);
 const EV = `varying vec2 vUv;varying vec3 vN,vV,vP;void main(){vUv=uv;vP=position;vec4 m=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=-m.xyz;gl_Position=projectionMatrix*m;}`;
-const EH = `varying vec2 vUv;varying vec3 vN,vV,vP;uniform float uT,p,a,sd;uniform vec3 c1,c2;${NOISE_GLSL}
+const EH = `varying vec2 vUv;varying vec3 vN,vV,vP;uniform float uT,p,a,sd;uniform vec3 c1,c2;uniform vec4 wiF;${NOISE_GLSL}
 float PI=3.14159265;vec2 pol(vec2 u){vec2 q=u*2.-1.;return vec2(length(q),atan(q.y,q.x));}`;
 const MODES = {
   slash: `float x=vUv.x,y=vUv.y;float h=min(1.35,p*2.6);float tr=smoothstep(h-1.,h,x)*step(x,h);float n=fbm(vec2(x*7.-p*5.,y*5.+sd));float al=tr*smoothstep(0.,.55,y+n*.35-.2)*smoothstep(1.02,.93,y)*smoothstep(1.,.45,p);vec3 c=mix(c2,c1,smoothstep(.3,.95,y));c+=vec3(1.)*smoothstep(.78,.93,y)*tr*1.6;`,
@@ -29,7 +31,7 @@ const MODES = {
   trail: `float al=pow(vUv.x,1.6)*a*smoothstep(0.,.35,vUv.y)*smoothstep(1.,.93,vUv.y);vec3 c=mix(c2,c1,vUv.y)+vec3(1.)*smoothstep(.8,.95,vUv.y)*vUv.x;`,
   crystal: `float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),1.6);float n=fbm(vP.xy*6.+vP.z*3.);vec3 c=mix(c2,c1,f+n*.4)+vec3(1.)*pow(f,3.)*.8;float al=(.62+f*.4)*smoothstep(1.,.75,p);`,
 };
-const MATS = {}; const eMat = (mode, c1, c2, o = {}) => { const k = mode + (o.add === false ? 'n' : 'a'); const base = MATS[k] || (MATS[k] = new THREE.ShaderMaterial({ vertexShader: EV, fragmentShader: EH + `void main(){${MODES[mode]} al*=${mode === 'trail' ? '1.' : 'a'};al=clamp(al,0.,1.);if(al<.004)discard;${o.add === false ? 'gl_FragColor=vec4(c*al,al);' : 'float mx=max(c.r,max(c.g,c.b));c*=1.75/max(1.75,mx);gl_FragColor=vec4(c*al,al*.62);'}}`, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: {} })); const m = base.clone(); m.uniforms = { nzT: NZ, uT: FXT, p: { value: 0 }, a: { value: o.a ?? 1 }, sd: { value: Math.random() * 40 }, c1: { value: c1.isColor ? c1 : HC(c1) }, c2: { value: c2.isColor ? c2 : HC(c2) } }; return m; };
+const MATS = {}; const eMat = (mode, c1, c2, o = {}) => { const k = mode + (o.add === false ? 'n' : 'a'); const base = MATS[k] || (MATS[k] = new THREE.ShaderMaterial({ vertexShader: EV, fragmentShader: EH + `void main(){${MODES[mode]} al*=${mode === 'trail' ? '1.' : 'a'};al=clamp(al,0.,1.)*smoothstep(.6,3.4,vV.z);if(wiF.w>0.&&vV.z<wiF.w)al*=1.-.62*(1.-smoothstep(.55,1.25,length((gl_FragCoord.xy-wiF.xy)/wiF.z)));if(al<.004)discard;${o.add === false ? 'gl_FragColor=vec4(c*al,al);' : 'float mx=max(c.r,max(c.g,c.b));c*=1.75/max(1.75,mx);gl_FragColor=vec4(c*al,al*.62);'}}`, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: {} })); const m = base.clone(); m.uniforms = { nzT: NZ, uT: FXT, wiF: { value: WF }, p: { value: 0 }, a: { value: o.a ?? 1 }, sd: { value: Math.random() * 40 }, c1: { value: c1.isColor ? c1 : HC(c1) }, c2: { value: c2.isColor ? c2 : HC(c2) } }; return m; };
 
 const GEO = {}; const geo = (k, f) => GEO[k] || (GEO[k] = f());
 const flat = () => geo('flat', () => { const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); return g; });
@@ -54,7 +56,7 @@ const PIECES = {
 };
 const piece = (id) => GEO['p_' + id] || (GEO['p_' + id] = sculpt(PIECES[id]()).geo);
 
-const PV = `attribute vec4 cs;attribute vec4 d;varying vec4 vC;varying vec2 vD;uniform float px;void main(){vC=cs;vD=d.yz;vec4 m=modelViewMatrix*vec4(position,1.);gl_PointSize=clamp(d.x*px/-m.z,0.,420.);gl_Position=projectionMatrix*m;}`;
+const PV = `attribute vec4 cs;attribute vec4 d;varying vec4 vC;varying vec2 vD;uniform float px;void main(){vC=cs;vD=d.yz;vec4 m=modelViewMatrix*vec4(position,1.);vC.a*=smoothstep(.5,2.8,-m.z);gl_PointSize=clamp(d.x*px/-m.z,0.,420.);gl_Position=projectionMatrix*m;}`;
 const PF = `varying vec4 vC;varying vec2 vD;void main(){vec2 u=gl_PointCoord*2.-1.;float s=sin(vD.y),c=cos(vD.y);u=mat2(c,-s,s,c)*u;float r=length(u),al;if(vD.x<.5)al=pow(max(0.,1.-r),1.7);else if(vD.x<1.5)al=smoothstep(1.,.3,r)*(.7+.3*sin(u.x*5.+u.y*4.+vD.y*3.));else if(vD.x<2.5){al=step(abs(u.y)*2.4+u.x*u.x,.85);}else if(vD.x<3.5){al=max(0.,1.-abs(u.x)*1.02)*max(0.,1.-abs(u.y)*7.);al=max(al,max(0.,1.-abs(u.y)*1.02)*max(0.,1.-abs(u.x)*7.));}else al=step(abs(u.x)+abs(u.y)*2.2,.9);if(al<.01)discard;al*=vC.a;gl_FragColor=vec4(vC.rgb*al,al*KA);}`;
 const SHAPE = { glow: 0, smoke: 1, petal: 2, star: 3, shard: 4 };
 class Particles {
