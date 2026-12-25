@@ -4,8 +4,10 @@
    ============================================================ */
 const HC = (h, k = 1) => new THREE.Color(h).multiplyScalar(k);
 const FXT = { value: 0 };
+/* the window around the hero: WF = its centre and radius in pixels, and how near a thing must be to count as in front of him. WG = what turns a pixel into a direction. WH = the one building that is in the way: its place, radius and how far it has thinned out. view.js fills them. */
+const WF = new Float32Array(4), WG = new Float32Array(4), WH = new Float32Array(4);
 const EV = `varying vec2 vUv;varying vec3 vN,vV,vP;void main(){vUv=uv;vP=position;vec4 m=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=-m.xyz;gl_Position=projectionMatrix*m;}`;
-const EH = `varying vec2 vUv;varying vec3 vN,vV,vP;uniform float uT,p,a,sd;uniform vec3 c1,c2;${NOISE_GLSL}
+const EH = `varying vec2 vUv;varying vec3 vN,vV,vP;uniform float uT,p,a,sd;uniform vec3 c1,c2;uniform vec4 wiF;${NOISE_GLSL}
 float PI=3.14159265;vec2 pol(vec2 u){vec2 q=u*2.-1.;return vec2(length(q),atan(q.y,q.x));}`;
 const MODES = {
   slash: `float x=vUv.x,y=vUv.y;float h=min(1.35,p*2.6);float tr=smoothstep(h-1.,h,x)*step(x,h);float n=fbm(vec2(x*7.-p*5.,y*5.+sd));float al=tr*smoothstep(0.,.55,y+n*.35-.2)*smoothstep(1.02,.93,y)*smoothstep(1.,.45,p);vec3 c=mix(c2,c1,smoothstep(.3,.95,y));c+=vec3(1.)*smoothstep(.78,.93,y)*tr*1.6;`,
@@ -29,7 +31,7 @@ const MODES = {
   trail: `float al=pow(vUv.x,1.6)*a*smoothstep(0.,.35,vUv.y)*smoothstep(1.,.93,vUv.y);vec3 c=mix(c2,c1,vUv.y)+vec3(1.)*smoothstep(.8,.95,vUv.y)*vUv.x;`,
   crystal: `float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),1.6);float n=fbm(vP.xy*6.+vP.z*3.);vec3 c=mix(c2,c1,f+n*.4)+vec3(1.)*pow(f,3.)*.8;float al=(.62+f*.4)*smoothstep(1.,.75,p);`,
 };
-const MATS = {}; const eMat = (mode, c1, c2, o = {}) => { const k = mode + (o.add === false ? 'n' : 'a'); const base = MATS[k] || (MATS[k] = new THREE.ShaderMaterial({ vertexShader: EV, fragmentShader: EH + `void main(){${MODES[mode]} al*=${mode === 'trail' ? '1.' : 'a'};al=clamp(al,0.,1.);if(al<.004)discard;${o.add === false ? 'gl_FragColor=vec4(c*al,al);' : 'float mx=max(c.r,max(c.g,c.b));c*=1.75/max(1.75,mx);gl_FragColor=vec4(c*al,al*.62);'}}`, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: {} })); const m = base.clone(); m.uniforms = { nzT: NZ, uT: FXT, p: { value: 0 }, a: { value: o.a ?? 1 }, sd: { value: Math.random() * 40 }, c1: { value: c1.isColor ? c1 : HC(c1) }, c2: { value: c2.isColor ? c2 : HC(c2) } }; return m; };
+const MATS = {}; const eMat = (mode, c1, c2, o = {}) => { const k = mode + (o.add === false ? 'n' : 'a'); const base = MATS[k] || (MATS[k] = new THREE.ShaderMaterial({ vertexShader: EV, fragmentShader: EH + `void main(){${MODES[mode]} al*=${mode === 'trail' ? '1.' : 'a'};al=clamp(al,0.,1.)*smoothstep(.6,3.4,vV.z);if(wiF.w>0.&&vV.z<wiF.w)al*=1.-.62*(1.-smoothstep(.55,1.25,length((gl_FragCoord.xy-wiF.xy)/wiF.z)));if(al<.004)discard;${o.add === false ? 'gl_FragColor=vec4(c*al,al);' : 'float mx=max(c.r,max(c.g,c.b));c*=1.75/max(1.75,mx);gl_FragColor=vec4(c*al,al*.62);'}}`, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: {} })); const m = base.clone(); m.uniforms = { nzT: NZ, uT: FXT, wiF: { value: WF }, p: { value: 0 }, a: { value: o.a ?? 1 }, sd: { value: Math.random() * 40 }, c1: { value: c1.isColor ? c1 : HC(c1) }, c2: { value: c2.isColor ? c2 : HC(c2) } }; return m; };
 
 const GEO = {}; const geo = (k, f) => GEO[k] || (GEO[k] = f());
 const flat = () => geo('flat', () => { const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); return g; });
@@ -54,7 +56,7 @@ const PIECES = {
 };
 const piece = (id) => GEO['p_' + id] || (GEO['p_' + id] = sculpt(PIECES[id]()).geo);
 
-const PV = `attribute vec4 cs;attribute vec4 d;varying vec4 vC;varying vec2 vD;uniform float px;void main(){vC=cs;vD=d.yz;vec4 m=modelViewMatrix*vec4(position,1.);gl_PointSize=clamp(d.x*px/-m.z,0.,420.);gl_Position=projectionMatrix*m;}`;
+const PV = `attribute vec4 cs;attribute vec4 d;varying vec4 vC;varying vec2 vD;uniform float px;void main(){vC=cs;vD=d.yz;vec4 m=modelViewMatrix*vec4(position,1.);vC.a*=smoothstep(.5,2.8,-m.z);gl_PointSize=clamp(d.x*px/-m.z,0.,420.);gl_Position=projectionMatrix*m;}`;
 const PF = `varying vec4 vC;varying vec2 vD;void main(){vec2 u=gl_PointCoord*2.-1.;float s=sin(vD.y),c=cos(vD.y);u=mat2(c,-s,s,c)*u;float r=length(u),al;if(vD.x<.5)al=pow(max(0.,1.-r),1.7);else if(vD.x<1.5)al=smoothstep(1.,.3,r)*(.7+.3*sin(u.x*5.+u.y*4.+vD.y*3.));else if(vD.x<2.5){al=step(abs(u.y)*2.4+u.x*u.x,.85);}else if(vD.x<3.5){al=max(0.,1.-abs(u.x)*1.02)*max(0.,1.-abs(u.y)*7.);al=max(al,max(0.,1.-abs(u.y)*1.02)*max(0.,1.-abs(u.x)*7.));}else al=step(abs(u.x)+abs(u.y)*2.2,.9);if(al<.01)discard;al*=vC.a;gl_FragColor=vec4(vC.rgb*al,al*KA);}`;
 const SHAPE = { glow: 0, smoke: 1, petal: 2, star: 3, shard: 4 };
 class Particles {
@@ -64,6 +66,11 @@ class Particles {
 }
 
 const ULTS = {}; // one file per hero in ults/: every effect of that ultimate
+/* helping and hindering: one pair of colours for each kind. link: which way the light travels (1 = giver to friend, -1 = friend to giver, 0 = none); gap = seconds before the same thing is shown again on the same hero */
+const AIDFX = {
+  heal: { c: ['#8dffac', '#10d060'], link: 1, gap: .9 }, shield: { c: ['#fffdf4', '#ffd070'], link: 1, gap: .5 }, haste: { c: ['#ffffff', '#9ff5ff'], link: 1, gap: .8 }, cleanse: { c: ['#ffffff', '#ffe9a8'], link: 0, gap: .5 },
+  guard: { c: ['#ffe2d0', '#ff8a5a'], link: -1, gap: .9 }, slow: { c: ['#bfe2ff', '#1f72ff'], link: 0, gap: .8 }, weaken: { c: ['#dcb0ff', '#7a1aff'], link: 0, gap: .8 },
+};
 class FX {
   constructor(scene, o) {
     this.scene = scene; this.low = o.low; this.q = o.low ? .55 : 1; this.L = []; this.add = new Particles(scene, o.low ? 1300 : 2800, true); this.nor = new Particles(scene, o.low ? 700 : 1500, false); this.shake = 0; this.punch = 0; this.later = []; this.projV = new Map(); this.zoneV = new Map();
@@ -148,6 +155,23 @@ class FX {
   tornado(x, z, d, sp, life, sc) { const g = this.tornadoMesh(sc); g.position.set(x, 0, z); this.scene.add(g); this.run(g, life, (p, o, dt) => { g.position.x += Math.sin(d) * sp * (dt || 0); g.position.z += Math.cos(d) * sp * (dt || 0); g.userData.step(p, dt || 0); }); return g; }
   tornadoMesh(sc = 1) { const g = new THREE.Group(); [[.5, 1.9, 4.6, '#f0fff4', '#3fe09a'], [.3, 1.35, 4.0, '#ffffff', '#8affc8'], [.9, 2.4, 2.2, '#c8efb0', '#5fae5a']].forEach(([a, b, h, c1, c2], i) => { const m = new THREE.Mesh(tubeG(a, b, h), eMat('swirl', this.col(c1, 1.5), this.col(c2, 1.1), { add: i !== 2 })); m.renderOrder = 4; m.userData.w = 7 + i * 3; g.add(m); }); g.scale.setScalar(sc); g.userData.step = (p, dt) => { g.children.forEach((m, i) => { m.rotation.y -= m.userData.w * dt; m.material.uniforms.p.value = p; m.position.x = Math.sin(FXT.value * 9 + i) * .12; }); if (Math.random() < .8) { const a = Math.random() * 7, h = Math.random() * 3.6, r = (.5 + h * .4) * sc; this.nor.spawn(g.position.x + Math.cos(a) * r, h * sc, g.position.z + Math.sin(a) * r, -Math.sin(a) * 9, 2, Math.cos(a) * 9, .5, .36, .3, this.col(Math.random() < .5 ? '#7fe05a' : '#c8ef7a'), 1, 2, 0, 1, 14); this.dust(g.position.x, g.position.z, .3, 1); } }; return g; }
 
+
+  /* ---------- a friend helped or a foe hindered: e is the 'aid' event, A gives, B receives. True when it was drawn ---------- */
+  aid(e, A, B) {
+    const K = AIDFX[e.k]; if (!K || !B) return false; const T = this.aidT ||= {}, id = e.k + B.id; if (FXT.value - (T[id] ?? -9) < K.gap) return false; T[id] = FXT.value; const F = this, [h1, h2] = K.c, c1 = this.col(h1, 1.6), c2 = this.col(h2, 1.5), far = A && A !== B && K.link && Math.hypot(A.x - B.x, A.z - B.z) > 1;
+    if (far) { const a = K.link > 0 ? A : B, b = K.link > 0 ? B : A, hi = 1.4 + Math.min(1.8, Math.hypot(A.x - B.x, A.z - B.z) * .16); let last = 0; // a comet of light from one to the other, following both as they move
+      this.run(null, .32, (p) => { const n = this.low ? 9 : 18; for (; last <= p * n; last++) { const t = last / n, q = 1 - t, x = a.x * q + b.x * t, z = a.z * q + b.z * t, y = 1.2 + Math.sin(Math.PI * t) * hi; F.add.spawn(x, y, z, 0, .15, 0, .42, .62, .12, c2, .95, 0, 0, 1); F.add.spawn(x + (Math.random() - .5) * .3, y + (Math.random() - .5) * .3, z + (Math.random() - .5) * .3, 0, .3, 0, .5, .3, .05, c1, 1, 3, 0, 1, 3); } }); }
+    const to = K.link < 0 ? A || B : B, land = () => { const { x, z } = to; if (to.dead) return;
+      if (e.k === 'heal') { F.ring(x, z, 1.7, c1, c2, .55); F.pillar(x, z, .75, 2.7, F.col(h1, 1.1), F.col(h2, 1.1), .6); F.burst({ x, z, y: .3, r: .7, n: 10, c: [h1, h2], k: 2, sh: 'star', sp: .5, vy: 2.6, l: .9, s: .42, dr: 1 }); }
+      if (e.k === 'shield') { F.ring(x, z, 1.9, c1, c2, .5); F.burst({ x, z, y: 1.1, r: 1, n: 12, c: [h1, h2], k: 1.8, sh: 'shard', sp: 2, l: .5, s: .26 }); F.flash(x, 1.4, z, h2, 14, .25, 7); } // the bubble itself stays while the shield holds
+      if (e.k === 'haste') { F.ring(x, z, 1.8, c1, c2, .4); for (let i = 0; i < 2; i++) F.pillar(x, z, .8 + i * .3, 1.5, F.col(h1, .9), F.col(h2, .9), .5 + i * .15, { mode: 'swirl', top: 1.3 }); }
+      if (e.k === 'cleanse') { F.ring(x, z, 2.2, c1, c2, .4); F.burst({ x, z, y: .2, r: .8, n: 14, c: [h1, h2], k: 1.8, sh: 'shard', sp: 5, up: .9, l: .6, s: .24, g: 8 }); }
+      if (e.k === 'guard') { F.ring(x, z, 1.6, c1, c2, .35); F.burst({ x, z, y: 1.3, n: 8, c: [h1, h2], k: 2, sh: 'star', sp: 6, l: .3, s: .3 }); } };
+    if (far) this.wait(.3, land); else land();
+    if (e.k === 'slow' || e.k === 'weaken') { const cold = e.k === 'slow', on = () => !B.dead && !(B.st.hide > 0) && (cold ? B.st.slow > 0 : B.st.weak > 0); this.ring(B.x, B.z, cold ? 1.8 : 2.2, c1, c2, .5); if (cold) this.burst({ x: B.x, z: B.z, y: .15, r: .8, n: 7, c: [h1, h2], k: 1.5, sh: 'shard', sp: 3, up: 1, l: .5, s: .26, g: 9 }); let acc = 0; const mark = cold ? null : this.decal('rune', B.x, B.z, 1.3, F.col(h1, 1.3), F.col(h2, 1.2), e.t); // cold gathers at the feet; a curse drips from the head and leaves its mark on the ground
+      this.run(null, cold ? Math.min(2, Math.max(.6, e.t)) : e.t, (p, _, dt) => { if (mark) { mark.visible = on(); mark.position.x = B.x; mark.position.z = B.z; } if (!on()) return; acc += dt || 0; const step = (cold ? .09 : .06) / F.q; while (acc > step) { acc -= step; const w = Math.random() * TAU, r = cold ? .75 : .42; F.add.spawn(B.x + Math.cos(w) * r, (cold ? .12 : 2.1) + (B.y || 0), B.z + Math.sin(w) * r, 0, cold ? .5 : -1.5, 0, cold ? .5 : .85, cold ? .42 : .5, .1, Math.random() < .5 ? c1 : c2, .9, cold ? 0 : 3, 0, 1, 2); } }); }
+    return true;
+  }
 
   /* ---------- persistent zones and projectiles ---------- */
   zoneStart(Z) {

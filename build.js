@@ -3,7 +3,7 @@
 // node build.js unpack   -> writes music/ and models/ as ordinary .mp3, .glb, .json and .png files
 const fs = require('fs'), path = require('path'); process.chdir(__dirname);
 const dir = d => fs.readdirSync('src/' + d).filter(f => f.endsWith('.js')).sort().map(f => d + '/' + f.slice(0, -3)); // whole folders
-const order = ['sim', ...dir('maps'), 'sculpt', 'faces', 'heroes', 'anim', 'models', 'world', ...dir('kit'), 'post', ...dir('arenas'), 'fx', ...dir('ults'), ...dir('bosses'), 'audio', 'music', 'main'], mode = process.argv[2] || 'playable';
+const order = ['sim', ...dir('maps'), 'sculpt', 'faces', 'heroes', 'anim', 'models', 'world', ...dir('kit'), 'post', ...dir('arenas'), 'fx', ...dir('ults'), ...dir('bosses'), 'audio', 'music', 'main', 'view', 'hud'], mode = process.argv[2] || 'playable';
 const read = f => fs.readFileSync(f, 'utf8');
 if (mode === 'unpack') {
   const PACK = {}; for (const f of ['assets.js', 'assets-closeups.js']) if (fs.existsSync(f)) new Function('PACK', read(f).replace(/^window\.PACK[^\n]*\n/, ''))(PACK);
@@ -16,6 +16,7 @@ const shim = `(() => { const P = window.PACK || {}, F = window.fetch.bind(window
   THREE.DefaultLoadingManager.setURLModifier(u => P[u] ? 'data:image/png;base64,' + P[u] : u); })();`;
 let h = read('src/index.html');
 const code = order.map(n => read('src/' + n + '.js').replace(/if \(typeof module.*\n/, '')).join('\n');
+try { new (require('vm').Script)(code, { filename: 'joined source' }); } catch (e) { console.error('BUILD ERROR (all files share one scope):', e.message, '\n' + (e.stack || '').split('\n').slice(0, 3).join('\n').slice(0, 400)); process.exit(1); }
 const libs = mode === 'hosted'
   ? '<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>'
   : '<script>' + read('lib/three.min.js').replace(/<\/script/gi, '<\\/script') + '</script>\n<script src="assets.js"></script>\n<script src="assets-closeups.js"></script>\n<script>' + shim + '</script>';
