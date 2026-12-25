@@ -135,7 +135,7 @@ const TUNE = {
   diff: [ // easy, normal, hard
     { think: .65, err: .45, dmg: .68, hp: .86, dodge: .05, cast: .3, toYou: .68, focus: 6, ally: .88, wall: [.34, .13], wallT: 205 }, // wallT = when the guardians' early resistance starts to fade
     { think: .48, err: .3, dmg: .8, hp: .93, dodge: .14, cast: .45, toYou: .84, focus: 3, ally: .92, wall: [.62, .36],
-      team: { think: .36, cast: .6, dmg: .92, hp: 1.03, toYou: .96, ally: .86, wall: [.62, .48] } }, // team games had no resistance at all
+      team: { think: .36, cast: .6, dmg: .88, hp: .985, toYou: .9, ally: .89, wall: [.62, .48] } }, // team games had no resistance at all
     { think: .3, err: .18, dmg: .89, hp: 1, dodge: .32, cast: .7, toYou: .9, focus: 1, ally: .92, wall: [.9, .8],
       team: { dmg: .92, hp: 1.02, ally: .9 } }],
   duel: { dragon: [1.5, 1.25], fan: [1.4, 1.2], bone: [1.4, 1.2] }, // the fragile casters get extra health and power when nobody can stand in front of them
@@ -175,7 +175,7 @@ const HEROES = {
       { n: 'The Pillar That Pinned the Sea', d: 'Grow into a giant for 7 seconds and bring down the staff that once held the ocean floor. It crushes the whole lane.', cd: 46, cost: 0, wind: .3, dur: 1.15, aim: 'line', range: 22, width: 4.6, ai: 'ultline' }],
   },
   tang: {
-    name: 'Tang Sanzang', zh: '唐三藏', title: 'The Golden Cicada', role: 'Healer', sup: 1, help: 'Stay near your friends. Your aura heals them, and your bell heals everyone it passes.', res: 'spirit', hp: 780, hpL: 62, atk: 40, atkL: 4.4, spd: 6.5, as: .36, range: 2.9, arc: 1.2, lunge: 4.2, col: '#ffd873',
+    name: 'Tang Sanzang', zh: '唐三藏', title: 'The Golden Cicada', role: 'Healer', sup: 1, help: 'Stay near your friends. Your aura heals them, and your bell heals everyone it passes.', res: 'spirit', hp: 760, hpL: 60, atk: 36, atkL: 3.9, spd: 6.5, as: .36, range: 2.9, arc: 1.2, lunge: 4.2, col: '#ffd873',
     passive: ['Cicada\u2019s Grace', 'You and friends near you steadily regain health.'],
     ab: [
       { n: 'Sandals of Thunder', d: 'Dash straight through your enemies, striking each one. Very short recharge.', cd: 2.6, cost: 20, wind: 0, dur: .3, aim: 'dash', range: 7.5, width: 1.7, ai: 'gap' },
@@ -184,7 +184,7 @@ const HEROES = {
       { n: 'Nine Tolls for the Wicked', d: 'A temple bell the size of a hall drops from the sky. Your shadows strike it eight times, and Buddha\u2019s palm breaks it on the ninth. You cannot be harmed.', cd: 44, cost: 0, wind: .2, dur: 1.9, aim: 'spot', range: 9, radius: 6, ai: 'ultspot' }],
   },
   sha: {
-    name: 'Sha Wujing', zh: '沙悟淨', title: 'Friar of the Flowing Sands', role: 'Protector', sup: 1, help: 'Surge past friends to wrap them in a water shield. Your pit holds whoever chases them.', res: 'spirit', hp: 830, hpL: 68, atk: 42, atkL: 4.3, spd: 6.3, as: .46, range: 3.2, arc: 1.4, lunge: 2.6, col: '#3f9bff',
+    name: 'Sha Wujing', zh: '沙悟淨', title: 'Friar of the Flowing Sands', role: 'Protector', sup: 1, help: 'Surge past friends to wrap them in a water shield. Your pit holds whoever chases them.', res: 'spirit', hp: 860, hpL: 70, atk: 44, atkL: 4.5, spd: 6.3, as: .46, range: 3.2, arc: 1.4, lunge: 2.6, col: '#3f9bff',
     passive: ['General of the Broken Cup', 'The more Spirit you hold, the less damage you take, up to 25%.'],
     ab: [
       { n: 'The Nine Who Came Before', d: 'The skulls of nine past pilgrims leave your necklace and circle you for 5 seconds.', cd: 6, cost: 35, wind: .05, dur: .4, aim: 'self', range: 4, radius: 3.6, ai: 'near' },
@@ -193,7 +193,7 @@ const HEROES = {
       { n: 'The River With No Far Shore', d: 'Call the whole river. A towering wave, and the giant who lives in it, carry enemies away.', cd: 46, cost: 0, wind: .45, dur: .9, aim: 'line', range: 22, width: 6, ai: 'ultline' }],
   },
   bajie: {
-    name: 'Zhu Bajie', zh: '豬八戒', title: 'Marshal of the Heavenly Canopy', role: 'Tank', help: 'Stand beside hurt friends and take part of every blow for them. Your buns feed them too.', res: 'qi', hp: 1040, hpL: 94, atk: 60, atkL: 5.6, spd: 6, as: .68, range: 3.2, arc: 1.3, lunge: 1, col: '#ff8fa3', dr: .1,
+    name: 'Zhu Bajie', zh: '豬八戒', title: 'Marshal of the Heavenly Canopy', role: 'Tank', help: 'Stand beside hurt friends and take part of every blow for them. Your buns feed them too.', res: 'qi', hp: 990, hpL: 87, atk: 57, atkL: 5.3, spd: 6, as: .68, range: 3.2, arc: 1.3, lunge: 1, col: '#ff8fa3', dr: .1,
     passive: ['Lard Armour', 'Take 10% less damage and heal quickly out of a fight. When a friend beside you is badly hurt, you take a quarter of each blow for them.'],
     ab: [
       { n: 'Plough the Battlefield', d: 'Hook the ground with your rake, dragging foes in front towards you.', cd: 7, cost: 22, wind: .22, dur: .6, aim: 'cone', range: 6.5, angle: .75, ai: 'dmg' },
@@ -202,7 +202,7 @@ const HEROES = {
       { n: 'Heaven Drops a Pig', d: 'Leap out of sight, swell to the size of a hill, and land belly-first. Long stun.', cd: 45, cost: 0, wind: .1, dur: 1.1, aim: 'spot', range: 12, radius: 5.6, ai: 'ultspot' }],
   },
   dragon: {
-    name: 'Bai Longma', zh: '白龍馬', title: 'White Dragon Prince', role: 'Healing mage', sup: 1, help: 'Let it rain where your friends are fighting. It heals them while it hurts the foe.', res: 'qi', hp: 620, hpL: 48, atk: 39, atkL: 3.9, spd: 6.4, as: .62, range: 9.5, col: '#8fe6ff', shot: 'water',
+    name: 'Bai Longma', zh: '白龍馬', title: 'White Dragon Prince', role: 'Healing mage', sup: 1, help: 'Let it rain where your friends are fighting. It heals them while it hurts the foe.', res: 'qi', hp: 720, hpL: 56, atk: 43, atkL: 4.3, spd: 6.4, as: .62, range: 9.5, col: '#8fe6ff', shot: 'water',
     passive: ['Third Prince\u2019s Temper', 'Every third attack splashes nearby foes.'],
     ab: [
       { n: 'Winter\u2019s Antler', d: 'Hurl a piercing antler of ice that slows everything it passes through.', cd: 5, cost: 20, wind: .16, dur: .42, aim: 'line', range: 15, width: 1.3, ai: 'dmg' },
@@ -211,7 +211,7 @@ const HEROES = {
       { n: 'The Horse Was a Dragon', d: 'Drop the disguise. Your real body tears down the lane through everyone in it.', cd: 46, cost: 0, wind: .5, dur: .9, aim: 'line', range: 28, width: 4.4, ai: 'ultline' }],
   },
   fan: {
-    name: 'Princess Iron Fan', zh: '鐵扇公主', title: 'Lady of Palm-Leaf Cave', role: 'Controller', help: 'Blow foes away from your friends. Each beat of your fan also makes friends near you run faster.', res: 'qi', hp: 700, hpL: 56, atk: 50, atkL: 5, spd: 6.6, as: .58, range: 9.5, col: '#5fe0a8', shot: 'wind',
+    name: 'Princess Iron Fan', zh: '鐵扇公主', title: 'Lady of Palm-Leaf Cave', role: 'Controller', help: 'Blow foes away from your friends. Each beat of your fan also makes friends near you run faster.', res: 'qi', hp: 725, hpL: 58, atk: 52, atkL: 5.2, spd: 6.6, as: .58, range: 9.5, col: '#5fe0a8', shot: 'wind',
     passive: ['Wind at Her Heels', 'Landing an ability on a foe quickens your steps.'],
     ab: [
       { n: 'Begone, Monkey', d: 'One beat of the fan throws back everyone in front of you and puts the wind at your friends\u2019 backs.', cd: 7, cost: 22, wind: .16, dur: .45, aim: 'cone', range: 8, angle: .6, ai: 'dmg', aid: { k: 'haste', r: 9 } },
@@ -229,7 +229,7 @@ const HEROES = {
       { n: 'Eight Hundred Miles of Fire', d: 'Raise the burning mountain under your enemies. It erupts, then keeps burning.', cd: 46, cost: 0, wind: .4, dur: .8, aim: 'spot', range: 11, radius: 5.6, ai: 'ultspot' }],
   },
   bone: {
-    name: 'White Bone Spirit', zh: '白骨精', title: 'Lady of White Tiger Ridge', role: 'Curser', help: 'Curse their strongest fighter. Whoever your skull bites hits softer and heals half as much.', res: 'qi', hp: 650, hpL: 50, atk: 44, atkL: 4.4, spd: 6.5, as: .58, range: 9.5, col: '#c79bff', shot: 'bone',
+    name: 'White Bone Spirit', zh: '白骨精', title: 'Lady of White Tiger Ridge', role: 'Curser', help: 'Curse their strongest fighter. Whoever your skull bites hits softer and heals half as much.', res: 'qi', hp: 685, hpL: 53, atk: 45, atkL: 4.5, spd: 6.5, as: .58, range: 9.5, col: '#c79bff', shot: 'bone',
     passive: ['A Thousand Years Hungry', 'Recover health whenever something dies near you.'],
     ab: [
       { n: 'Graveyard Bouquet', d: 'Bones burst from the ground in a line and pin foes in place.', cd: 7, cost: 24, wind: .2, dur: .45, aim: 'line', range: 11, width: 1.8, ai: 'dmg' },
@@ -453,9 +453,9 @@ class Sim {
         () => { const D = Math.max(2, hyp(x - u.x, z - u.z)); this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .55, { h: 4.2, inv: false, cloud: 1, end: () => { F('slam', { x: u.x, z: u.z, r: a.radius, c: '#ffd76a' }); this.circle(u, u.x, u.z, a.radius, { dmg: 95 * p, slow: .4, slowT: 1.6, ab, big: 1 }); } }); },
         () => { F('giant'); u.st.giant = 7; this.shield(u, u.max * .32, 7); this.circle(u, u.x, u.z, 4, { dmg: 40 * p, kb: 1.2, ab }); const o = { x: u.x, z: u.z, team: u.team, owner: u, D: u.D, r: 0 }; F('seapillar', { len: a.range, w: a.width }); this.after(.62, () => { this.line(o, d, a.range, a.width, { dmg: 150 * p, air: .7, ab, big: 1, look: 'wukong' }); }); }],
       tang: [
-        () => { F('vajra'); this.dash(u, d, a.range, 34, { w: a.width, o: { dmg: 62 * p, ab, look: 'tang' }, ghost: 1 }); },
-        () => { F('wheel', { r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 40 * p, pull: 1, slow: .5, slowT: .8, ab }); const X = u.x + Math.sin(d) * 1.1, Z = u.z + Math.cos(d) * 1.1; F('palm', { x: X, z: Z, r: 4.3 }); this.after(.4, () => { this.circle(u, X, Z, 4.3, { dmg: 82 * p, stun: .3, ab, big: 1, look: 'tang' }); }); },
-        () => { F('bell'); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 17, cover: 1, range: a.range, r: a.width / 2, look: 'peal', pierce: 1, o: { dmg: 120 * p, kb: .8, kd: d, ab, big: 1 }, aidR: a.aid.r, aid: e => { this.aid(u, e, 'cleanse', 0, 2); this.aid(u, e, 'heal', 75 * p, 2); } }); },
+        () => { F('vajra'); this.dash(u, d, a.range, 34, { w: a.width, o: { dmg: 56 * p, ab, look: 'tang' }, ghost: 1 }); },
+        () => { F('wheel', { r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 40 * p, pull: 1, slow: .5, slowT: .8, ab }); const X = u.x + Math.sin(d) * 1.1, Z = u.z + Math.cos(d) * 1.1; F('palm', { x: X, z: Z, r: 4.3 }); this.after(.4, () => { this.circle(u, X, Z, 4.3, { dmg: 70 * p, stun: .3, ab, big: 1, look: 'tang' }); }); },
+        () => { F('bell'); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 17, cover: 1, range: a.range, r: a.width / 2, look: 'peal', pierce: 1, o: { dmg: 90 * p, kb: .8, kd: d, ab, big: 1 }, aidR: a.aid.r, aid: e => { this.aid(u, e, 'cleanse', 0, 2); this.aid(u, e, 'heal', 75 * p, 2); } }); },
         () => { u.st.inv = 2.35; u.st.hide = 2.3; F('mark', { x, z, r: a.radius, t: .42, foe: 1 }); F('greatbell', { x, z, r: a.radius }); const live = () => !this.over; this.after(.42, () => { this.circle(u, x, z, a.radius, { dmg: 70 * p, stun: .7, ab, big: 1, look: 'tang' }); });
           this.after(1.62, () => live() && F('palm', { x, z, r: a.radius + 1.5, great: 1 })); for (let k = 0; k < 9; k++) this.after(.62 + k * .18 - (k === 8 ? .02 : 0), () => { if (!live()) return; const s = d + k * 2.4, last = k === 8; u.x = x + Math.sin(s) * 2.9; u.z = z + Math.cos(s) * 2.9; pushIn(u, .5); u.dir = s + Math.PI; F('toll', { x, z, sx: u.x, sz: u.z, d: u.dir, k, r: a.radius }); this.circle(u, x, z, a.radius + (last ? 1.5 : 0), last ? { dmg: 120 * p, kb: 3, air: .5, ab, big: 1, look: 'tang' } : { dmg: 27 * p, slow: .45, slowT: .4, ab, look: 'tang' }); }); }],
       sha: [
@@ -465,16 +465,16 @@ class Sim {
         () => { F('flood', { len: a.range, w: a.width }); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 19, range: a.range, r: a.width / 2, look: 'flood', pierce: 1, o: { dmg: 205 * p, kb: 5, kd: d, stun: .7, ab, big: 1 } }); }],
       bajie: [
         () => { F('rake', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 95 * p, pull: 1, slow: .35, slowT: 1.4, ab, big: 1 }); },
-        () => { F('feast'); this.shield(u, u.max * .16, 4); for (let k = 0; k < 5; k++) this.after(k * .4, () => this.heal(u, u.max * .055)); for (const e of this.friends(u, a.aid.r)) for (let k = 0; k < 3; k++) this.after(.3 + k * .5, () => { if (!u.dead) this.aid(u, e, 'heal', 32 * p, 1); }); },
+        () => { F('feast'); this.shield(u, u.max * .16, 4); for (let k = 0; k < 5; k++) this.after(k * .4, () => this.heal(u, u.max * .046)); for (const e of this.friends(u, a.aid.r)) for (let k = 0; k < 3; k++) this.after(.3 + k * .5, () => { if (!u.dead) this.aid(u, e, 'heal', 32 * p, 1); }); },
         () => { F('charge'); this.dash(u, d, a.range, 18, { w: a.width, o: { dmg: 90 * p, stun: .7, kb: 1.6, ab, big: 1 }, dust: 1 }); },
         () => { const D = Math.max(2, hyp(x - u.x, z - u.z)); F('mark', { x, z, r: a.radius, t: .9, foe: 1 }); u.st.inv = .75; u.st.huge = 1.15; this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .9, { h: 10, end: () => { F('belly', { x: u.x, z: u.z, r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 215 * p, stun: 1.4, ab, big: 1 }); } }); }],
       dragon: [
         () => this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 28, cover: 1, range: a.range, r: a.width / 2, look: 'lance', pierce: 1, o: { dmg: 106 * p, slow: .4, slowT: 1.6, ab, big: 1 } }),
-        () => this.zone({ src: u, team: u.team, x, z, look: 'rain', r: a.radius, dur: 2.4, tick: .4, o: { dmg: 34 * p, slow: .25, slowT: .6, ab }, aidR: a.aid.r, aid: e => this.aid(u, e, 'heal', (e === u ? 14 : 20) * p, 1) }),
+        () => this.zone({ src: u, team: u.team, x, z, look: 'rain', r: a.radius, dur: 2.4, tick: .4, o: { dmg: 34 * p, slow: .25, slowT: .6, ab }, aidR: a.aid.r, aid: e => this.aid(u, e, 'heal', (e === u ? 14 : 22) * p, 1) }),
         () => { F('steed'); this.haste(u, .4, 2.6); this.dash(u, d, a.range, 24, { w: a.width, o: { dmg: 45 * p, ab }, water: 1 }); },
         () => { F('truedragon', { len: a.range, w: a.width }); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 24, range: a.range, r: a.width / 2, look: 'dragonhit', pierce: 1, hidden: 1, o: { dmg: 235 * p, slow: .5, slowT: 2, air: .5, ab, big: 1 } }); }],
       fan: [
-        () => { F('gust', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 104 * p, kb: 3.8, slow: .2, slowT: 1, ab, big: 1 }); for (const e of this.friends(u, a.aid.r)) this.aid(u, e, 'haste', .3, 0, 2.5); },
+        () => { F('gust', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 110 * p, kb: 3.8, slow: .2, slowT: 1, ab, big: 1 }); for (const e of this.friends(u, a.aid.r)) this.aid(u, e, 'haste', .3, 0, 2.5); },
         () => this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 9, cover: 1, range: a.range, r: a.width / 2, look: 'twister', pierce: 1, o: { dmg: 98 * p, air: .85, ab, big: 1 } }),
         () => { F('leaf'); this.haste(u, .25, 1.5); this.dash(u, d, a.range, 19, { h: 1.4, w: a.width, o: { dmg: 50 * p, ab }, leaf: 1 }); },
         () => { F('tempest', { r: a.range, half: a.angle }); for (let k = 0; k < 4; k++) this.after(k * .22, () => { if (u.dead) return; F('fanbeat', { r: a.range, half: a.angle, k }); this.cone(u, d, a.range, a.angle, { dmg: 78 * p, kb: 2.6, kd: d, slow: .4, slowT: 1.2, ab, big: k === 3 }); if (!k) for (const e of this.friends(u, 10)) this.aid(u, e, 'haste', .3, 3, 3.5); }); }],

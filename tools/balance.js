@@ -5,6 +5,8 @@
 const { Sim, HERO_IDS, HEROES, TUNE } = require(process.env.SRC ? process.env.SRC + '/sim.js' : '../src/sim.js');
 const M = ['terrace', 'flame', 'palace', 'bamboo', 'court', 'desert', 'snow', 'webs', 'market', 'hell'], bot = { think: .5, err: .35, dmg: 1, dodge: .05, cast: .35, flee: .14 };
 const run = o => { const s = new Sim(o); let q = 0; while (!s.over && q++ < 24000) { s.step(1 / 60); s.ev.length = 0; } return s; }, pc = (a, b) => (b ? 100 * a / b : 0).toFixed(0).padStart(4) + '%';
+// try numbers without editing: OV='{"TUNE.duel.dragon":[1.5,1.2],"HEROES.dragon.hp":700}' node tools/balance.js ...
+for (const [k, v] of Object.entries(JSON.parse(process.env.OV || '{}'))) { const P = k.split('.'), last = P.pop(); let o = { TUNE, HEROES }; for (const q of P) o = o[q]; o[last] = v; }
 const A = process.argv, what = A[2], lens = T => { T.sort((a, b) => a - b); const n = T.length; return `length min ${T[0] | 0} median ${T[n >> 1] | 0} max ${T[n - 1] | 0}, 3 to 5 minutes ${T.filter(t => t >= 180 && t <= 300.1).length}/${n}`; };
 if (what === '3' || what === '1') {
   const mode = +what, diff = +A[3], R = +(A[4] || 2), H = A[5] ? A[5].split(',') : HERO_IDS, W = {}, Mp = {}, T = []; let w = 0, n = 0; const S = {}; let hl = 0, sh = 0;
