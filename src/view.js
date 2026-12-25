@@ -18,7 +18,7 @@ function setOpt(k, v) { OPT[k] = v; store.set('opt', OPT); if (k === 'calm') set
     if(wiF.w>0.&&wd<wiF.w){vec2 q=(gl_FragCoord.xy-wiF.xy)/wiF.z;float b=1.-smoothstep(.5,1.,length(q*vec2(1.15,.8)));b*=smoothstep(0.,.8,wiF.w-wd);
       vec2 r=(gl_FragCoord.xy/wiG.zw*2.-1.)*wiG.xy;float y=cameraPosition.y+dot(viewMatrix[1].xyz,vec3(r*wd,-wd));wa*=1.-.94*b*smoothstep(.25,.8,y);}
     #ifdef WI_BLD
-    if(wiH.w>0.){vec3 v=vec3((gl_FragCoord.xy/wiG.zw*2.-1.)*wiG.xy*wd,-wd),p=cameraPosition+vec3(dot(viewMatrix[0].xyz,v),dot(viewMatrix[1].xyz,v),dot(viewMatrix[2].xyz,v));if(distance(p.xz,wiH.xy)<wiH.z)wa*=1.-wiH.w*smoothstep(.2,.75,p.y);}
+    if(wiH.w>0.){vec3 v=vec3((gl_FragCoord.xy/wiG.zw*2.-1.)*wiG.xy*wd,-wd),p=cameraPosition+vec3(dot(viewMatrix[0].xyz,v),dot(viewMatrix[1].xyz,v),dot(viewMatrix[2].xyz,v));if(distance(p.xz,wiH.xy)<wiH.z)wa*=1.-wiH.w*(wiF.w>0.&&wd<wiF.w?1.:smoothstep(.2,.75,p.y));}
     #endif
     if(wa<.995&&wa<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}\n#endif\n` + C.clipping_planes_fragment;
   for (const k of ['basic', 'lambert', 'phong', 'toon', 'standard', 'physical', 'matcap']) Object.assign(THREE.ShaderLib[k].uniforms, { wiF: { value: WF }, wiG: { value: WG }, wiH: { value: WH } });
@@ -106,7 +106,7 @@ function shoulderCam(dt) {
   ev3.set(x, 1.15 * g + (P.dead ? 0 : P.y), z); const deep = -ev4.copy(ev3).applyMatrix4(cam.matrixWorldInverse).z, th = lensMath(); ev3.project(cam); WF[0] = (ev3.x * .3 + .5) * Post.main.width; WF[1] = (ev3.y * .4 + .5) * Post.main.height; WF[2] = 2.1 * g / (Math.max(1, deep) * th) * Post.main.height / 2; /* leans from the hero towards the reticle, so neither is hidden */ WF[3] = P.dead ? 0 : deep - .9 * P.scale; 
   world.focus(camP.x + S * 9, camP.z + C * 9 + 3);
 }
-/* a building that stands in the way thins out quietly, all of it above the plinth, with the same fine dither. The glowing dissolve is for deaths only. */
+/* a building that stands in the way thins out quietly with the same fine dither: all of it on the lens side of the hero, all above the plinth beyond him. The glowing dissolve is for deaths only. */
 const veil = { u: null, k: 0 };
 function showAll() { for (const q of views.values()) if (q.b && q.b.fxg) q.b.fxg.visible = true; }
 function inTheWay() { // your own pagoda when it hides the field; any building the line from the hero to the lens runs through
