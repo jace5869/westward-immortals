@@ -25,8 +25,10 @@ function viewMap() {
   mini.id = null; const small = new Set(), big = new Set(); world.G.traverse(o => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const far = !o.isInstancedMesh && g.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 30; for (const m of [].concat(o.material)) if (m && !m.isShaderMaterial) (far ? big : small).add(m); });
   for (const m of big) if (!small.has(m) && !m.userData.keep) (m.defines ||= {}).WI_SOLID = ''; // a material shared with near things keeps the window
 }
-/* metres to the edge of the walkable ground, negative inside */
-const offEdge = (x, z) => typeof walkD === 'function' ? walkD(x, z) : edgeDist(x, z);
+
+
+/* which way to walk from a to b, round corners */
+const headTo = (a, b) => { const w = steer(a.x, a.z, b.x, b.z); return Math.atan2(w.x, w.z); };
 
 /* ---------- the eye ---------- */
 const LENS = { wide: { fov: 54, d: 6.5, side: 1.2, up: .3 }, tall: { fov: 62, d: 7.6, side: .85, up: .35 } }, PITCH = .19, LEAD = 2.8;
@@ -35,17 +37,17 @@ const LENS = { wide: { fov: 54, d: 6.5, side: 1.2, up: .3 }, tall: { fov: 62, d:
 const eye = { yaw: Math.PI, pitch: PITCH, idle: 9, spd: 0, y: 0, g: 1, close: 0, ult: 0, lift: 0, down: 0, pull: 1, fov: 54, step: 0, p: V3(0, 3, 50), f: V3(0, 0, -1), t: 12, lock: null, hot: null, keep: 0, U: null, land: 0, L: null, lx: 0, lz: 0, side: 1.2, held: 0, drift: 0 };
 const ev1 = V3(), ev2 = V3(), ev3 = V3(), ev4 = V3();
 const isTeam = (u) => u.kind === 'tower' || u.kind === 'core', isBig = (u) => u.kind === 'hero' || u.kind === 'boss';
-const tallOf = (u) => u.kind === 'hero' || u.kind === 'pet' ? 2.2 * (u.scale || 1) : u.kind === 'tower' ? 4.6 : u.kind === 'core' ? 9 : u.kind === 'boss' ? (typeof BOSSES !== 'undefined' && BOSSES[u.boss]?.h || 4) : u.big ? 2 : 1.2;
+const tallOf = (u) => u.kind === 'hero' || u.kind === 'pet' ? 2.2 * (u.scale || 1) : u.kind === 'tower' ? 4.6 : u.kind === 'core' ? 9 : u.kind === 'boss' ? BOSSES[u.boss]?.h || 4.6 : u.big ? 2 : 1.2;
 const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 /* the enemy building to march on next */
 function nextFoe(P) { let b = null; for (const u of sim.units) if (isTeam(u) && !u.dead && u.team !== P.team && sim.attackable(u) && (!b || dist(u, P) < dist(b, P))) b = u; return b; }
-function eyeHome() { const P = sim.player, T = nextFoe(P); eye.yaw = T ? bearing(P, T) : P.team ? 0 : Math.PI; eye.pitch = PITCH; eye.idle = 9; eye.pull = 1; eye.y = eye.down = eye.drift = 0; eye.lx = P.x; eye.lz = P.z; eye.lock = null; camP.set(P.x, 0, P.z); }
+function eyeHome() { const P = sim.player, T = nextFoe(P); eye.yaw = T ? headTo(P, T) : P.team ? 0 : Math.PI; eye.pitch = PITCH; eye.idle = 9; eye.pull = 1; eye.y = eye.down = eye.drift = 0; eye.lx = P.x; eye.lz = P.z; eye.lock = null; camP.set(P.x, 0, P.z); }
 function eyeUlt(u) { const c = u.casting; eye.U = { x: c ? c.x : u.x, z: c ? c.z : u.z, x0: u.x, z0: u.z }; }
 function lookBy(dx, dy, k) { eye.yaw -= dx * k * OPT.look; eye.pitch = clamp(eye.pitch + dy * k * OPT.look * .8, -.3, .95); eye.idle = 0; }
 
 /* too far away or behind the lens: not worth drawing */
 function offCam(x, z) {
-  if (intro || camFocus) return false; if (!shoulder()) return Math.abs(z - camP.z + 3) > 20;
+  if (intro || camFocus) return false; if (!shoulder()) return Math.abs(z - camP.z + 3) > 20 || Math.abs(x - camP.x) > 32;
   const s = Math.sin(eye.yaw), c = Math.cos(eye.yaw), dx = x - cam.position.x, dz = z - cam.position.z, f = dx * s + dz * c;
   return f < -2.5 || f > (LOW ? 46 : 78) || Math.abs(dz * s - dx * c) > Math.max(0, f) * Math.tan(cam.fov * Math.PI / 360) * W / HH + 5;
 }
@@ -57,7 +59,7 @@ const facing = (P, e) => bearing(P, e) + Math.asin(Math.min(.6, eye.side / Math.
 /* what turns the view besides the player's own hand */
 function turn(dt) {
   const P = sim.player; eye.idle += dt; if (P.dead) return;
-  if (sim.o.auto) { const T = eye.lock && !eye.lock.dead ? eye.lock : nextFoe(P); if (T) eye.yaw += clamp(angDiff(facing(P, T), eye.yaw) * (1 - Math.exp(-3 * dt)), -2.6 * dt, 2.6 * dt); return; }
+  if (sim.o.auto) { const L = eye.lock && !eye.lock.dead ? eye.lock : null, T = L || nextFoe(P); if (T) eye.yaw += clamp(angDiff(L ? facing(P, L) : P.moving ? P.dir : headTo(P, T), eye.yaw) * (1 - Math.exp(-3 * dt)), -2.6 * dt, 2.6 * dt); return; }
   if (!inp.touch) { // no pointer lock (a frame may refuse it): the view swings towards the cursor
     if (inp.mouse && !inp.locked && inp.steer && !inp.rmb) { const q = v => Math.sign(v) * Math.pow(clamp((Math.abs(v) - .26) / .7, 0, 1), 1.5); eye.yaw -= q(inp.mx / W * 2 - 1) * 2.4 * OPT.look * dt; eye.pitch = clamp(eye.pitch + q(inp.my / HH * 2 - 1) * .8 * OPT.look * dt, -.2, .7); }
     return;
@@ -68,8 +70,8 @@ function turn(dt) {
 }
 /* 1 = clear view from the hero to the lens, less = the part of the way that is clear */
 function clearTo(a, b) {
-  const n = Math.ceil(a.distanceTo(b) / .35); for (let i = 1; i <= n; i++) { const k = i / n, x = lerp(a.x, b.x, k), y = lerp(a.y, b.y, k), z = lerp(a.z, b.z, k);
-    if (offEdge(x, z) > 3) return (i - 1) / n; for (const u of sim.units) if (isTeam(u) && !u.dead && !(u.hazy > .5) && y < tallOf(u) + .3 && Math.hypot(x - u.x, z - u.z) < u.r + .45) return (i - 1) / n; }
+  const n = Math.ceil(a.distanceTo(b) / .35); let wall = 0; for (let i = 1; i <= n; i++) { const k = i / n, x = lerp(a.x, b.x, k), y = lerp(a.y, b.y, k), z = lerp(a.z, b.z, k);
+    if (edgeDist(x, z) > 3) return (i - 1) / n; if (!tallAt(x, z)) wall = 0; else { wall ||= i; if (i - wall > 6 || i === n) return (wall - 1) / n; } /* a pillar thins out, a wall or a rock pushes the lens in */ for (const u of sim.units) if (isTeam(u) && !u.dead && !(u.hazy > .5) && y < tallOf(u) + .3 && Math.hypot(x - u.x, z - u.z) < u.r + .45) return (i - 1) / n; }
   return 1;
 }
 function shoulderCam(dt) {
@@ -78,7 +80,7 @@ function shoulderCam(dt) {
   if (Math.hypot(x - camP.x, z - camP.z) > 15) camP.set(x, 0, z); // a teleport cuts
   const sp = Math.hypot(x - eye.lx, z - eye.lz) / Math.max(dt, .004); eye.lx = x; eye.lz = z; eye.spd += (Math.min(sp, 26) - eye.spd) * ease(5); camP.x += (x - camP.x) * ease(11); camP.z += (z - camP.z) * ease(11);
   eye.g += (lerp(1, P.dead ? 1 : P.scale, .5) - eye.g) * ease(4); eye.y += (y * .6 - eye.y) * ease(7); const g = eye.g;
-  let near = 99; for (const e of sim.units) if (!e.dead && e.team !== P.team && isBig(e) && !sim.unseen(e)) near = Math.min(near, dist(e, P)); eye.close += ((near < 5 ? 1 : 0) - eye.close) * ease(2.2);
+  let near = 99; for (const e of sim.units) if (!e.dead && !e.sleep && e.team !== P.team && isBig(e) && !sim.unseen(e)) near = Math.min(near, dist(e, P) - e.r + .6); eye.close += ((near < 5 ? 1 : 0) - eye.close) * ease(2.2);
   if (ultT <= 0) eye.U = null; eye.ult += ((ultT > 0 ? eye.U ? 1 : .35 : 0) - eye.ult) * ease(ultT > 0 ? 5 : 2.4); eye.down += ((P.dead ? 1 : 0) - eye.down) * ease(1.6);
   const A = inp.aim && !P.dead ? P.D.ab[inp.aim.i] : null; eye.lift += ((A && (inp.touch || inp.locked) ? A.aim === 'spot' ? 1 : .45 : 0) - eye.lift) * ease(6);
   turn(dt); eye.drift += eye.down * dt * (CALM ? 0 : .09); const t = clockT, sw = CALM ? 0 : 1, yaw = eye.yaw + sw * Math.sin(t * .43) * .0035 + eye.drift, pitch = clamp(eye.pitch + sw * Math.sin(t * .61 + 1) * .0025 + eye.down * .22, -.35, 1.1), cp = Math.cos(pitch), S = Math.sin(yaw), C = Math.cos(yaw), f = ev1.set(S * cp, -Math.sin(pitch), C * cp);
@@ -99,16 +101,16 @@ function shoulderCam(dt) {
 /* your own pagoda melts away while it stands between you and the field */
 function homeHaze(dt) {
   for (const q of views.values()) if (q.b && q.u.kind === 'core' && q.u.team === sim.player.team) {
-    const u = q.u, U = q.mat.userData.U, S = shoulder(), c = cam.position; let on = !camFocus && !intro && camP.z > 30;
+    const u = q.u, U = q.mat.userData.U, S = shoulder(), c = cam.position; let on = !camFocus && !intro && Math.hypot(camP.x - u.x, camP.z - u.z) < 14;
     if (S) { const dx = u.x - camP.x, dz = u.z - camP.z, l = Math.hypot(dx, dz), a = Math.abs(angDiff(Math.atan2(dx, dz), eye.yaw)); on = !camFocus && !intro && (Math.hypot(c.x - u.x, c.z - u.z) < 7 || l < 9 && (a > 2.1 || a < 1)); }
     U.uTint.value.set(PAL.team[u.team]); U.uDis.value = u.hazy = clamp((u.hazy || 0) + (on ? dt : -dt) * 2.5, 0, 1); if (intro) U.uDis.value = u.hazy = 0; q.b.orb.visible = !u.dead && U.uDis.value < .5; q.b.ring.forEach(r => { r.visible = q.b.orb.visible; });
   }
 }
 function overCam(dt) {
-  const por = HH > W, P = sim.player, v = views.get(P.id), F = camFocus || { x: v ? v.x : P.x, z: v ? v.z : P.z }, k = 1 - Math.exp(-(camFocus ? 3 : 9) * dt); camP.x += (F.x * .9 - camP.x) * k; camP.z += (F.z - camP.z) * k; cam.fov = por ? 56 : 43; cam.updateProjectionMatrix(); const gi = v && P.st.giant > 0 ? 1.18 : 1, z = zoom * (v ? (v.cz = lerp(v.cz || 1, gi, dt * 3)) : 1) * (camFocus ? 1.35 : 1) * (1 + (ultK += ((ultT > 0 ? 1 : 0) - ultK) * Math.min(1, dt * 4)) * .3), h = (por ? 12.4 : 9.2) * z, b = (por ? 9.4 : 9.2) * z; cam.position.set(camP.x, h, camP.z + b); cam.lookAt(camP.x, .7, camP.z - (por ? .4 : 1.6)); const s = CALM ? 0 : Math.min(1.1, fx.shake) ** 1.6 * .5; if (s > .001) { const t = clockT * 38; cam.position.x += Math.sin(t * 1.1) * s; cam.position.y += Math.sin(t * 1.7 + 2) * s * .8; cam.rotation.z += Math.sin(t * 1.3) * s * .025; } world.focus(camP.x, camP.z);
+  const por = HH > W, P = sim.player, v = views.get(P.id), F = camFocus || { x: v ? v.x : P.x, z: v ? v.z : P.z }, k = 1 - Math.exp(-(camFocus ? 3 : 9) * dt); camP.x += (F.x - camP.x) * k; camP.z += (F.z - camP.z) * k; cam.fov = por ? 56 : 43; cam.updateProjectionMatrix(); const gi = v && P.st.giant > 0 ? 1.18 : 1, z = zoom * (v ? (v.cz = lerp(v.cz || 1, gi, dt * 3)) : 1) * (camFocus ? 1.35 : 1) * (1 + (ultK += ((ultT > 0 ? 1 : 0) - ultK) * Math.min(1, dt * 4)) * .3), h = (por ? 12.4 : 9.2) * z, b = (por ? 9.4 : 9.2) * z; cam.position.set(camP.x, h, camP.z + b); cam.lookAt(camP.x, .7, camP.z - (por ? .4 : 1.6)); const s = CALM ? 0 : Math.min(1.1, fx.shake) ** 1.6 * .5; if (s > .001) { const t = clockT * 38; cam.position.x += Math.sin(t * 1.1) * s; cam.position.y += Math.sin(t * 1.7 + 2) * s * .8; cam.rotation.z += Math.sin(t * 1.3) * s * .025; } world.focus(camP.x, camP.z);
 }
 /* the last blow: stand back from the falling pagoda and drift round it */
-function endCam(dt) { const F = camFocus, P = sim.player; F.a ??= bearing(F, dist(F, P) > 3 ? P : { x: 0, z: 0 }) - .28; F.t = (F.t || 0) + dt; const a = F.a + (CALM ? .2 : F.t * .09), R = HH > W ? 24 : 15.5, x = F.x + Math.sin(a) * R, z = F.z + Math.cos(a) * R; cam.fov = 48; cam.updateProjectionMatrix(); cam.position.set(x, Math.max(4.6, groundH(x, z) + 1.5), z); const s = CALM ? 0 : Math.min(1.1, fx.shake) ** 1.6 * .35, t = clockT * 38; cam.position.x += Math.sin(t * 1.1) * s; cam.position.y += Math.sin(t * 1.7 + 2) * s; cam.lookAt(F.x, 4.6, F.z); camP.set(F.x, 0, F.z); world.focus(F.x, F.z + 3); }
+function endCam(dt) { const F = camFocus, L = MAP.lanes[0], e = F.z < 0 ? L[L.length - 14] : L[13]; F.a ??= Math.atan2(e[0] - F.x, e[1] - F.z) - .28; F.t = (F.t || 0) + dt; const a = F.a + (CALM ? .2 : F.t * .09), R = HH > W ? 24 : 15.5, x = F.x + Math.sin(a) * R, z = F.z + Math.cos(a) * R; cam.fov = 48; cam.updateProjectionMatrix(); cam.position.set(x, Math.max(4.6, groundH(x, z) + 1.5), z); const s = CALM ? 0 : Math.min(1.1, fx.shake) ** 1.6 * .35, t = clockT * 38; cam.position.x += Math.sin(t * 1.1) * s; cam.position.y += Math.sin(t * 1.7 + 2) * s; cam.lookAt(F.x, 4.6, F.z); camP.set(F.x, 0, F.z); world.focus(F.x, F.z + 3); }
 function menuCam(dt) {
   const por = HH > W, flat = !por && HH < 520, o = Math.sin(clockT * .2) * .5, m = MENU_AT, op = $('menu').classList.contains('open') && state === 'menu' ? 1 : 0; cam.fov = por ? 40 : 34; cam.updateProjectionMatrix(); menuK += (op - menuK) * Math.min(1, dt * 7);
   if (por) { cam.position.set(m.x + o * .6, 1.55, m.z + 6.3); cam.lookAt(m.x, lerp(.84, .42, menuK), m.z); } else { const d = flat ? 6.7 : 6.1, hw = Math.tan(cam.fov * Math.PI / 360) * d * W / HH; cam.position.set(m.x + o * .8, 1.75, m.z + d); cam.lookAt(m.x - hw * lerp(flat ? .04 : .16, -.18, menuK), flat ? lerp(.78, 1.15, menuK) : 1.2, m.z); } world.focus(m.x, m.z); // on a short wide screen the feet stand above the bottom row
@@ -118,18 +120,11 @@ function camera(dt) {
   if (!shoulder()) overCam(dt); else if (camFocus) endCam(dt); else shoulderCam(dt);
 }
 
-/* ---------- the arena boss: BOSSES.<id>.build gives the model, the match gives the unit ---------- */
-function bossView(v, u) { const D = BOSSES[u.boss] || Object.values(BOSSES)[0]; v.bm = D ? D.build(LOW) : { root: new THREE.Group(), mats: [], update() { } }; v.bm.root.position.set(u.x, 0, u.z); scene.add(v.bm.root); }
-function bossStep(v, dt, al) {
-  const u = v.u, b = v.bm, r = b.root; v.x = lerp(u.px ?? u.x, u.x, al); v.z = lerp(u.pz ?? u.z, u.z, al); v.dir += angDiff(u.dir, v.dir) * Math.min(1, dt * 9); v.dt = u.dead ? (v.dt || 0) + dt : 0; v.flash = Math.max(0, v.flash - dt * 2.4); r.position.set(v.x, u.dead ? 0 : u.y || 0, v.z); r.rotation.y = v.dir; r.visible = !offCam(v.x, v.z) && v.dt < 2; if (!r.visible) return;
-  for (const m of b.mats || []) { const U = m.userData && m.userData.U; if (U && U.uFlash) { U.uFlash.value = Math.min(.26, v.flash); U.uDis.value = clamp((v.dt - .6) / 1.3, 0, 1); } } b.update(dt, u);
-}
-
 /* ---------- battle intro: sweep in from the enemy's gate, a close-up on each drum hit, then swing in behind the hero ---------- */
 let intro = null;
 function startIntro() {
-  const P = sim.player, foes = sim.units.filter(u => u.kind === 'hero' && u.team !== P.team), core = (t) => sim.units.find(u => u.kind === 'core' && (u.team === P.team) === t) || P, E = core(false), O = core(true), dx = O.x - E.x, dz = O.z - E.z, l = Math.hypot(dx, dz) || 1, at = (f, s, y) => V3(E.x + dx * f + dz / l * s, y, E.z + dz * f - dx / l * s);
-  intro = { t: CALM ? 0 : -LEAD, i: -1, hits: null, shots: [foes[0], foes[1] || foes[0], P], way: new THREE.CatmullRomCurve3([at(.15, 4.6, 1.7), at(.3, 6.6, 5.4), at(.52, 5.2, 6.4), at(.72, -5.4, 4.6), at(.9, -3.4, 2.9)]), aim: new THREE.CatmullRomCurve3([at(0, 0, 6.6), at(.06, 0, 4), at(.26, 0, 2.4), at(.5, 0, 1.6), at(.7, 0, 1.5)]) };
+  const P = sim.player, foes = sim.units.filter(u => u.kind === 'hero' && u.team !== P.team), L = MAP.lanes[0], n = L.length - 1, B = sim.boss, at = (f, s, y) => { const q = clamp((1 - f) * n, 0, n), i = Math.min(n - 1, q | 0), k = q - i, a = L[i], b = L[i + 1]; return V3(lerp(a[0], b[0], k) + lerp(a[2], b[2], k) * s, y, lerp(a[1], b[1], k) + lerp(a[3], b[3], k) * s); }, W9 = [0, 1, 2, 3, 4, 5, 6, 7, 8], near = [0, 0, .12, .34, .5, .34, .1, 0, 0]; /* a bow towards the boss as it passes */
+  intro = { t: CALM ? 0 : -LEAD, i: -1, hits: null, shots: [foes[0], foes[1] || foes[0], P], way: new THREE.CatmullRomCurve3(W9.map(k => at(lerp(.15, .9, k / 8), 3.6 * Math.cos(k * .55), [1.8, 4, 6, 7, 7, 6.2, 5.2, 4.2, 3][k]))), aim: new THREE.CatmullRomCurve3(W9.map(k => at(Math.max(0, lerp(-.06, .7, k / 8)), 0, [6.4, 5, 3.4, 2.4, 2, 1.8, 1.6, 1.5, 1.5][k]).lerp(V3(B ? B.x : 0, 2.6, B ? B.z : 0), B ? near[k] : 0))) };
   $('game').classList.add('intro'); eyeHome(); if (!CALM) say(MAP.name, MAP.d);
 }
 function skipIntro() { if (intro && intro.t < -.05) intro.t = -.01; }
@@ -155,7 +150,7 @@ const ray = new THREE.Raycaster(), plane = new THREE.Plane(V3(0, 1, 0), 0), ndc 
 function sight() {
   const P = sim.player, free = !inp.locked && inp.mouse; let o = eye.p, f = eye.f; if (free) { ndc.set(inp.mx / W * 2 - 1, 1 - inp.my / HH * 2); ray.setFromCamera(ndc, cam); o = ray.ray.origin; f = ray.ray.direction; }
   let U = null, b = 1; for (const e of sim.units) {
-    if (e.dead || e.team === P.team || sim.unseen(e) || !sim.attackable(e)) continue; const top = tallOf(e), cx = e.x - o.x, cz = e.z - o.z, l = f.x * f.x + f.z * f.z || 1, t = (cx * f.x + cz * f.z) / l; if (t < 3.5 || t > 60) continue;
+    if (e.dead || e.sleep || e.team === P.team || sim.unseen(e) || !sim.attackable(e)) continue; const top = tallOf(e), cx = e.x - o.x, cz = e.z - o.z, l = f.x * f.x + f.z * f.z || 1, t = (cx * f.x + cz * f.z) / l; if (t < 3.5 || t > 60) continue;
     const y = o.y + f.y * t, q = Math.hypot(f.x * t - cx, f.z * t - cz, Math.max(0, y - top, -y - .6)) / (e.r + .2 + t * .02 * OPT.aim) - (isBig(e) ? .15 : 0); if (q < b) { b = q; U = e; }
   }
   const t = Math.min(70, f.y < -.01 ? o.y / -f.y : 70); return { u: U, x: U ? U.x : o.x + f.x * t, z: U ? U.z : o.z + f.z * t };
@@ -165,13 +160,13 @@ function pickLock(dt) {
   const P = sim.player; eye.keep -= dt; if (P.dead) { eye.lock = eye.hot = null; return; } const reach = (P.D.range + (P.D.lunge || 0)) * (P.st.giant > 0 ? 1.5 : 1);
   if (!inp.touch && inp.mouse && shoulder()) { const q = eye.hot = sight().u; if (q) { eye.lock = q; eye.keep = .3; } else if (eye.keep < 0 || eye.lock && eye.lock.dead) eye.lock = null; return; }
   if (eye.keep > 0 && eye.lock && !eye.lock.dead && dist(eye.lock, P) < 20) return; const yaw = shoulder() && !sim.o.auto ? eye.yaw : null, R = Math.max(11, reach + 2.5); let b = null, bs = 1e9;
-  for (const e of sim.units) { if (e.dead || e.team === P.team || sim.unseen(e) || !sim.attackable(e)) continue; const d = dist(e, P) - e.r; if (d > R) continue; if (e.kind === 'boss' && e.team > 1 && e.hp >= e.max && d > reach) continue; const a = yaw == null ? 0 : Math.abs(angDiff(bearing(P, e), yaw)); if (a > 1.3 && d > 3) continue; const s = d + a * 5 + (isBig(e) ? -4 : isTeam(e) ? 1 : 1.5) - (e === eye.lock ? 2.5 : 0); if (s < bs) { bs = s; b = e; } }
+  for (const e of sim.units) { if (e.dead || e.sleep || e.team === P.team || sim.unseen(e) || !sim.attackable(e)) continue; const d = dist(e, P) - e.r; if (d > R) continue; if (e.kind === 'boss' && e.team > 1 && e.hp >= e.max && d > reach) continue; const a = yaw == null ? 0 : Math.abs(angDiff(bearing(P, e), yaw)); if (a > 1.3 && d > 3) continue; const s = d + a * 5 + (isBig(e) ? -4 : isTeam(e) ? 1 : 1.5) - (e === eye.lock ? 2.5 : 0); if (s < bs) { bs = s; b = e; } }
   eye.lock = b;
 }
 /* where ability i goes: A = a drag from its button { a: angle on screen, k: 0..1 of its range }. The guide on the ground and the cast both ask here. */
 function aimFor(i, A) {
   const P = sim.player, a = P.D.ab[i], S = shoulder(), R = a.range || 6, m = inp.move, go = m[2] > .2, fwdA = S ? eye.yaw : P.dir, at = (e, lead) => { const mv = lead && e.cmd ? e.moving * .22 : 0, x = e.x + (e.cmd ? e.cmd.mx * mv : 0) - P.x, z = e.z + (e.cmd ? e.cmd.mz * mv : 0) - P.z; return { d: Math.atan2(x, z), ad: Math.hypot(x, z), u: e }; };
-  if (A && A.a != null) { const d = (S ? eye.yaw : Math.PI) - A.a, ad = A.k * R; if (!OPT.aim) return { d, ad }; let b = null, bs = 1; for (const e of sim.units) { if (e.dead || e.team === P.team || !isBig(e) || sim.unseen(e)) continue; const q = at(e, 1), l = a.aim === 'spot' ? Math.hypot(Math.sin(d) * ad - Math.sin(q.d) * q.ad, Math.cos(d) * ad - Math.cos(q.d) * q.ad) / (1.7 * OPT.aim) : q.ad > R + 2 ? 9 : Math.abs(angDiff(q.d, d)) / (.14 * OPT.aim); if (l < bs) { bs = l; b = q; } } return b || { d, ad }; }
+  if (A && A.a != null) { const d = (S ? eye.yaw : Math.PI) - A.a, ad = A.k * R; if (!OPT.aim) return { d, ad }; let b = null, bs = 1; for (const e of sim.units) { if (e.dead || e.sleep || e.team === P.team || !isBig(e) || sim.unseen(e)) continue; const q = at(e, 1), l = a.aim === 'spot' ? Math.hypot(Math.sin(d) * ad - Math.sin(q.d) * q.ad, Math.cos(d) * ad - Math.cos(q.d) * q.ad) / (1.7 * OPT.aim) : q.ad > R + 2 ? 9 : Math.abs(angDiff(q.d, d)) / (.14 * OPT.aim); if (l < bs) { bs = l; b = q; } } return b || { d, ad }; }
   if (!inp.touch && inp.mouse) {
     if (a.aim === 'dash' && go && S && Math.abs(angDiff(Math.atan2(m[0], m[1]), eye.yaw)) > 1) return { d: Math.atan2(m[0], m[1]), ad: R }; // holding back or sideways: go that way
     const g = S ? sight() : groundAt(inp.mx, inp.my); if (!g) return { d: P.dir, ad: R }; if (g.u && OPT.aim) return at(g.u, isBig(g.u)); return { d: Math.atan2(g.x - P.x, g.z - P.z), ad: Math.hypot(g.x - P.x, g.z - P.z) };
@@ -182,7 +177,7 @@ function aimFor(i, A) {
 function command(dt) {
   const P = sim.player; pickLock(dt); if (sim.o.auto) return; const c = P.cmd, K = inp.keys, S = shoulder(); let sx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), sy = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0); if (inp.stick) { sx = inp.stick.dx; sy = -inp.stick.dy; }
   const a = S ? eye.yaw : Math.PI, s = Math.sin(a), k = Math.cos(a); let mx = sy * s - sx * k, mz = sy * k + sx * s; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-  if (inp.go && !l) { const dx = inp.go.x - P.x, dz = inp.go.z - P.z, q = Math.hypot(dx, dz); if (q < .3) inp.go = null; else { mx = dx / q; mz = dz / q; } } c.mx = mx; c.mz = mz; c.tid = null; inp.move = [mx, mz, l]; inp.far += Math.hypot(P.x - (inp.px ?? P.x), P.z - (inp.pz ?? P.z)); inp.px = P.x; inp.pz = P.z;
+  if (inp.go && !l) { const dx = inp.go.x - P.x, dz = inp.go.z - P.z, q = Math.hypot(dx, dz); if (q < .3) inp.go = null; else { const w = steer(P.x, P.z, inp.go.x, inp.go.z); mx = w.x; mz = w.z; } } c.mx = mx; c.mz = mz; c.tid = null; inp.move = [mx, mz, l]; inp.far += Math.hypot(P.x - (inp.px ?? P.x), P.z - (inp.pz ?? P.z)); inp.px = P.x; inp.pz = P.z;
   const T = inp.touch, L = eye.lock; let d = null, ad = 6; if (!T && inp.mouse) { const g = S ? sight() : groundAt(inp.mx, inp.my); if (g) { d = Math.atan2(g.x - P.x, g.z - P.z); ad = Math.hypot(g.x - P.x, g.z - P.z); } }
   if (d == null) d = S && L ? bearing(P, L) : l > .2 ? Math.atan2(mx, mz) : S ? eye.yaw : P.dir; c.ax = Math.sin(d); c.az = Math.cos(d); c.ad = ad; c.free = T || !inp.mouse; if (S && L && dist(L, P) - L.r < P.D.range + (P.D.lunge || 0) + (T ? 1 : .4)) c.tid = L.id;
   c.atk = inp.atk || inp.tatk || K.KeyJ; if (c.atk) { inp.go = inp.rmb && !S ? inp.go : null; inp.did |= 1; }
@@ -220,7 +215,7 @@ addEventListener('pointermove', e => {
 });
 document.addEventListener('pointerleave', () => { if (!inp.locked) inp.steer = false; }); document.addEventListener('mouseleave', () => { if (!inp.locked) inp.steer = false; });
 /* a quick tap on a foe makes it the target for a while */
-function tapFoe(x, y) { let b = null, bs = 60; for (const e of sim.units) { if (e.dead || e.team === sim.player.team || sim.unseen(e) || !sim.attackable(e) || dist(e, sim.player) > 20) continue; const s = proj(e.x, tallOf(e) * .55, e.z); if (!s) continue; const d = Math.hypot(s[0] - x, s[1] - y); if (d < bs) { bs = d; b = e; } } if (b) { eye.lock = b; eye.keep = 6; Snd.play('ui', .5); } }
+function tapFoe(x, y) { let b = null, bs = 60; for (const e of sim.units) { if (e.dead || e.sleep || e.team === sim.player.team || sim.unseen(e) || !sim.attackable(e) || dist(e, sim.player) > 20) continue; const s = proj(e.x, tallOf(e) * .55, e.z); if (!s) continue; const d = Math.hypot(s[0] - x, s[1] - y); if (d < bs) { bs = d; b = e; } } if (b) { eye.lock = b; eye.keep = 6; Snd.play('ui', .5); } }
 const up = e => { if (e.pointerType === 'mouse') { if (e.button === 0) inp.atk = false; if (e.button === 2) inp.rmb = false; } const k = inp.look; if (k && k.id === e.pointerId) { inp.look = null; if (sim && state === 'play' && e.type === 'pointerup' && performance.now() - k.t < 260 && Math.hypot(e.clientX - k.x0, e.clientY - k.y0) < 12) tapFoe(e.clientX, e.clientY); } if (inp.stick && inp.stick.id === e.pointerId) { inp.stick = null; $('stick').style.display = 'none'; } }; addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('wheel', e => { if (state === 'play') zoom = clamp(zoom * (e.deltaY > 0 ? 1.07 : .93), .72, 1.35); }, { passive: true });
 const letGo = new Set(); function dropInput() { want = null; inp.keys = {}; inp.atk = inp.tatk = inp.dodge = inp.rmb = false; inp.aim = inp.stick = inp.look = inp.go = null; $('stick').style.display = 'none'; document.querySelectorAll('#abs .hold').forEach(b => b.classList.remove('hold')); for (const f of letGo) f(); }
 /* an ability button: tap to aim by itself, or drag. Up on the screen is always ahead of the camera. */
@@ -247,18 +242,31 @@ function guides() {
   }
   dangers(play && P);
 }
-/* where the enemy is about to strike */
-const hot = { rim: [], disc: [], lane: [], list: [] }; const hotOne = (k, n) => hot[k][n] || (hot[k][n] = fxGuide(G3[k], k === 'disc' ? flatM('#ff3a1a', .16) : wallM('#ff4a22', 1)));
-function warnAt(e) { hot.list.push({ x: e.x, z: e.z, r: e.r, t: e.t || .5, T: e.t || .5, at: clockT }); }
+/* ---------- where a blow is about to land: every entry of sim.warn, enemy ground abilities, and a guardian's reach ----------
+   A flat patch that fills up until it lands, inside a low wall of light that can be read from behind the shoulder. */
+const HOT = { circle: ['#ff4a22', '#ff3a1a'], mate: ['#5fe8ff', '#35b8d6'] }, conesG = {}; const hot = { list: [], pool: {}, used: {} };
+const coneWall = (h) => conesG[h] || (conesG[h] = (() => { const P = [], U = [], I = [], n = 18, seg = (x0, z0, x1, z1, a, b) => { const k = P.length / 3; P.push(x0, 0, z0, x1, 0, z1, x0, 1, z0, x1, 1, z1); U.push(a, 0, b, 0, a, 1, b, 1); I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }; for (let i = 0; i < n; i++) { const a = lerp(-h, h, i / n), b = lerp(-h, h, (i + 1) / n); seg(Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), i / n, (i + 1) / n); } for (const k of [-1, 1]) seg(0, 0, Math.sin(k * h), Math.cos(k * h), 0, 1); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; })());
+const ringG = {}; const ringFlat = (k) => ringG[k] || (ringG[k] = (() => { const g = new THREE.RingGeometry(k, 1, 48); g.rotateX(-Math.PI / 2); return g; })());
+function hotMesh(kind, wall) { const L = hot.pool[kind] ||= [], n = hot.used[kind] = (hot.used[kind] || 0) + 1; return L[n - 1] || (L[n - 1] = fxGuide(G3.disc, wall ? wallM('#ff4a22') : flatM('#ff3a1a', .2))); }
+function hotPut(geo, wall, x, z, d, sc, k, mate, o) { const m = hotMesh(wall ? 'wall' : 'flat', wall); m.geometry = geo; m.visible = true; m.position.set(x, wall ? .03 : .08, z); m.rotation.y = d; m.scale.set(...sc); const c = HOT[mate ? 'mate' : 'circle'][wall ? 0 : 1]; if (wall) { m.material.uniforms.c.value.set(o || c); m.material.uniforms.k.value = (o ? .42 : .6 + .4 * k) * (mate ? .5 : 1); } else { m.material.color.set(c); m.material.opacity = mate ? .1 : .13 + .2 * k; } }
+/* one warning: circle r, ring r0 r, cone r half, line len w. k runs from 0 to 1 as it lands */
+function hotShape(w, k, mate) {
+  const { x, z, d = 0 } = w, h = .75 + .5 * k; if (offCam(x, z) && dist(w, sim.player) > 14) return;
+  if (w.shape === 'line') { hotPut(G3.lane, 1, x, z, d, [w.w, h * .8, w.len], k, mate); hotPut(G3.strip, 0, x, z, d, [w.w, 1, w.len], 0, mate); hotPut(G3.strip, 0, x, z, d, [w.w, 1, w.len * k], k, mate); }
+  else if (w.shape === 'cone') { const q = Math.round(w.half * 20) / 20, f = sector(.02, 1, q); hotPut(coneWall(q), 1, x, z, d, [w.r, h, w.r], k, mate); hotPut(f, 0, x, z, d, [w.r, .02, w.r], 0, mate); hotPut(f, 0, x, z, d, [w.r * k, .02, w.r * k], k, mate); }
+  else if (w.shape === 'ring') { hotPut(G3.rim, 1, x, z, 0, [w.r, h, w.r], k, mate); hotPut(G3.rim, 1, x, z, 0, [w.r0, h * .6, w.r0], k, mate); hotPut(ringFlat(Math.round(w.r0 / w.r * 20) / 20), 0, x, z, 0, [w.r, 1, w.r], k, mate); }
+  else { hotPut(G3.rim, 1, x, z, 0, [w.r, h, w.r], k, mate); hotPut(G3.disc, 0, x, z, 0, [w.r, 1, w.r], 0, mate); hotPut(G3.disc, 0, x, z, 0, [w.r * k, 1, w.r * k], k, mate); }
+}
+function warnAt(e) { if (!e.vent) hot.list.push({ x: e.x, z: e.z, r: e.r, T: e.t || .5, at: clockT }); }
 function dangers(P) {
-  let r = 0, l = 0; if (P) {
-    const ring = (x, z, R, k, c) => { if (r > 11 || offCam(x, z)) return; const a = hotOne('rim', r), b = hotOne('disc', r); r++; a.visible = b.visible = true; a.position.set(x, .03, z); a.scale.set(R, .8 + .5 * k, R); a.material.uniforms.k.value = .55 + .45 * k; a.material.uniforms.c.value.set(c || '#ff4a22'); b.position.set(x, .07, z); b.scale.setScalar(R * k); b.visible = k > 0 && !c; };
-    hot.list = hot.list.filter(q => clockT - q.at < q.T); for (const q of hot.list) ring(q.x, q.z, q.r, clamp((clockT - q.at) / q.T, .05, 1));
-    for (const z of sim.zones) if (z.team !== P.team) ring(z.x, z.z, z.r, .6); for (const u of sim.units) {
-      if (u.dead || u.team === P.team) continue; const c = u.casting; if (c && u.D) { const a = u.D.ab[c.i], k = clamp(1 - c.t / Math.max(.05, a.wind), .1, 1); if (a.aim === 'spot') ring(c.x, c.z, a.radius || 2, k); else if (a.aim === 'line' && l < 4 && !offCam(u.x, u.z)) { const m = hotOne('lane', l++); m.visible = true; m.position.set(u.x, .03, u.z); m.rotation.y = c.d; m.scale.set(a.width || 1, .7, a.range); } }
-      if (u.kind === 'boss' && u.act && u.act.r && (u.act.n === 'slam' || u.act.n === 'special')) ring(u.act.x ?? u.x, u.act.z ?? u.z, u.act.r, clamp(u.act.t / u.act.d, .1, 1));
-      if (isTeam(u) && dist(u, P) < 14.5 && sim.attackable(u)) ring(u.x, u.z, 9.5, clamp((14.5 - dist(u, P)) / 5, 0, 1) * .35 - .35, '#ff8a3a'); // a guardian's reach
+  hot.used = {}; if (P) {
+    for (const w of sim.warn) hotShape(w, clamp(1 - w.t / Math.max(.05, w.dur || 1.25), 0, 1), w.team === P.team);
+    hot.list = hot.list.filter(q => clockT - q.at < q.T); for (const q of hot.list) hotShape(q, clamp((clockT - q.at) / q.T, .05, 1));
+    for (const z of sim.zones) if (z.team !== P.team && !offCam(z.x, z.z)) hotPut(G3.rim, 1, z.x, z.z, 0, [z.r, .9, z.r], .6);
+    for (const u of sim.units) {
+      if (u.dead || u.sleep || u.team === P.team) continue; const c = u.casting; if (c && u.D) { const a = u.D.ab[c.i], k = clamp(1 - c.t / Math.max(.05, a.wind), .1, 1); if (a.aim === 'spot') hotShape({ x: c.x, z: c.z, r: a.radius || 2 }, k); else if (a.aim === 'line') hotShape({ shape: 'line', x: u.x, z: u.z, d: c.d, w: a.width || 1, len: a.range }, k); }
+      if (isTeam(u) && dist(u, P) < 14.5 && !offCam(u.x, u.z) && sim.attackable(u)) hotPut(G3.rim, 1, u.x, u.z, 0, [sim.storm ? 6.8 : 9.5, .55, sim.storm ? 6.8 : 9.5], 0, 0, '#ff8a3a'); // a guardian's reach
     }
   }
-  for (; r < hot.rim.length; r++) hot.rim[r].visible = hot.disc[r].visible = false; for (; l < hot.lane.length; l++) hot.lane[l].visible = false;
+  for (const k in hot.pool) for (let i = hot.used[k] || 0; i < hot.pool[k].length; i++) hot.pool[k][i].visible = false;
 }
