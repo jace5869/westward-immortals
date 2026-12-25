@@ -141,7 +141,7 @@ const TUNE = {
       team: { think: .36, cast: .6, dmg: .88, hp: .985, toYou: .9, ally: .89, wall: [.62, .48] } }, // team games had no resistance at all
     { think: .3, err: .18, dmg: .86, hp: .965, dodge: .32, cast: .7, toYou: .87, focus: 1, ally: .92, wall: [.9, .8],
       team: { dmg: .9, hp: 1.005, toYou: .885, ally: .92 } }],
-  duel: { wukong: .88, tang: .9, sha: .88, bajie: .97, dragon: 1.31, fan: 1.19, bull: 1.1, bone: 1.28 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
+  duel: { wukong: .9, tang: .88, sha: .88, bajie: .97, dragon: 1.3, fan: 1.2, bull: 1.11, bone: 1.25 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
   allySkill: { think: .28, err: .15, dodge: .4, cast: .8 },
   /* helping friends. tire = how much less the last of many heals is worth, full = share of their health in recent heals that counts as many, calm = how fast that wears off a second,
      late = what all help is worth at the end, fading from the surge on; guard = the share of a blow Bajie takes for a friend below guardAt health; weak = damage lost to a curse, wilt = healing lost to it */
