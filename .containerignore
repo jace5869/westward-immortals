@@ -1,0 +1,11 @@
+.git
+shots
+tools
+playable.html
+index.html
+server/site
+server/node_modules
+server/test
+server/.env
+server/*.tar.gz
+*.md

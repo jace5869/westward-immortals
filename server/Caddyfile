@@ -1,0 +1,19 @@
+# Caddy gets and renews the HTTPS certificate by itself.
+{
+	admin off
+	servers {
+		# no HTTP/3: only TCP 443 is open
+		protocols h1 h2
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+{$SITE_NAME} {
+	header Strict-Transport-Security "max-age=15552000"
+	# for the health check only, not for visitors
+	respond /healthz 404
+	reverse_proxy game:8080
+}

@@ -1,0 +1,26 @@
+# Westward Immortals: page and match server in one small image, for arm64 and amd64.
+# Build from the project folder (compose.yaml does this):  podman build -f server/Containerfile -t westward .
+FROM docker.io/library/node:22-slim AS build
+WORKDIR /app
+COPY server/package.json server/package-lock.json server/
+RUN cd server && npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY build.js assets.js assets-closeups.js ./
+COPY lib lib
+COPY src src
+COPY server/index.js server/room.js server/site.js server/health.js server/
+# packs the page, the models and the music once, so that no visit costs processor time
+RUN node server/site.js
+
+FROM docker.io/library/node:22-slim
+ENV NODE_ENV=production PORT=8080 TRUST_PROXY=1
+WORKDIR /app
+COPY --from=build /app/server/node_modules server/node_modules
+COPY --from=build /app/server/site server/site
+COPY --from=build /app/src/sim.js /app/src/wire.js src/
+COPY --from=build /app/src/maps src/maps
+COPY --from=build /app/server/index.js /app/server/room.js /app/server/health.js /app/server/package.json server/
+# the image's own unprivileged user. Nothing in the image is writable to it, and nothing needs to be
+USER 1000:1000
+EXPOSE 8080
+STOPSIGNAL SIGTERM
+CMD ["node", "--max-old-space-size=512", "server/index.js"]
