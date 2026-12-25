@@ -137,15 +137,15 @@ const TUNE = {
      wins from ending in two minutes). */
   diff: [ // easy, normal, hard
     { think: .65, err: .45, dmg: .68, hp: .86, dodge: .05, cast: .3, toYou: .68, focus: 6, ally: .88, wall: [.34, .13], wallT: 205 }, // wallT = when the guardians' early resistance starts to fade
-    { think: .46, err: .28, dmg: .85, hp: .965, dodge: .16, cast: .5, toYou: .88, focus: 3, ally: .92, wall: [.62, .36],
+    { think: .46, err: .28, dmg: .855, hp: .975, dodge: .16, cast: .5, toYou: .885, focus: 3, ally: .92, wall: [.62, .36],
       team: { think: .36, cast: .6, dmg: .88, hp: .985, toYou: .9, ally: .89, wall: [.62, .48] } }, // team games had no resistance at all
-    { think: .3, err: .18, dmg: .87, hp: .98, dodge: .32, cast: .7, toYou: .88, focus: 1, ally: .92, wall: [.9, .8],
-      team: { dmg: .9, hp: 1, ally: .92 } }],
-  duel: { wukong: .88, tang: .82, sha: .84, bajie: .96, dragon: 1.31, fan: 1.26, bull: 1.1, bone: 1.24 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
+    { think: .3, err: .18, dmg: .86, hp: .965, dodge: .32, cast: .7, toYou: .87, focus: 1, ally: .92, wall: [.9, .8],
+      team: { dmg: .9, hp: 1.005, toYou: .885, ally: .92 } }],
+  duel: { wukong: .9, tang: .88, sha: .88, bajie: .97, dragon: 1.3, fan: 1.2, bull: 1.11, bone: 1.25 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
   allySkill: { think: .28, err: .15, dodge: .4, cast: .8 },
   /* helping friends. tire = how much less the last of many heals is worth, full = share of their health in recent heals that counts as many, calm = how fast that wears off a second,
      late = what all help is worth at the end, fading from the surge on; guard = the share of a blow Bajie takes for a friend below guardAt health; weak = damage lost to a curse, wilt = healing lost to it */
-  aid: { tire: .65, full: .4, calm: .045, late: .5, guard: .25, guardAt: .5, guardR: 5.5, weak: .25, wilt: .5 },
+  aid: { tire: .65, full: .3, calm: .03, late: .5, guard: .25, guardAt: .5, guardR: 5.5, weak: .25, wilt: .5 },
   lateFall: .07, // each second after 3:00 a fallen hero stays away this much longer, so that a won fight ends the match
   ride: { after: 3, speed: .9 }, // seconds without a fight before a hero's cloud comes, and how much faster it is
   shrine: { open: 20, time: 3.5, dmg: .1 }, // opens at, seconds to take a neutral one, damage bonus for each one held
@@ -399,7 +399,7 @@ class Sim {
   }
   offer(u) {
     const pool = BOONS.filter(b => !u.boons.includes(b.id) && !u.offers.some(O => O.includes(b))).sort(() => this.rnd() - .5).slice(0, 3);
-    if (u.isPlayer) { u.offers.push(pool); this.emit('offer', {}); } else { const w = u.D.range > 5 ? ['pow', 'cd', 'spd', 'hp'] : u.D.role === 'Tank' ? ['hp', 'dr', 'atk', 'ls'] : ['atk', 'as', 'ls', 'pow', 'burn']; this.boon(u, pool.find(b => w.includes(b.id)) || pool[0]); }
+    if (u.isPlayer) { u.offers.push(pool); this.emit('offer', {}); } else { const w = u.D.range > 5 || u.D.sup ? ['pow', 'cd', 'spd', 'hp'] : u.D.role === 'Tank' ? ['hp', 'dr', 'atk', 'ls'] : ['atk', 'as', 'ls', 'pow', 'burn']; this.boon(u, pool.find(b => w.includes(b.id)) || pool[0]); }
   }
   boon(u, b) { u.boons.push(b.id); b.f(u); this.restat(u); }
   choose(i) { const p = this.player, O = p.offers[0]; if (O && O[i]) { p.offers.shift(); this.boon(p, O[i]); this.emit('boon', { b: O[i] }); } }
@@ -711,9 +711,9 @@ class Sim {
         if (go) { fit.sort((a, b) => walkLen(a.x, a.z, B.x, B.z) - walkLen(b.x, b.z, B.x, B.z)).slice(0, rivals > 1 ? 3 : 2).forEach(h => { h.ai.job = 'boss'; }); } else if (on) this.bossAt[team] = this.t + 14;
       }
       if (this.t > TUNE.shrine.open - 5) {
-        let left = solo ? 1 : E.length < L.length ? 2 : 1; for (const s of this.shrines.slice().sort((a, b) => (b.own === other(team)) - (a.own === other(team)))) {
+        const lead = L.find(h => h.you) || L.find(h => !h.D.sup); let left = solo ? 1 : E.length < L.length ? 2 : 1; for (const s of this.shrines.slice().sort((a, b) => (b.own === other(team)) - (a.own === other(team)))) {
           if (!left || s.own === team && !s.contest && s.cap !== other(team)) continue; const foes = E.filter(h => near(h, s, 11)).length; let b = null, bs = 1e9;
-          for (const h of free) { if (h.ai.job || h.hp < h.max * .5) continue; const w = walkLen(h.x, h.z, s.x, s.z), same = was.get(h) === s; if (w > (this.t > TUNE.surgeAt + 40 ? 16 : same ? 60 : solo ? 38 : 46) || foes && !same && !L.some(q => q !== h && near(q, s, 14)) && h.hp < h.max * .8) continue; if (solo && !same && E.some(q => near(q, h, 13))) continue; const v = w - (same ? 12 : 0) + (h.D.sup && !solo && !h.you ? 14 : 0); if (v < bs) { bs = v; b = h; } }
+          for (const h of free) { if (h.ai.job || h.hp < h.max * .5) continue; const w = walkLen(h.x, h.z, s.x, s.z), same = was.get(h) === s; if (h.D.sup && !solo && !h.you && w > 12 && lead && lead !== h && !near(lead, s, 16)) continue; if (w > (this.t > TUNE.surgeAt + 40 ? 16 : same ? 60 : solo ? 38 : 46) || foes && !same && !L.some(q => q !== h && near(q, s, 14)) && h.hp < h.max * .8) continue; if (solo && !same && E.some(q => near(q, h, 13))) continue; const v = w - (same ? 12 : 0); if (v < bs) { bs = v; b = h; } }
           if (b) { b.ai.job = s; left--; }
         }
       }
@@ -798,9 +798,9 @@ class Sim {
     };
     if (F.length && !u.casting && !u.dash && this.rnd() < S.cast + .15) help();
     // walk with the friend who leads: the player, or the fighter nearest the enemy
-    if (!D.sup || u.you || A.job || A.mode === 'flee' || c.dodge || c.atk || A.un > 0) return; const L = this.units.filter(e => e.kind === 'hero' && e.team === u.team && e !== u && !e.dead && !e.D.sup), lead = L.find(e => e.you) || L.sort((a, b) => (a.z - b.z) * -fwd(u.team))[0];
-    if (!lead || hyp(lead.x, lead.z + fwd(u.team) * MAP.core) < 16 || lead.ai.mode === 'flee' && !lead.isPlayer) return; const b = u.team ? MapKit.flip(MAP, MAP.spawn) : MAP.spawn, d = dist(u, lead); if (d < 6 || d > 60) return;
-    steer(lead.x, lead.z, b[0], b[1]); const k = D.range > 5 ? 4 : 2, p = { x: lead.x + NAV.x * k, z: lead.z + NAV.z * k }; pushIn(p, .6); A.go = 1; A.gx = p.x; A.gz = p.z; A.stop = 1.5; this.head(u);
+    if (!D.sup || u.you || A.job || A.mode === 'flee' || c.dodge || A.un > 0) return; const L = this.units.filter(e => e.kind === 'hero' && e.team === u.team && e !== u && !e.dead && !e.D.sup), lead = L.find(e => e.you) || L.sort((a, b) => (a.z - b.z) * -fwd(u.team))[0];
+    if (!lead || hyp(lead.x, lead.z + fwd(u.team) * MAP.core) < 16 || lead.ai.mode === 'flee' && !lead.isPlayer) return; const b = u.team ? MapKit.flip(MAP, MAP.spawn) : MAP.spawn, d = dist(u, lead); if (d < (c.atk ? 10 : 6) || d > 75 || foes.some(e => dist(e, u) < D.range + 2) && !(d > 12 && need(lead) > .4)) return;
+    steer(lead.x, lead.z, b[0], b[1]); const k = D.range > 5 ? 4 : 2, p = { x: lead.x + NAV.x * k, z: lead.z + NAV.z * k }; pushIn(p, .6); if (this.structs.some(o => o.team !== u.team && !o.dead && this.attackable(o) && dist(o, p) < 11) && !this.units.some(m => m.kind === 'minion' && m.team === u.team && !m.dead && dist(m, p) < 7)) return; A.go = 1; A.gx = p.x; A.gz = p.z; A.stop = 1.5; this.head(u);
   }
   tryCast(u, T, H, M, S, aimAt) {
     if (u.cmd.cast >= 0 || this.rnd() > S.cast) return; const d = dist(u, T) - Math.max(0, T.r - .8), open = sees(u.x, u.z, T.x, T.z), c = u.cmd, safe = H.length <= 1 + this.units.filter(e => e.kind === 'hero' && e.team === u.team && !e.dead && e !== u && dist(e, T) < 10).length;
