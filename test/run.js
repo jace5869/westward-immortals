@@ -4,5 +4,6 @@ const run = (what, args, check) => { const r = spawnSync(process.execPath, args,
 run('build', ['build.js'], o => !/playable\.html/.test(o) && 'no page made');
 run('old bugs stay fixed', ['test/test-round-1-fixes.js'], o => ['12.98 13.00', 'immune foe: 0.0'].find(s => !o.includes(s)) && 'numbers changed');
 run('support, and the same seed gives the same match', ['test/test-support.js'], o => /BAD/.test(o) && 'see the BAD lines');
-run('matches last 3 to 5 minutes', ['test/test-match-length.js', '8'], o => (o.match(/in3-5 8\/8/g) || []).length !== 6 && 'some matches are too short or too long');
+run('second versions, sets and runs', ['test/test-sets.js'], o => /BAD/.test(o) && 'see the BAD lines');
+run('matches last 3 to 5 minutes', ['test/test-match-length.js', '8'], o => { const L = [...o.matchAll(/in3-5 (\d)\/8/g)].map(q => +q[1]); return (L.length !== 6 || L.some(n => n < 7)) && 'some matches are too short or too long'; });
 process.exit(bad ? 1 : 0);

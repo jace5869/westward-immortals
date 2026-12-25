@@ -43,3 +43,15 @@ Start with `AGENTS.md`. This file is the detail behind it.
 - Powers of the trophies: TROPHIES in `src/sim.js`, given to the player only through `o.gear`. Check with `node tools/test-trophies.js`.
 - `src/wardrobe.js`: the screen. Saved under `wi.wear` in the browser. Computer heroes get a random outfit, never a trophy.
 - Pictures: `tools/scene-wear.js` (one hero on a plain stage), `tools/scene-ward.js` (the screen), `tools/flow-wear.js` (a whole session with taps).
+
+## Second versions, sets, levels (25 Dec, evening)
+- `ALTS` in `src/arts.js` holds the second version of all 32 abilities, `fireAlt` what they do. A hero with swapped abilities gets its own copy of `D` (`kitOf`), so `u.D.ab[i]` is always right. `a.alt` marks a second version, `a.s` is the word on its button, `a.snd` its cast sound, `a.reach` how near a computer hero must be to use it.
+- Computer heroes take each second version with a chance of `o.alts` (.35 in the game, 0 in the tests unless asked).
+- Charms (`CHARMS`) and sets (`SETS`) work only for the player: `o.gear` and `o.charm`. `u.set2` and `u.set3` name the set.
+- New effects: `ARTFX` (one-off), `ARTZONE` (stays or circles), `ARTPROJ` (flies) in `src/fx2.js`. Sounds are matched by effect name in `FXSND` (`audio.js`).
+- Hero levels: `src/grow.js`, saved as `wi.grow`. `Grow.gifts(hero, level)` is the unlock ladder.
+- Checks: `test/test-sets.js` (rules), `tools/test-arts.js` (strength of each version), `tools/test-sets-strength.js`, `tools/sweep-dressed.js` (ten whole matches with everything on), `tools/scene-arts.js` and `tools/scene-grow.js` (pictures), `tools/flow-grow.js` (a session with taps).
+- Strength on Normal with a casual bot (60 matches each, so about 6 points of noise): first versions 58 to 77%, second versions 48 to 78%, full sets 63 to 82% against 62% with nothing.
+
+## Music
+`Snd.score(mode)` in `src/music.js` picks the recording: `a_<arena>` in the match, `a_boss` while a boss fight is near the player (`Snd.bossOn`, set in `step`), `battle` from the surge on. A score that was interrupted goes on where it stopped. `score/seams.py` checks the loop points.
