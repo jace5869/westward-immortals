@@ -392,7 +392,7 @@ class Sim {
   landing(u, d, dd) { const S = Math.sin(d), C = Math.cos(d), ok = l => walkDist(u.x + S * l, u.z + C * l) < -.4; if (ok(dd)) return dd; for (let k = 1; k < 24; k++) { if (dd - k * .5 > 0 && ok(dd - k * .5)) return dd - k * .5; if (k < 8 && ok(dd + k * .5)) return dd + k * .5; } return .5; }
 
   kill(e, S) {
-    const lit = S && S.set3 === 'furnace' && e.dots.length && e.team !== S.team; e.dead = true; e.hp = 0; e.deadT = this.t; e.casting = null; e.dash = null; this.emit('death', { u: e, by: S }); if (e.boom) this.burst(e); if (lit) { this.emit('fx', { n: 'blaze', x: e.x, z: e.z, r: 3.2, d: 0, team: S.team }); this.circle(S, e.x, e.z, 3.2, { dmg: 48 * this.pow(S), burn: 10 * this.pow(S), burnT: 2, look: 'fire' }); }
+    const lit = S && S.set3 === 'furnace' && e.dots.length && e.team !== S.team; e.dead = true; e.hp = 0; e.deadT = this.t; e.casting = null; e.dash = null; this.emit('death', { u: e, by: S }); if (e.boom) this.burst(e); if (lit) { this.emit('fx', { n: 'blaze', x: e.x, z: e.z, r: 3.2, d: 0, team: S.team }); this.circle(S, e.x, e.z, 3.2, { dmg: 40 * this.pow(S), burn: 10 * this.pow(S), burnT: 2, look: 'fire' }); }
     const giveXp = (n, r = 17) => { const L = this.units.filter(h => h.kind === 'hero' && !h.dead && h.team !== e.team && dist(h, e) < r); L.forEach(h => this.xp(h, n / Math.pow(L.length, .6))); };
     for (const b of this.units) if (b.hid === 'bone' && b.kind === 'hero' && !b.dead && dist(b, e) < 10 && e !== b) this.heal(b, b.max * (e.kind === 'hero' ? .15 : .025), true);
     if (e.kind === 'minion') giveXp(e.big ? 46 : 20);
@@ -825,7 +825,7 @@ class Sim {
       switch (a.ai) {
         case 'dmg': ok = d < a.range * .92; break; case 'zone': ok = d < a.range + 1; break; case 'near': ok = d < (a.reach || a.radius * .95); break; case 'pull': ok = d < a.radius && d > 1; break; case 'summon': ok = d < 8; break;
         case 'gap': ok = safe && (d > u.D.range + 1 || u.D.res === 'spirit' && u.res > 60) && d < a.range + 2; break; case 'flee': ok = d < 3.6 && u.hp < u.max * .7; break; case 'heal': ok = u.hp < u.max * .55; break;
-        case 'ultself': ok = d < 7 && T.hp > T.max * .25; break; case 'ultnear': ok = d < 6 && T.hp > T.max * .15; break; case 'ultline': ok = d < 10 && (H.length > 1 || T.hp < T.max * .75); break; case 'ultspot': ok = d < a.range && (H.length > 1 || T.hp < T.max * .75); break;
+        case 'ultself': ok = d < 7 && T.hp > T.max * .25; break; case 'ultnear': ok = d < (a.reach || 6) && T.hp > T.max * .15; break; case 'ultline': ok = d < 10 && (H.length > 1 || T.hp < T.max * .75); break; case 'ultspot': ok = d < a.range && (H.length > 1 || T.hp < T.max * .75); break;
       }
       if (ok) { aimAt(T, a.aim === 'line' ? 24 : a.aim === 'spot' ? 18 : 0); if (a.ai === 'flee') { c.ax *= -1; c.az *= -1; c.ad = a.range; } c.cast = i; return; }
     }

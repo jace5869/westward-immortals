@@ -27,6 +27,7 @@ Claude, Codex, Gemini and the owner all work in this repo, so:
 - **Camera:** from high above like Diablo 4, so you can see around you. The camera behind the hero is an option.
 - **Difficulty:** he found the computer too hard once. Normal should be a fair win for a casual player.
 - **Original work only.** Characters come from the 16th-century novel. Nothing copied from films, other games or songs.
+- **Music:** every arena has its own battle score in the style of its place, boss fights have one too, and the first battle theme comes back for the finish.
 - No shop, no paid items, no random loot. What you unlock, you earn by playing.
 
 ## How it is put together
@@ -38,13 +39,14 @@ Claude, Codex, Gemini and the owner all work in this repo, so:
 | Ground plans and objective spots | `maps/<arena>.js`, explained in `docs/MAPS.md` |
 | Scenery | `arenas/<arena>.js`, with the building kit in `kit/` (`docs/KIT.md`, `docs/ARENA-ART.md`) |
 | Light, materials, picture effects | `world.js`, `kit/a-light.js`, `kit/b-mats.js`, `post.js` |
+| Second versions of abilities, charms, sets, runs | `arts.js` (rules), `fx2.js` (looks); hero levels and what they unlock: `grow.js` |
 | Heroes | `heroes.js` (built from code), `models.js` (loads the GLB models), `anim.js`, `faces.js`, `sculpt.js` |
 | Outfits and trophies | `wear.js`, `wardrobe.js` |
 | Ability effects | `fx.js`; ultimates in `ults/<hero>.js` (`docs/ULT-ART.md`) |
 | Bosses | `bosses/<arena>.js` (`docs/BOSS-ART.md`) |
 | Sound and music | `audio.js`, `music.js`; the scores are in `score/` |
 | Camera and controls | `view.js` |
-| Match screen, menus | `main.js`, `hud.js`, `index.html` |
+| Match screen, menus | `main.js`, `hud.js`, `wardrobe.js` (wardrobe and abilities sheets), `index.html` |
 
 The rules never draw. They put events in a list (`emit('fx', ...)`, `'cast'`, `'kill'`) and `main.js` turns each one into effects and sound. Keep it that way: online play depends on it (the unfinished branch `online` has a match server).
 

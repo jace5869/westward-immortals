@@ -42,6 +42,7 @@ const FORM = { fight: { loop: 0, surge: 5, seq: [['call', 'suona'], ['vow5', 'bo
    and whenever the files are missing. a, b = loop points in seconds. Every arena fights to its own score (a_<arena>), a boss fight brings its
    own (a_boss), and when the pagodas lose their shields the first battle theme comes in for the finish. Scores: score/arenas.py. */
 const TRACK = {years: {a: 1.05, b: 131.9591}, sage: {a: 1.7118, b: 58.1824}, express: {a: 1.8938, b: 76.8937}, vow: {a: 28.55, b: 135.2167}, battle: {a: 1.05, b: 76.5339, surge: 60.05, verse: 5.86},
+  a_terrace: { a: 8.669, b: 77.2405, verse: .05 },
   a_flame: { a: 8.2142, b: 72.6918, verse: .05 },
   a_palace: { a: 10.65, b: 97.05, verse: .05 },
   a_bamboo: { a: 9.1856, b: 82.4059, verse: .05 },
@@ -60,7 +61,7 @@ Object.assign(Snd, {
   /* ---- recordings ---- */
   rec(id) { const R = this.recs || (this.recs = {}); if (!R[id]) { const q = R[id] = { id }; q.p = fetch('music/' + id + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { q.raw = b; return this.decode(q); }).catch(() => { q.bad = 1; }); } else if (R[id].raw && !R[id].buf) this.decode(R[id]); R[id].used = performance.now(); return R[id]; },
   decode(q) { if (q.buf || !q.raw || q.busy) return; const A = window.OfflineAudioContext || window.webkitOfflineAudioContext, d = this.dc || (this.dc = new A(2, 64, 44100)); q.busy = 1; return new Promise(ok => { const no = () => { q.bad = 1; ok(); }; try { const p = d.decodeAudioData(q.raw.slice(0), b => { q.buf = b; q.busy = 0; ok(); }, no); if (p && p.catch) p.catch(() => { }); } catch { no(); } }); }, // needs no tap, so the music is ready before the first one
-  warm(...ids) { for (const id of ids) this.rec(id); const L = Object.values(this.recs || {}).filter(q => q.buf && !['sting', 'win', 'lose'].includes(q.id)).sort((a, b) => b.used - a.used); for (const q of L.slice(4)) q.buf = null; }, // keep only the few in use unpacked
+  warm(...ids) { for (const id of ids) this.rec(id); const L = Object.values(this.recs || {}).filter(q => q.buf && !['sting', 'win', 'lose'].includes(q.id)).sort((a, b) => b.used - a.used); for (const q of L.slice(this.lite ? 3 : 4)) q.buf = null; }, // keep only the few in use unpacked
   tape(id, at, from, loop, gain = 1) { const q = this.rec(id), c = this.ctx; if (!q.buf) return null; const s = c.createBufferSource(), g = c.createGain(), T = TRACK[loop || id]; s.buffer = q.buf; if (loop) { s.loop = true; s.loopStart = T.a; s.loopEnd = Math.min(T.b, q.buf.duration - .01); } g.gain.value = gain; s.connect(g).connect(this.tapeBus()); s.start(at, from); return { s, g, id, at, from }; },
   hushTo(v) { if (this.tb) this.tb.gain.setTargetAtTime(this.on && this.music ? v : 0, this.ctx.currentTime, .15); },
   tapeBus() { if (!this.tb || this.tb.context !== this.ctx) { this.tb = this.ctx.createGain(); this.tb.connect(this.duckG); } return this.tb; },
