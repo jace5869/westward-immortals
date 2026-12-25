@@ -137,11 +137,11 @@ const TUNE = {
      wins from ending in two minutes). */
   diff: [ // easy, normal, hard
     { think: .65, err: .45, dmg: .68, hp: .86, dodge: .05, cast: .3, toYou: .68, focus: 6, ally: .88, wall: [.34, .13], wallT: 205 }, // wallT = when the guardians' early resistance starts to fade
-    { think: .46, err: .28, dmg: .85, hp: .965, dodge: .16, cast: .5, toYou: .88, focus: 3, ally: .92, wall: [.62, .36],
+    { think: .46, err: .28, dmg: .855, hp: .975, dodge: .16, cast: .5, toYou: .885, focus: 3, ally: .92, wall: [.62, .36],
       team: { think: .36, cast: .6, dmg: .88, hp: .985, toYou: .9, ally: .89, wall: [.62, .48] } }, // team games had no resistance at all
-    { think: .3, err: .18, dmg: .87, hp: .98, dodge: .32, cast: .7, toYou: .88, focus: 1, ally: .92, wall: [.9, .8],
-      team: { dmg: .9, hp: 1, ally: .92 } }],
-  duel: { wukong: .88, tang: .82, sha: .84, bajie: .96, dragon: 1.31, fan: 1.26, bull: 1.1, bone: 1.24 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
+    { think: .3, err: .18, dmg: .86, hp: .965, dodge: .32, cast: .7, toYou: .87, focus: 1, ally: .92, wall: [.9, .8],
+      team: { dmg: .9, hp: 1.005, toYou: .885, ally: .92 } }],
+  duel: { wukong: .88, tang: .9, sha: .88, bajie: .97, dragon: 1.31, fan: 1.19, bull: 1.1, bone: 1.28 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
   allySkill: { think: .28, err: .15, dodge: .4, cast: .8 },
   /* helping friends. tire = how much less the last of many heals is worth, full = share of their health in recent heals that counts as many, calm = how fast that wears off a second,
      late = what all help is worth at the end, fading from the surge on; guard = the share of a blow Bajie takes for a friend below guardAt health; weak = damage lost to a curse, wilt = healing lost to it */
