@@ -9,7 +9,8 @@ defMap('bamboo', {
     ['line', [[-3, 28], [-18, 31], [-28, 20], [-20, 8]], 3.6], ['circle', -27.5, 20.5, 6], // the shrine trail
   ],
   holes: [['line', [[4, 6], [6, 0], [4, -6]], 8.4, { look: 'pond' }]],
-  solids: [['circle', -12.5, 21.5, 1.5, { h: 9, look: 'bamboo clump' }], ['circle', -17, 7, 1.5, { h: 9, look: 'bamboo clump' }], ['circle', 11.5, 31, 1.5, { h: 9, look: 'bamboo clump' }], ['circle', 19, 15.5, 1.5, { h: 9, look: 'bamboo clump' }]],
+  solids: [['circle', 8, 0, 2.2, { h: 6, look: 'hermit pavilion' }], // on its island in the pond: nobody walks there, but it stops shots
+    ['circle', -12.5, 21.5, 1.5, { h: 9, look: 'bamboo clump' }], ['circle', -17, 7, 1.5, { h: 9, look: 'bamboo clump' }], ['circle', 11.5, 31, 1.5, { h: 9, look: 'bamboo clump' }], ['circle', 19, 15.5, 1.5, { h: 9, look: 'bamboo clump' }]],
   core: 52, spawn: [0, 59.5], towers: [[-5.5, 13], [0, 34]],
   paths: [[[0, 47], [6, 39], [2, 27], [-9, 14.5], [-12, 0]]],
   peaches: [[24.5, 26]], shrines: [[-27.5, 20.5, 3.2]],
