@@ -444,7 +444,7 @@ class Sim {
         if (fin) { if (u.hid === 'sha') { o.slow = .45; o.slowT = 1.6; } if (u.hid === 'tang') o.stun = .22; if (u.hid === 'wukong') o.kb = .5; if (u.hid === 'bajie') { o.slow = .3; } if (u.hid === 'bull') o.kb = .8; if (u.hid === 'fan') o.kb = 1.1; }
         const arc = fin && (u.hid === 'wukong' || u.hid === 'sha' || u.hid === 'tang') ? Math.PI : D.arc * (g ? 1.4 : 1), rr = range * (fin ? 1.15 : 1);
         // extra targets take less, so waves are not wiped by a single swing
-        let n = 0, fed = 0; const L = this.foes(u, e => { const d = dist(u, e); return d < rr + e.r && (d < 1 + e.r || Math.abs(angDiff(Math.atan2(e.x - u.x, e.z - u.z), u.dir)) < arc); }).sort((a, b) => (b === T) - (a === T));
+        let n = 0, fed = 0; const L = this.foes(u, e => { const d = dist(u, e); return d < rr + e.r && (d < 1 + e.r || Math.abs(angDiff(Math.atan2(e.x - u.x, e.z - u.z), u.dir)) < arc) && (!D.sweep || this.inSight(u, e)); }).sort((a, b) => (b === T) - (a === T));
         for (const e of L) { this.hit(u, e, Object.assign({}, o, { dmg: o.dmg * (n ? D.sweep ? .75 : .6 : 1) })); n++; if (!(e.st.inv > 0)) fed++; }
         if (D.res === 'spirit' && fed) u.res = Math.min(100, u.res + 8 + 2 * Math.min(4, fed) + (fin ? 5 : 0));
         if (D.res === 'tide' && fed) u.res = Math.min(100, u.res + 4); if (D.res === 'gale' && u.res >= 95) { u.res -= 45; this.proj({ src: u, team: u.team, x: u.x + Math.sin(u.dir) * 2, z: u.z + Math.cos(u.dir) * 2, dir: u.dir, spd: 23, range: 12, r: 1.3, look: 'gale', pierce: 1, cover: 1, o: { dmg: this.atkd(u) * 1.9, look: 'fan', kb: .7, big: 1 } }); this.emit('shoot', { u: u.id, look: 'wind' }); }
@@ -707,7 +707,7 @@ class Sim {
   /* ============================================================ moving about */
   /* after a few seconds without a fight a hero's cloud comes and carries them, nearly twice as fast */
   cloud(u, dt) {
-    const c = u.cmd, was = u.ride, calm = this.t - Math.max(u.dmgT, u.actT) > TUNE.ride.after && (hyp(c.mx, c.mz) > .3 ? !(u.still = 0) : was > 0 && (u.still += dt) < 1.2) && !u.casting && !u.dash && !(u.st.stun > 0) && !(u.st.root > 0) && !u.dummy; u.ride = clamp(was + (calm ? dt * 2 : -dt * 7), 0, 1);
+    const c = u.cmd, was = u.ride, calm = this.t - Math.max(u.dmgT, u.actT) > TUNE.ride.after && (hyp(c.mx, c.mz) > .3 ? !(u.still = 0) : was > 0 && (u.still += dt) < 1.2) && !u.casting && !u.dash && !(u.st.stun > 0) && !(u.st.root > 0) && !(u.st.guise > 0) && !u.dummy; u.ride = clamp(was + (calm ? dt * 2 : -dt * 7), 0, 1);
     if (u.ride > 0 !== was > 0) this.emit('cloud', { u: u.id, on: u.ride > 0 }); if (u.ride > 0 && !u.dash && !(u.st.air > 0)) u.y = .5 * smooth(u.ride);
   }
   /* a computer player keeps heading for its goal between decisions */

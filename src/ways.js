@@ -41,10 +41,12 @@ Object.assign(Sim.prototype, {
   },
   /* thrown against a wall or the edge */
   crash(u) { const by = u.slamBy; u.slamT = 0; u.kx = u.kz = 0; this.emit('fx', { n: 'wallslam', x: u.x, z: u.z, u: u.id, d: 0, team: by.team }); this.hurt(by, u, u.slamN, { ab: true }); if (!u.dead) this.status(by, u, { stun: .9 }); },
+  /* nothing solid between u and the near side of e */
+  inSight(u, e) { const d = dist(u, e) || 1, k = Math.max(0, d - e.r - .4) / d; return sees(u.x, u.z, u.x + (e.x - u.x) * k, u.z + (e.z - u.z) * k); },
   /* the Bone Spirit's touch: one pulse of the thread between her and T. It grows while it holds the same one */
   drain(u, T, per, range, fin) {
     this.after(per * .18, () => {
-      if (u.dead || u.st.stun > 0) return; if (T.dead || dist(u, T) - T.r > range + 1.6 || this.unseen(T)) { u.hold = 0; u.held = 0; return; } u.hold = u.held === T.id && this.t - u.heldT < per * 1.7 ? Math.min(5, u.hold + 1) : 0; u.held = T.id; u.heldT = this.t; const amb = u.ambush > this.t; u.ambush = 0;
+      if (u.dead || u.st.stun > 0) return; if (T.dead || dist(u, T) - T.r > range + 1.6 || this.unseen(T) || !this.inSight(u, T)) { u.hold = 0; u.held = 0; return; } u.hold = u.held === T.id && this.t - u.heldT < per * 1.7 ? Math.min(5, u.hold + 1) : 0; u.held = T.id; u.heldT = this.t; const amb = u.ambush > this.t; u.ambush = 0;
       const o = { dmg: this.atkd(u) * (.62 + .13 * u.hold) * (amb ? 2.6 : 1), look: 'bone', big: amb }; if (u.burn) { o.burn = 6 * u.burn * this.pow(u); o.burnT = 2.5; } if (amb) o.fear = 1.1; const n = this.hit(u, T, o); if (T.kind !== 'tower' && T.kind !== 'core') this.heal(u, n * (T.kind === 'hero' ? .13 : .06), true); this.emit('drain', { u: u.id, to: T.id, k: u.hold, amb }); if (fin && u.set3 === 'beast' && !T.dead) this.after(.1, () => { if (!T.dead) { this.hit(u, T, { dmg: this.atkd(u) * .8, look: 'bone', big: 1 }); this.emit('fx', { n: 'claws', u: u.id, x: u.x, z: u.z, d: u.dir, r: 3, team: u.team }); } });
     });
   },
