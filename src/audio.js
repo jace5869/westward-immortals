@@ -250,6 +250,7 @@ const FXSND = {
   whirlstaff: [[.02, 'swingbig'], [.3, 'swingbig'], [.34, 'boom']], onehair: [[.12, 'boom']], stolen: 'hit_wukong', stamp: e => e.k > 1 ? 'staffland' : 'boom', belltoll: 'toll', bellroof: [[0, 'bellfall'], [.3, 'belldrop']], roofend: 'tolllast', palm: e => e.great ? '' : 'holy',
   poolburst: 'water', banks: 'water', spout: [[0, 'flood']], spoutfall: [[0, 'water'], [.05, 'thumpbig']], rakespin: [[0, 'swingbig'], [.05, 'hit_bajie']], pigdrop: 'belly', downhill: [[0, 'boom'], [.5, 'boom', 6], [1, 'boom', 12]], sink: 'water', surface: 'water', fourseas: 'roar', icespear: [[.3, 'ice']],
   gustdown: 'wind', bigstorm: 'tempest', stormend: [[0, 'fanbeat'], [.05, 'crash']], threedoors: 'fire', anger: 'fire', throwdown: 'boom', whitebull: [[0, 'giant'], [.1, 'volcano']], ribs: 'cageshut', funeral: [[0, 'ghost'], [.03, 'boom']], graves: [[0, 'cage'], [.4, 'cagebite']],
+  pitend: [[0, 'water'], [.16, 'boom']], wards: [[0, 'water'], [.06, 'bone']], skullblock: 'hit_bone', windwall: [[0, 'wind'], [.12, 'fanbeat']], sentback: 'hit_fan', wallslam: 'boom', bonepick: '', bouquet: [[0, 'bone'], [.18, 'cageshut']], mask: 'ghost',
   saved: [[0, 'stone'], [.1, 'gong']], lastwalk: 'ghost', blaze: 'fire', claws: 'swingbig', recharge: 'level',
 };
 const HITSND = { rain: 'hit_dragon', lance: 'hit_dragon', water: 'hit_dragon', dragonhit: 'hit_dragon', flood: 'hit_sha', skulls: 'hit_bone', skull: 'hit_bone', cage: 'hit_bone', sand: 'hit_minion', twister: 'hit_fan', wind: 'hit_fan', peal: 'hit_tang', tower: 'hit_fire', orb: 'hit_fire', minion: 'hit_minion' };

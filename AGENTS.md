@@ -40,6 +40,7 @@ Claude, Codex, Gemini and the owner all work in this repo, so:
 | Ground plans and objective spots | `maps/<arena>.js`, explained in `docs/MAPS.md` |
 | Scenery | `arenas/<arena>.js`, with the building kit in `kit/` (`docs/KIT.md`, `docs/ARENA-ART.md`) |
 | Light, materials, picture effects | `world.js`, `kit/a-light.js`, `kit/b-mats.js`, `post.js` |
+| How Iron Fan, the Bone Spirit and Sha fight | `ways.js` (rules), `fx3.js` (looks) |
 | Second versions of abilities, charms, sets, runs | `arts.js` (rules), `fx2.js` (looks); hero levels and what they unlock: `grow.js` |
 | Heroes | `heroes.js` (built from code), `models.js` (loads the GLB models), `anim.js`, `faces.js`, `sculpt.js` |
 | Outfits and trophies | `wear.js`, `wardrobe.js` |

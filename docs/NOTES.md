@@ -55,3 +55,11 @@ Start with `AGENTS.md`. This file is the detail behind it.
 
 ## Music
 `Snd.score(mode)` in `src/music.js` picks the recording: `a_<arena>` in the match, `a_boss` while a boss fight is near the player (`Snd.bossOn`, set in `step`), `battle` from the surge on. A score that was interrupted goes on where it stopped. `score/seams.py` checks the loop points.
+
+## Three heroes with their own way of fighting (25 Dec, evening)
+- Rules in `src/ways.js`, looks in `src/fx3.js`, checks in `test/test-ways.js`, pictures with `tools/scene-ways.js`, cost per frame with `tools/cost-ways.js`.
+- Meters: `D.res` is now `qi`, `spirit` (Tang), `gale` (Iron Fan: filled by moving), `bones` (Bone Spirit: 20 a bone, filled by deaths near her) or `tide` (Sha: filled by blows on him and friends within 9 m). `METER` has the names, `meterAt` what a hero starts with, `Sim.meter` the slow filling.
+- Iron Fan: `D.sweep` + `D.arc` (one beat hits everyone in front), `D.glide` (attacks don't slow her), full Gale adds a blade down the lane. `o.slam` on a hit = stunned and hurt if knocked into a wall or edge. `sim.walls` are walls of wind: `sendBack` turns enemy shots round, guardians' shots just stop. `a.hops` = how many times an ability can be used for one price.
+- Bone Spirit: `D.drain` (a `drain` event each pulse, `k` 0 to 5 = how long it has held). `a.all` = spends every bone. Skeletons are pets with `hid: 'skel'` (model: `TROOPS.skel`). `st.guise` = disguised: `unseen()` for the other side, drawn as one of their soldiers; `u.ambush` marks the first blow out of it. `st.fear` = runs away.
+- Sha: `u.ward` skulls (`guardWith`, `skull`), `pour` leaves river water (zone look `stream`; pools on one spot count once through `wetT`), `st.sink` = under the ground.
+- Strength, computer against computer, 3v3: every hero between 39% and 65% on Normal and Hard (320 matches). A casual player on Normal: Iron Fan 68%, Bone Spirit 64%, Sha 86%.

@@ -374,7 +374,7 @@ function troopSculpt(id) {
   if (typeof document !== 'undefined') FACE_CACHE[id] = faceTex(base, S.def); // both soldiers of a side share one painted sheet
   /* swap to the far mesh by distance from the camera; the skeleton is the same */
   S.rigged = (rig) => { rig.mesh.scale.setScalar(TROOP_SIZE); rig.mesh.onBeforeRender = (r, sc, cam) => { const e = rig.mesh.matrixWorld.elements, c = cam.matrixWorld.elements, d = Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14]) * (cam.fov ? Math.tan(cam.fov * .00873) / .4 : 1), f = d > (rig.far ? TROOP_FAR - 2 : TROOP_FAR) * (rig.root.scale.y || 1); if (f !== !!rig.far) { rig.far = f; rig.mesh.geometry = f ? far : S.geo; } }; };
-  if (base === id && typeof setTimeout !== 'undefined') setTimeout(() => troopSculpt(id + 'B'), 400);
+  if (base === id && TROOPS[id + 'B'] && typeof setTimeout !== 'undefined') setTimeout(() => troopSculpt(id + 'B'), 400);
   return S;
 }
 const SCULPT_CACHE = {};
