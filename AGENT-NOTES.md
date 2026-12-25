@@ -33,6 +33,13 @@ Desktop: up to 2.5 million triangles and 350 draw calls a frame. Phone (`LOW` / 
 
 `build.js` joins every file into one scope, so top-level names must be unique across files. It picks up new files in `arenas/` and `ults/` by itself; add any new folder the same way.
 
+## Online play: what every other part has to know
+- `src/wire.js` packs a match, `src/net.js` unpacks it on the page (`NetSim`, a stand-in for `Sim`, and the screens), `server/` runs it. Check: `cd server && npm test`.
+- Drawing, interface and sound may keep reading `sim` as before. `sim.net` is true online. There, `sim.units` positions are already smoothed, and `sim.player` is moved at once by the real rules (`Sim.tick`) and put right later.
+- **A new unit field that the picture needs** must be added to `W_UNIT` in `wire.js` and to `dress()` in `net.js`. Fields of my own hero that change how he moves or casts go into `W_ME` and `restore()`. New conditions in `newSt` travel by themselves.
+- **New events travel by themselves** if they hold only numbers, words, units, shrines, peaches, webs, kegs, souls and warnings. Name things as the old ones do (`x z d dir team u to`): the page turns the arena round for the far side by those names.
+- `sim.js` must not assume one player: ask `u.isPlayer`, not `u === this.player`. Never keep a match's state outside the `Sim` object: one server runs many matches.
+
 ## Bosses: the contract
 - Rules side: a unit with `kind: 'boss'`, `boss: '<id>'` (the arena id), `team` (2 while neutral), `x z dir hp max dead st`, `mv` (current speed), and `act` = null or `{ n: 'atk' | 'slam' | 'special' | 'roar', t, d }` (seconds in, seconds long).
 - Model side: `BOSSES.<id> = { name, h, build(low) }`, where `build` returns `{ root, mats, update(dt, unit) }`. `root` stands on the ground facing +z at `rotation.y = 0`; `h` is its height; `mats` are its materials, for the hit flash and fade.

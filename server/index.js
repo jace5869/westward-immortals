@@ -3,12 +3,12 @@
    Settings come from the environment; see README.md. Nothing is written to disk. */
 const http = require('http'), fs = require('fs'), path = require('path');
 const { WebSocketServer } = require('ws');
-const { MAPS } = require('../src/sim.js');
+const { Sim, MAPS, setMap } = require('../src/sim.js');
 const { WIRE_V, WireIn } = require('../src/wire.js');
 const { Room, now } = require('./room.js');
 
 const num = (k, d) => { const v = +process.env[k]; return Number.isFinite(v) && process.env[k] !== '' && process.env[k] != null ? v : d; };
-const CFG = { port: num('PORT', 8080), host: process.env.HOST || '0.0.0.0', rooms: num('MAX_ROOMS', 40), perIp: num('MAX_PER_ADDRESS', 60), proxy: process.env.TRUST_PROXY === '1', origins: (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean), site: process.env.SITE_DIR || path.join(__dirname, 'site') };
+const CFG = { port: num('PORT', 8080), host: process.env.HOST || '0.0.0.0', rooms: num('MAX_ROOMS', 20), perIp: num('MAX_PER_ADDRESS', 60), proxy: process.env.TRUST_PROXY === '1', origins: (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean), site: process.env.SITE_DIR || path.join(__dirname, 'site') };
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ23456789'; // no vowels, so no words; no 0, 1 or O, so nothing to misread
 
 /* so many of something each second, with some saved up */
@@ -50,7 +50,7 @@ class Hub {
   sweep() { const t = now(); for (const r of [...this.rooms.values()]) { let why = 'error'; try { why = r.sweep(t); } catch (e) { this.log(`room ${r.code} failed: ${e && e.stack}`); } if (why) this.close(r, why); } for (const s of this.socks) { const q = t - s.alive; if (q > 25) s.ws.terminate(); else if (q > 8 && !s.pinged) { s.pinged = true; s.ws.ping(); } else if (q < 8) s.pinged = false; } for (const [k, b] of this.guess) if (b.full) this.guess.delete(k); }
   get playing() { let n = 0; for (const r of this.rooms.values()) if (r.sim) n++; return n; }
   get players() { let n = 0; for (const r of this.rooms.values()) n += r.online; return n; }
-  status() { return { ok: !this.shut, rooms: this.rooms.size, playing: this.playing, players: this.players }; }
+  status() { return { ok: !this.shut, rooms: this.rooms.size, playing: this.playing, players: this.players, skipped: this.slow }; }
   stop() { clearTimeout(this.timer); clearInterval(this.each); }
 }
 
@@ -82,10 +82,14 @@ function serve(opt = {}) {
   return new Promise((ok, no) => { web.on('error', no); web.listen(opt.port ?? CFG.port, opt.host || CFG.host, () => ok({ hub, web, site, stop, port: web.address().port })); });
 }
 
+/* the first match in an arena has to work out its walls and routes. Do that now, in small slices, with a practice match that nobody sees */
+async function warm(hub) { const t = now(); for (const m of MAPS) { const s = new Sim({ mode: 3, diff: 1, map: m.id, seed: 1, auto: true }); for (let i = 0; i < 9000 && !s.over && !hub.shut; i += 30) { await new Promise(setImmediate); setMap(m.id); for (let k = 0; k < 30; k++) s.step(1 / 60); s.ev.length = 0; } } hub.log(`all arenas ready after ${(now() - t).toFixed(0)} s`); }
+
 if (require.main === module) serve().then(S => {
+  warm(S.hub);
   console.log(`Westward match server on port ${S.port}: ${S.site.hash ? 'page ' + S.site.hash : 'no page yet (run node server/site.js)'}, ${MAPS.length} arenas, at most ${CFG.rooms} rooms`);
-  setInterval(() => { const s = S.hub.status(); if (s.rooms || S.hub.slow) console.log(`rooms ${s.rooms}, playing ${s.playing}, players ${s.players}, memory ${(process.memoryUsage().rss / 1048576).toFixed(0)} MB, steps skipped ${S.hub.slow}`); S.hub.slow = 0; }, 300000).unref();
+  setInterval(() => { const s = S.hub.status(); if (s.rooms) console.log(`rooms ${s.rooms}, playing ${s.playing}, players ${s.players}, memory ${(process.memoryUsage().rss / 1048576).toFixed(0)} MB, steps skipped ${S.hub.slow}`); }, 300000).unref();
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { console.log('stopping'); S.stop().then(() => process.exit(0)); });
   process.on('unhandledRejection', e => console.log('unhandled: ' + (e && e.stack || e)));
 }, e => { console.error(e.message); process.exit(1); });
-module.exports = { serve, Hub, CFG };
+module.exports = { serve, warm, Hub, CFG };

@@ -9,7 +9,9 @@ services:
     image: localhost/westward:latest
     container_name: westward-game
     environment:
-      MAX_ROOMS: "${MAX_ROOMS:-40}"
+      MAX_ROOMS: "${MAX_ROOMS:-20}"
+      # high, because rootless port forwarding often makes all players look like one address
+      MAX_PER_ADDRESS: "${MAX_PER_ADDRESS:-200}"
     expose:
       - "8080"
     read_only: true
