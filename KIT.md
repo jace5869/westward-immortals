@@ -71,7 +71,7 @@ ground: { base: 'grass', tint: '#6f7f42', second: 'moss', secondTint: '#5d6e38',
 - `joint`: moss (or gold, or ash) in the joints of the road. `wet`: damp everywhere, 0 to 1. `team`: warm tint on the enemy side.
 - `special`, shown where the fourth mask is painted: `'ice'`, `'magma'` (glowing cracks: use with `base: 'crack'`), `'current'` (flowing light).
 - `edge.kind`: `cliff` (`verge, drop, steep, lip`), `shore` (`verge, span, drop`), `rise` (hills: `verge, span, up, drift`), `flat` (a plaza that goes on), or `h(x, z, d, n, m)` returning your own height at `d` metres outside. `edge.margin` = how far land reaches.
-- `paint: false` stops the default roads so you can paint your own. `hole` = depth of the map's holes, `edge.gap` = depth of narrow gaps (9).
+- `paint: false` stops the default roads so you can paint your own. `hole` = depth of the map's holes, `edge.gap` = depth of narrow gaps (9). `fuzz` = how ragged painted edges are: 1 earth, 0.15 for cut stone and inlays. `edge.reach` = metres past the edge where the land mesh stops.
 
 **Masks**: `this.road`, `this.wear`, `this.wet`, `this.spec`. Each has `line(points, width, soft, k)`, `disc(x, z, r, soft, k)`, `ring(x, z, r, width)`, `box(x, z, w, h)`, `fn((x, z, d, v) => 0..1)` and `at(x, z)`. A negative `k` rubs out. Paint before you scatter grass: it avoids roads. Puddles: `this.wet.disc(4, 10, 2, 2)`.
 
@@ -86,6 +86,7 @@ Every list of places is `[[x, y, z, turn, scale, tiltX, tiltZ], ...]`; scale may
 - `this.lampSpots({ every: 8, off: 5.7 })`: pairs beside the troop path, turned to face it, clear of guardians and shrines. Use it for lamps, banners, statues.
 - `this.along(step, off, { skip(x, z) })`: a place every `step` metres along the edge, `off` metres outside, **turned to face in**. For walls, lamps, banners, statues.
 - `this.contour(off, step)`: the edge itself as loops of `[x, z]`.
+- `this.rim(x, z, dx, dz)`: walk that way until the floor ends; where a bridge or stair should start.
 - `this.inward(x, z)`: the turn that faces the arena. `this.kept(x, z, m)`: true near a core, shrine or pad. `this.B`: the box `{ x0, x1, z0, z1 }` round the walkable ground. `this.rnd()`: repeatable random.
 
 ## 5. Putting things down
@@ -93,6 +94,8 @@ Every list of places is `[[x, y, z, turn, scale, tiltX, tiltZ], ...]`; scale may
 - `this.place(mesh, x, z, { y, turn, scale, far, shade })`: one building. `far: true` for things on the horizon (no shadow, cheaper).
 - `this.put(mesh, KIT.mat(), places, { shadow, tint(i, p), shade, dyn })`: many copies in few draw calls. `shade` = radius of the soft dark patch at the foot: always give small things one, it is what makes them stand on the ground. `dyn: true` if it moves.
 - `this.split(geo)`: a big one-off `Geo` (section 12), cut so off-screen parts are skipped.
+
+- `this.later(() => { ... })`: build it a frame or two after the arena opens. Put the palace on the horizon, islands and mountains in there, one big thing per call, so the page never stalls. Things near the start belong outside it.
 
 Shadows of everything still are taken once, so they cost nothing per frame, on phones too. If you change scenery during a match set `this.stale = true` once. Anything you animate needs `userData.dyn = 1`.
 
@@ -129,6 +132,7 @@ Rocks need the other mapping: `KIT.mat({ tri: 1 })`. The `this.` calls do it for
 - `this.water({ y: -1.1, kind: 'water' | 'lava' | 'spirit', deep, shallow, foam, clear, wave, speed, flow, box | poly | disc | holes | beyond })`: finds its own shoreline from the land, with foam. Lake round the arena: `edge: { kind: 'shore', drop: 3 }` and `this.water({ y: -.9, beyond: 90 })`. A pool in a basin: `disc: [x, z, r], depth: () => 1`.
 - `this.waterfall(x, y, z, width, height, turn, { col, foam, out })`.
 - `this.mist([[x, y, z, width, depth], ...], colour, strength)`: lying mist. Few and large; it is see-through and costs fill.
+- `this.puffs([[x, y, z, size], ...], { lit, shade, k })`: heaps of soft cloud, lit by the sun. Good lapping at an edge.
 - `this.skyline({ n, near, far, foot, style, kinds, scale, skip })`: roofs and towers in the haze. One landmark you want people to remember is worth more: `this.place(KIT.tower({...}), x, z, { far: true, scale: 3 })`.
 
 ## 10. Light
