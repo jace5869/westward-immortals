@@ -109,16 +109,19 @@ function sculpt(def) {
 
 /* ---- material: soft two-tone light, painted faces and cloth, crisp rim, hit flash ---- */
 const BLANK = (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; })();
-const TOON = (c) => c.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', `float ndl = dot( geometryNormal, directLight.direction );
-	float dotNL = mix( smoothstep( -.04, .2, ndl ) * ( .74 + .26 * saturate( ndl ) ), saturate( ndl * .8 + .2 ), smoothstep( .3, .9, gMetal ) );
-	reflectedLight.directDiffuse += directLight.color * material.diffuseColor * ( material.diffuseColor + vec3( .10, .015, .03 ) ) * smoothstep( -.3, .02, ndl ) * smoothstep( .3, .06, ndl ) * .32;`);
+/* light on fighters: true highlights, and a diffuse edge that wraps a little and warms where it turns, as skin and silk do */
+const TOON = (c) => c.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `float ndl = dot( geometryNormal, directLight.direction ), wr = saturate( ( ndl + .22 ) / 1.22 );
+	reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor ) * ( wr * wr * ( 1.6 - .6 * wr ) + vec3( .10, .02, .0 ) * smoothstep( -.3, .0, ndl ) * smoothstep( .3, .0, ndl ) );`);
+/* the edge light: strongest on the side the sun is on, so it belongs to the scene */
+const RIM = `vec3 rS=(viewMatrix*vec4(uSunD,0.)).xyz;float rV=clamp(dot(normal,normalize(vViewPosition)),0.,1.),rm=pow(1.-rV,3.2);float rL=smoothstep(-.35,.75,dot(normal,rS));outgoingLight+=(uRim*.5+uSunC*.5)*(diffuseColor.rgb*.7+.18)*rm*uRimS*(.35+1.5*rL)*(.35+.65*wiF);
+      {float hk=uFlash*(.28+.72*rm);outgoingLight=outgoingLight*(1.+hk*.55)+vec3(1.,.40,.10)*hk*.62;}`;
 function heroMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: !!o.ghost, depthWrite: !o.ghost, blending: o.ghost ? THREE.AdditiveBlending : THREE.NormalBlending }); m.envMapIntensity = .8;
   const U = m.userData.U = o.U || { uRim: { value: new THREE.Color(o.rim || '#ffe2b0') }, uRimS: { value: o.rimS ?? .5 }, uFlash: { value: 0 }, uTint: { value: new THREE.Color(o.tint || '#ffffff') }, uTintA: { value: o.tintA || 0 }, uFade: { value: o.fade ?? 1 }, uDis: { value: 0 }, uFace: { value: BLANK }, uMood: { value: 0 }, uEye: { value: .25 } };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 mre,fuv; varying vec3 vMre,vBind,vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=mre; vBind=position; vF=fuv;');
+    LIT(s); s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 mre,fuv; varying vec3 vMre,vBind,vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=mre; vBind=position; vF=fuv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vMre,vBind,vF; uniform vec3 uRim,uTint; uniform float uRimS,uFlash,uTintA,uFade,uDis,uMood,uEye; uniform sampler2D uFace; float gMetal;
+      varying vec3 vMre,vBind,vF; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uFade,uDis,uMood,uEye; uniform sampler2D uFace; float gMetal;
       float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       float nn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
       .replace('#include <lights_physical_pars_fragment>', () => TOON(THREE.ShaderChunk.lights_physical_pars_fragment))
@@ -130,8 +133,7 @@ function heroMaterial(o = {}) {
       diffuseColor.rgb=mix(diffuseColor.rgb,uTint,uTintA);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMre.y,.08,1.);\n#ifdef USE_ROUGHNESSMAP\nroughnessFactor=clamp(roughnessFactor*texture2D(roughnessMap,vRoughnessMapUv).g,.08,1.);\n#endif').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMre.x;\n#ifdef USE_METALNESSMAP\nmetalnessFactor*=texture2D(metalnessMap,vMetalnessMapUv).b;\n#endif\ngMetal=metalnessFactor;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMre.z+fEm;')
-      .replace('#include <opaque_fragment>', `float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.),rm=pow(1.-nv,2.6),rc=smoothstep(.56,.78,1.-nv);
-      outgoingLight+=(uRim*.6+diffuseColor.rgb*.8)*rc*uRimS*smoothstep(-.35,.5,normal.y+normal.x*.45); outgoingLight=mix(outgoingLight,vec3(1.,.93,.8)*1.6,uFlash);
+      .replace('#include <opaque_fragment>', `${RIM}
       ${o.ghost ? 'diffuseColor.a=uFade*(.18+rm); outgoingLight=uTint*(.35+rm*1.4);' : ''}
       if(uDis>0.) outgoingLight+=uTint*smoothstep(.1,0.,nn(vBind*9.)*.75+nn(vBind*30.)*.25-uDis)*2.;
       #include <opaque_fragment>`);
