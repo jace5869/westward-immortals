@@ -36,6 +36,8 @@ Desktop: up to 2.5 million triangles and 350 draw calls a frame. Phone (`LOW` / 
 ## Bosses: the contract
 - Rules side: a unit with `kind: 'boss'`, `boss: '<id>'` (the arena id), `team` (2 while neutral), `x z dir hp max dead st`, `mv` (current speed), and `act` = null or `{ n: 'atk' | 'slam' | 'special' | 'roar', t, d }` (seconds in, seconds long).
 - Model side: `BOSSES.<id> = { name, h, build(low) }`, where `build` returns `{ root, mats, update(dt, unit) }`. `root` stands on the ground facing +z at `rotation.y = 0`; `h` is its height; `mats` are its materials, for the hit flash and fade.
+- `BOSSES` is declared once, in `src/bosses/_index.js`. Do not declare it again.
+- Viewer: `tools/shoot.sh tools/scene-boss.js '{"boss":"snow","w":800,"h":600,"views":["front","face"]}'` makes `shots/boss_<id>_<view>.jpg` and prints triangles, meshes and build time. Views: front three side back face walk atk1 atk2 slam1 slam2 special1 special2 roar dead fight. Add `"low":1` for the phone version.
 - Who they are: terrace: the Cloud Crane Elder. flame: Red Boy, the Fire Child. palace: the Dragon Turtle. bamboo: the Tiger Vanguard. court: the Mighty Miracle God. desert: the Scorpion Demon. snow: the Rhinoceros King. webs: the Spider Queen. market: the Lantern Lion. hell: Ox-Head.
 
 ## Your copy
