@@ -39,9 +39,20 @@ const THEMES = [
 const FORM = { fight: { loop: 0, surge: 5, seq: [['call', 'suona'], ['vow5', 'both', -3], ['march', 'horns'], ['sage', 'both', -5], ['lull', 'erhu'], ['vow5', 'both', -1]] } };
 
 /* The same score played by a sampled orchestra and recorded (see music/). The live synth above plays until a recording has loaded,
-   and whenever the files are missing. a, b = loop points in seconds. Each arena adds a layer on top of the battle track. */
-const TRACK = {years: {a: 1.05, b: 131.9591}, sage: {a: 1.7118, b: 58.1824}, express: {a: 1.8938, b: 76.8937}, vow: {a: 28.55, b: 135.2167}, battle: {a: 1.05, b: 76.5339, surge: 60.05, verse: 5.86}};
-const LAYER = { terrace: 'pluck', court: 'pluck', market: 'pluck', palace: 'water', snow: 'water', bamboo: 'reed', desert: 'reed', webs: 'dark', hell: 'dark', flame: 'fire' };
+   and whenever the files are missing. a, b = loop points in seconds. Every arena fights to its own score (a_<arena>), a boss fight brings its
+   own (a_boss), and when the pagodas lose their shields the first battle theme comes in for the finish. Scores: score/arenas.py. */
+const TRACK = {years: {a: 1.05, b: 131.9591}, sage: {a: 1.7118, b: 58.1824}, express: {a: 1.8938, b: 76.8937}, vow: {a: 28.55, b: 135.2167}, battle: {a: 1.05, b: 76.5339, surge: 60.05, verse: 5.86},
+  a_flame: { a: 8.2142, b: 72.6918, verse: .05 },
+  a_palace: { a: 10.65, b: 97.05, verse: .05 },
+  a_bamboo: { a: 9.1856, b: 82.4059, verse: .05 },
+  a_court: { a: 9.6214, b: 86.7643, verse: .05 },
+  a_desert: { a: 8.669, b: 77.2405, verse: .05 },
+  a_snow: { a: 10.2808, b: 93.3577, verse: .05 },
+  a_webs: { a: 8.9189, b: 79.7385, verse: .05 },
+  a_market: { a: 7.9071, b: 69.6214, verse: .05 },
+  a_hell: { a: 11.4848, b: 105.3978, verse: .05 },
+  a_boss: { a: 7.5365, b: 46.4554, verse: .05 } };
+const FIGHT = a => TRACK['a_' + a] ? 'a_' + a : 'battle';
 Object.assign(Snd, {
   bus() { // music gets its own hall
     const c = this.ctx, n = c.sampleRate * 2.4 | 0, b = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let l = 0; for (let i = 0; i < n; i++) { l += ((Math.random() * 2 - 1) - l) * (.55 - .4 * i / n); d[i] = l * Math.pow(1 - i / n, 2.6); } } this.hall = b; const v = c.createConvolver(), g = c.createGain(); v.buffer = b; g.gain.value = .5; this.mg.connect(v).connect(g).connect(this.out); this.mode = -1; this.next = 0;
@@ -54,16 +65,18 @@ Object.assign(Snd, {
   hushTo(v) { if (this.tb) this.tb.gain.setTargetAtTime(this.on && this.music ? v : 0, this.ctx.currentTime, .15); },
   tapeBus() { if (!this.tb || this.tb.context !== this.ctx) { this.tb = this.ctx.createGain(); this.tb.connect(this.duckG); } return this.tb; },
   untape(fade = .5, all) { for (const t of [...(this.tapes || []), ...(all && this.solo ? [this.solo] : [])]) { if (!t) continue; const n = this.ctx.currentTime; t.g.gain.cancelScheduledValues(n); t.g.gain.setTargetAtTime(0, n, fade / 3); try { t.s.stop(n + fade * 2); } catch { } } this.tapes = null; if (all) this.solo = null; },
+  /* which recording belongs to this moment; boss = a boss fight near the player */
+  score(mode) { if (!(mode > 0)) return THEMES[this.theme || 0].id; if (mode === 2) return 'battle'; const w = this.bossOn && this.rec('a_boss').buf ? 'a_boss' : FIGHT(this.arena); return this.rec(w).buf || this.rec(w).busy ? w : this.rec('battle').buf ? 'battle' : w; },
   /* returns true while a recording is doing the playing */
   tapeTick(heat, mode) {
-    const c = this.ctx, n = c.currentTime, f = mode > 0 ? 1 : 0, id = f ? 'battle' : THEMES[this.theme || 0].id, L = f && LAYER[this.arena], want = id + (L || ''); if (!TRACK[id]) return false;
+    const c = this.ctx, n = c.currentTime, f = mode > 0 ? 1 : 0, id = this.score(mode), was = this.tapes; if (!TRACK[id]) return false;
     if (!(this.hush > n)) this.tapeBus().gain.setTargetAtTime(f ? .66 : .85, n, .08);
-    if (this.tapes && this.tapes.want === want && this.mode === f && !this.reseat) { if (f) { const r = mode === 2 ? 1.06 : 1; if (L && !this.tapes[1] && this.rate === 1 && r === 1) { const q = this.rec('lay_' + L), A = this.tapes[0], B = TRACK.battle; if (q.buf && n > A.at) { const at = n + .12; let p = A.from + at - A.at; if (p > B.b) p = B.a + (p - B.a) % (B.b - B.a); this.tapes.push(this.tape('lay_' + L, at, p, 'battle', .5)); } } const k = this.tapes[1]; if (this.rate !== r) { this.rate = r; for (const t of this.tapes) t.s.playbackRate.setTargetAtTime(r, n, 1.2); } if (k) k.g.gain.setTargetAtTime(.45 + .55 * heat, n, .8); } return true; }
-    const q = this.rec(id), lay = L ? this.rec('lay_' + L) : null, first = this.mode !== f;
-    if (!q.buf) { if (this.tapes) this.untape(.5); if (first && !q.bad) { if (!this.wait0) this.wait0 = n; if (n - this.wait0 < 2.5) return true; } return false; } // give the file a moment, then let the live synth play
-    const live = !first && !this.tapes && !this.reseat; this.wait0 = 0; if (this.tapes) this.untape(f ? .25 : .5); this.reseat = 0; this.rate = 1; this.mg.gain.setTargetAtTime(0, n, .12); this.next = n + 1e6;
-    let at = n + (live ? .25 : .06), from = 0; if (f) { if (this.hold > n + .02) at = this.hold; from = this.seat ?? TRACK.battle.verse; this.seat = null; } else if (first && this.fought) { at = n + (this.ended ? 8.2 : .5); this.ended = 0; }
-    const T = [this.tape(id, at, from, id)]; if (lay && lay.buf) T.push(this.tape('lay_' + L, at, from, 'battle', .7)); T.want = want; this.tapes = T; this.mode = f; this.fought = f; return true;
+    if (was && was.want === id && this.mode === f && !this.reseat) { if (f) { const r = mode === 2 ? 1.06 : 1; if (this.rate !== r) { this.rate = r; for (const t of was) t.s.playbackRate.setTargetAtTime(r, n, 1.2); } if (n > was[0].at + .5) was[0].g.gain.setTargetAtTime(.82 + .18 * heat, n, 1.2); } return true; }
+    const q = this.rec(id), first = this.mode !== f, turn = f && was && !this.reseat && was[0]; if (turn && turn.at > n - 2) return true; // no flicker between two scores
+    if (!q.buf) { if (was) this.untape(.5); if (first && !q.bad) { if (!this.wait0) this.wait0 = n; if (n - this.wait0 < 2.5) return true; } return false; } // give the file a moment, then let the live synth play
+    const live = !first && !was && !this.reseat, K = this.kept || (this.kept = {}); this.wait0 = 0; if (turn) { const A = TRACK[turn.id]; let p = turn.from + (n - turn.at); if (p > A.b) p = A.a + (p - A.a) % (A.b - A.a); K[turn.id] = p; } if (was) this.untape(turn ? 1.1 : f ? .25 : .5); this.reseat = 0; this.rate = 1; this.mg.gain.setTargetAtTime(0, n, .12); this.next = n + 1e6;
+    let at = n + (live ? .25 : .06), from = 0; if (f) { if (this.hold > n + .02) at = this.hold; from = turn ? (id === 'a_boss' ? 0 : K[id] ?? TRACK[id].a) : this.seat && id === 'battle' ? this.seat : id === 'battle' ? TRACK.battle.verse : TRACK[id].verse || 0; if (!turn) this.kept = {}; this.seat = null; } else if (first && this.fought) { at = n + (this.ended ? 8.2 : .5); this.ended = 0; }
+    const t = this.tape(id, at, from, id, turn ? .0001 : 1); if (turn) t.g.gain.setTargetAtTime(1, at, .3); this.tapes = Object.assign([t], { want: id }); this.mode = f; this.fought = f; return true;
   },
   /* a seat on the stage, -1 left to 1 right */
   at(p) { const m = this.mg, k = Math.round(p * 20) / 20; if (!k || !this.ctx.createStereoPanner) return m; const Z = m.seats || (m.seats = {}); if (!Z[k]) { const n = this.ctx.createStereoPanner(); n.pan.value = k; n.connect(m); Z[k] = n; } return Z[k]; },
@@ -185,7 +198,7 @@ Object.assign(Snd, {
   },
   /* the battle call: dun, dun, dun, DUNNNN. Works with music switched off too. Returns the hit times (s). */
   sting(sec = 1) {
-    const c = this.ctx, B = .6, hits = [0, B, B * 2, B * 3]; this.stingAt = null; if (!c || !this.on || c.state !== 'running') return hits; const n0 = c.currentTime + .05; if (this.music && !this.own && this.rec('sting').buf && this.rec('battle').buf) { this.untape(.12, 1); this.mg.gain.setTargetAtTime(0, n0, .03); this.next = n0 + 1e6; this.hush = n0 + 3.8; this.tapeBus().gain.setTargetAtTime(1, n0, .01); this.solo = this.tape('sting', n0, 0); this.stingAt = n0 + .06; this.hold = n0 + .06 + hits[3] + 2.05; this.seat = sec === 2 ? TRACK.battle.surge : TRACK.battle.verse; this.reseat = 1; this.mode = 1; this.fought = 1; this.sec = sec === 2 ? FORM.fight.surge : sec; this.e8 = 0; return hits; }
+    const c = this.ctx, B = .6, hits = [0, B, B * 2, B * 3]; this.stingAt = null; if (!c || !this.on || c.state !== 'running') return hits; const n0 = c.currentTime + .05; if (this.music && !this.own && this.rec('sting').buf && this.rec(sec === 2 ? 'battle' : this.score(1)).buf) { this.untape(.12, 1); this.mg.gain.setTargetAtTime(0, n0, .03); this.next = n0 + 1e6; this.hush = n0 + 3.8; this.tapeBus().gain.setTargetAtTime(1, n0, .01); this.solo = this.tape('sting', n0, 0); this.stingAt = n0 + .06; this.hold = n0 + .06 + hits[3] + 2.05; this.seat = sec === 2 ? TRACK.battle.surge : 0; this.kept = {}; this.reseat = 1; this.mode = 1; this.fought = 1; this.sec = sec === 2 ? FORM.fight.surge : sec; this.e8 = 0; return hits; }
     const t0 = c.currentTime + .06, bus = this.mg; if (!this.sg) { this.sg = c.createGain(); this.sg.gain.value = .44; this.sg.connect(this.out); const v = c.createConvolver(); v.buffer = this.hall; this.sg.connect(v); v.connect(this.out); } this.mg = this.sg;
     [['A2', 'E3', 'A3', 'E4'], ['A2', 'E3', 'A3', 'E4'], ['C3', 'G3', 'C4', 'G4'], ['A2', 'E3', 'A3', 'C4', 'E4', 'A4']].forEach((ch, i) => { const t = t0 + hits[i], end = i === 3, d = end ? 1.7 : .24; ch.forEach((n, k) => this.brass(NOTE(n), t, d, (end ? .15 : .17) * (k > 3 ? .7 : 1))); this.strings(ch.map(NOTE), t, d, end ? .05 : .07, 2400); this.drum(t, end ? 1.3 : 1); this.drum(t + .012, .7, 1); this.luo(t, end ? .3 : .1, end); this.noise(t, end ? 1.6 : .18, end ? 5200 : 2600, end ? 900 : 700, .5, end ? .2 : .16); ch.slice(0, 4).forEach(n => this.pluck(NOTE(n) * 2, t, .4)); });
     const e = t0 + hits[3]; for (const [r, a] of [[1, 1], [1.48, .7], [2.09, .55], [2.56, .4], [3.4, .3], [4.2, .2]]) this.tone(e, 4.2 / Math.sqrt(r), 74 * r * 1.03, 74 * r, .5 * a, 'sine', this.mg); this.erhu(NOTE('A5'), e + .1, 1.5, .2, NOTE('E5'));

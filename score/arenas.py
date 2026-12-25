@@ -20,6 +20,8 @@ class A2(Arr):
     def open(a,sec,who,up,t,beat):
         a.sec=sec; a.who=who; a.up=up; a.t=t; a.b=beat; a.bars=[[n+up for n in CHM[c]] if c in CHM and sec!='vow5' else [midi(n)+up for n in VCH[c]] for c in SCORE[sec]['ch']]; a.N=len(a.bars); a.M=mel(sec,up); return a.N*4*beat
 VCH=dict(CH)
+tune('terraceA','Am C G Am F G Em Am','A5:1 C6:.5 D6:.5 E6:2|G6:1 E6:.5 D6:.5 C6:2|D6:1.5 C6:.5 B5:1 G5:1|A5:3 E5:.5 G5:.5|A5:1 C6:1 F6:1.5 E6:.5|D6:2 B5:1 D6:1|E6:1.5 D6:.5 B5:1 G5:1|A5:3 0:1')
+tune('terraceB','F C G Am Dm Am E E','C6:2 F6:1 E6:.5 D6:.5|E6:3 C6:1|D6:2 B5:1 D6:1|C6:2 A5:2|F6:1.5 E6:.5 D6:1 A5:1|C6:1 E6:1 A6:2|G#5:1 B5:1 E6:1 D6:1|E6:4')
 tune('flameA','A A A# A Gm A# A A','A4:.5 A4:.5 C#5:.5 D5:.5 E5:1.5 F5:.5|E5:.5 D5:.5 C#5:.5 D5:.5 E5:2|F5:1 F5:.5 E5:.5 D5:1 A#4:1|C#5:1.5 D5:.5 E5:2|G5:1 F5:.5 E5:.5 D5:1 A#4:1|D5:.5 E5:.5 F5:1 G5:.5 F5:.5 D5:1|E5:1.5 F5:.5 E5:.5 D5:.5 C#5:1|A4:3 0:1')
 tune('flameB','Dm C A# A Dm Gm A A','D6:2 C6:.5 A#5:.5 A5:1|C6:2 A#5:.5 A5:.5 G5:1|A#5:1.5 A5:.5 G5:1 F5:1|E5:3 C#5:.5 E5:.5|F5:1 A5:1 D6:1.5 E6:.5|D6:1 A#5:1 G5:2|A5:.5 G5:.5 F5:.5 E5:.5 F5:.5 E5:.5 C#5:1|A5:3 0:1')
 tune('palaceA','D Bm G A D F#m G A','F#5:3 E5:.5 D5:.5|B4:2 D5:1 E5:1|G5:2 F#5:1 E5:1|E5:3 A4:1|F#5:2 A5:1 B5:1|A5:2 F#5:1 E5:1|D5:1 E5:1 G5:1 B5:1|A5:4')
@@ -50,6 +52,16 @@ def trill(S,ins,M,t,b,v): # long notes on plucked strings keep ringing
     for p,l,m in M:
         if m and l>=1.5: [S.note(ins,m,t+(p+z/6)*b,.08,v*(.55+.45*np.sin(np.pi*z/(l*6)))) for z in range(1,int(l*6)-1)]
 # ---- how each place moves: g(S, a, bar, eighth, time, chord, beat, x) with x = how full the band is, 0..1
+def g_terrace(S,a,i,k,q,C,b,x):
+    A=near(C,57+a.up,86+a.up); L=near(C,40+a.up,57+a.up); r=bass(C)
+    for z in(0,1): j=k*2+z; S.pluck(A[[0,2,3,5,4,6,5,3][j%8]%len(A)],q+z*b/4,.4 if j%4==0 else .24,0,-.45+.1*k); S.note('pipa',A[[1,3,2,4][j%4]],q+z*b/4,.1,(.5 if j%4==0 else .34)*x)
+    if k%2==0: S.note('harp',A[[1,3,4,3][k//2]%len(A)],q,b,.42)
+    if k in(0,3,6): S.note('taiko',43,q,.5,(.95 if k==0 else .7)*x+.05); S.spic('c',L[[0,2,1][(0,3,6).index(k)]%len(L)],q,.6*x,.35)
+    if k in(1,2,4,5,7): S.spic('c',L[[1,2,0,2,1][(1,2,4,5,7).index(k)]%len(L)],q,.36*x,.35)
+    if k==0: S.hit('bd',q,.55*x,1.05,1.4); S.note('timp',r,q,b,.7*x); S.note('perc',81,q,.3,.4)
+    if k in(2,6) and x>.7: S.note('kit',38,q,.2,.6); S.note('taiko',50,q,.3,.45)
+    if k==7 and x>.6: S.note('taiko',48,q,.2,.5); S.note('taiko',50,q+b/4,.2,.6)
+    if k==0 and i%4==0: S.hit('sus' if x<.8 else 'crash2',q,.28*x+.1)
 def g_flame(S,a,i,k,q,C,b,x):
     L=near(C,38+a.up,56+a.up); r=bass(C)
     if k in(0,3,6): S.note('taiko',41,q,.5,.6+.4*x); S.hit('bd',q,.75*x+.15,1.1,1); S.note('timp',r,q,b*.5,.85); S.chord('tbn',L[:2],q,b*.4,.9); S.chord('brass',near(C,45+a.up,60+a.up),q,b*.35,.75*x+.1)
@@ -161,6 +173,7 @@ def g_boss(S,a,i,k,q,C,b,x):
     if k==7: S.hit('luo',q,.2,.8)
 # ---- who plays what. A = the place's own tune, B = its answer, A2 = the tune again with everybody, V = the title melody in this place's colours
 P={
+ 'terrace':dict(bpm=126,g=g_terrace,up=0,A=[('dizi',.95,0),('pipa',.75,-12),('horn',.6,-24)],B=[('eh',1.2,0),('vln1',.75,0),('ooh',.8,-12)],A2=[('dizi',.7,0),('vln1',.95,0),('vln2',.85,-12),('horn',1,-12),('tpt',.75,-12),('choir',.8,-12)],V=[('eh',1.15,0),('dizi',.5,0),('vln1',.9,0),('horn',.95,-24),('choir',.9,-12),('pipa',.8,-12)],pads=[('slow',52,69,.5)],rt=2.5),
  'flame':dict(bpm=134,g=g_flame,up=0,A=[('suona',.95,0),('mute',.8,0),('horn',.8,-12)],B=[('eh',1.25,0),('vln1',.8,0),('horn',.9,-12),('choir',.8,-12)],A2=[('suona',.95,0),('tpt',.95,0),('tbn',.9,-12),('vln1',.8,12),('choir',.9,0)],V=[('suona',.8,-12),('eh',1.1,0),('tpt',.95,-12),('horn',.9,-24),('vln1',.9,0),('choir',.9,-12)],pads=[('trem',55,70,.45),('choir',50,62,.5)]),
  'palace':dict(bpm=100,g=g_palace,up=2,A=[('ooh',1,0),('horn',.75,-12),('cel',.6,12)],B=[('eh',1.2,0),('vln1',.75,0),('ooh',.8,-12)],A2=[('dizi',.8,12),('horn',.95,-12),('vln1',.9,0),('vln2',.8,-12),('choir',.9,0),('cel',.7,12)],V=[('eh',1.1,0),('vln1',.85,0),('ooh',.95,-12),('horn',.8,-24),('choir',.85,-12),('cel',.7,0)],pads=[('slow',52,69,.55),('ooh',54,66,.4)],rt=2.9),
  'bamboo':dict(bpm=118,g=g_bamboo,up=-5,A=[('shak',.95,0)],B=[('dizi',.9,0),('eng',.55,-12)],A2=[('dizi',.95,0),('koto',.9,0),('vln2',.6,-12),('eh',.7,-12)],V=[('dizi',.9,0),('eh',1.0,-12),('koto',.8,0),('vln1',.65,0)],pads=[('trem',50,64,.32)],rt=2.4),
@@ -190,7 +203,7 @@ def section(S,id,kind,t,b):
         if i==a.N-1 and k==4 and kind in('I','A','B','K'): S.cresc('1.5',q+2*b,.35 if kind!='K' else .5)
     a.each8(f)
     if kind=='K': a.drumroll(t+T-4*b,4*b-.05,.15,.95,ins='taiko',m=48); a.drumroll(t+T-2*b,2*b-.05,.2,.9,ins='timp',m=bass(a.bars[-1]))
-    if id in('desert','snow'): S.wind(t,T*.97,.05 if kind in('I','K') else .03)
+    if id in('desert','snow','terrace'): S.wind(t,T*.97,.05 if kind in('I','K') else .03)
     return T
 def song(id):
     c=P[id]; b=60/c['bpm']; F=['I','A','B','A2','K','V'] if id!='boss' else ['I','A','B','A2']; t=.05; marks=[]
@@ -200,4 +213,5 @@ def song(id):
     x=S.mix(TG,rt=c.get('rt',2.),wet=.85); d=1.; g=lambda k:next((q for q,n in marks if n==k),marks[0][0]); info=dict(id='a_'+id,a=round(marks[loop][0]+d,4),b=round(t+d,4),surge=round(g('V') if id!='boss' else g('A2'),4),verse=.05,marks=[(round(q,2),k) for q,k in marks]); x=x[:int((t+d+.6)*SR)]; x[-2000:]*=np.linspace(1,0,2000)[:,None]; return S,x,info
 if __name__=='__main__':
     for w in sys.argv[1:]:
-        q=time.time(); S,x,info=song(w); master(x,HERE+'out/a_'+w,-13.5 if w!='palace' else -14,112); json.dump(info,open(HERE+f'out/a_{w}.json','w')); y,_=sf.read(HERE+f'out/a_{w}.mp3',always_2d=True); print('==',w,'%.0fs'%(time.time()-q),'len %.1f'%(len(y)/SR),info,flush=True); report(y,8); print(' '.join(f'{k}:{v[0]}{v[1]:+}/{v[2]}' for k,v in S.lv.items()),flush=True)
+        q=time.time(); S,x,info=song(w); i,j,n=int(info['a']*SR),int(info['b']*SR),int(.08*SR); u=np.linspace(0,np.pi/2,n)[:,None]; x[j-n:j]=x[j-n:j]*np.cos(u)+x[i-n:i]*np.sin(u); m=min(len(x)-j,SR//2); x[j:j+m]=x[i:i+m] # the end melts into the loop's start, so the jump back cannot click
+        master(x,HERE+'out/a_'+w,-13.5 if w!='palace' else -14,112); json.dump(info,open(HERE+f'out/a_{w}.json','w')); y,_=sf.read(HERE+f'out/a_{w}.mp3',always_2d=True); print('==',w,'%.0fs'%(time.time()-q),'len %.1f'%(len(y)/SR),info,flush=True); report(y,8); print(' '.join(f'{k}:{v[0]}{v[1]:+}/{v[2]}' for k,v in S.lv.items()),flush=True)
