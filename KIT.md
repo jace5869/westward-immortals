@@ -52,6 +52,7 @@ You get these without asking, and take over each when you are ready:
 | `below: { kind: 'sea' \| 'lava' \| 'none', y, amp, lit, shade }` | what lies under the cliffs. `sea` is a sea of clouds |
 | `cover: { tex, tint, k, soft }` | what settles on every upward face of the kit: snow, sand, moss, ash. `k` 0 to 1 |
 | `grime: { tint, k }` | dirt climbing the foot of walls |
+| `env` | strength of reflected sky light on everything, default 1. Lower it (0.6) under a very bright sky, or white stone goes flat |
 | `wind: [x, z, speed]` | sway of grass, leaves, banners |
 | `post: { ev, contrast, sat, bloom, shafts, ao, vignette }` | exposure 0.7 to 1.4, contrast 0.95 to 1.15, light shafts 0 to 1 |
 | `grade: [[r, g, b], [r, g, b], n]` | tint of the shadows, tint of the lights. Stay within 0.9 to 1.1 |
@@ -168,14 +169,23 @@ this.place(G.build(), 12, 8);
 | hall, two eaves | 9 \| 39 \| 105 | bridge | 4 \| 5 \| 5 |
 | gate, arch | 7 \| 17 \| 38 | column with dragon | 3 |
 | gate, wall | 5 \| 14 \| 40 | lantern, stone lamp | 0.4 |
-| tower | 17 \| 57 \| 108 | rock 1, crag 2, island 2 | |
-| pavilion | 3 \| 9 \| 20 | peak | 0.6 \| 2 \| 8 |
+| tower | 17 \| 57 \| 108 | crag | 0.6 \| 2 \| 4 |
+| pavilion | 3 \| 9 \| 20 | peak | 1 \| 4 \| 9 |
 | wall, per 10 m | 0.4 \| 2.6 | tree | about 2.5 (phone 1.7) |
 | railing, per 10 m | 0.8 \| 1.8 | grass, 9000 clumps | 315, thinned with distance |
+| boulder | 1.3 (phone 0.5) | island | 2.2 (phone 0.8) |
 
 `node tools/kit-cost.js` prints this table fresh. Aim for scenery of 0.9 million triangles and 120 draw calls in view on desktop, 0.4 million and 70 on a phone: heroes and effects need the rest.
 
 ## 14. Checking your work
+
+What went wrong while building the first two, so you can skip it:
+- **Too white, too even.** Pick stone tints around 75 to 80% brightness and leave the last fifth to the sun. Lower `hemi` before you raise `sun`.
+- **Grey sky.** `clouds.cover` above about 0.6 is overcast. 0.45 to 0.55 leaves blue between the heaps.
+- **Milky distance.** `haze.density` 0.004 to 0.006 is already misty over 100 m.
+- **Phones:** give far buildings `detail: this.low ? 0 : 1`; three towers on the horizon cost as much as the whole near scene.
+- The title screen films the hero from (0, 1.7, 15.6) towards (0, 1.2, 9.5). Keep that line clear.
+
 
 - `tools/shoot.sh tools/scene-eye.js '{"M":[["court","dragon"]],"at":[[0,30],[6,0],[0,-30]],"ov":1,"tag":"me"}'`: eye level behind the hero at each place, plus the overhead view. `"cam":[[x,y,z, tx,ty,tz]]` for free cameras, `tools/scene-all.js '{"M":["court"],"k":[[1,12],[2,0.5]]}'` = the plan from above and the hero on the path at step 12 and half way, `"fight":60` for a real fight after 60 seconds, `"touch":1,"w":844,"h":390` for the phone, `"mem":1` for texture memory.
 - `tools/shoot.sh tools/scene-kit.js '{"flat":40,"set":[["hall","KIT.hall({detail:2})",0,-8]],"cam":[[0,2.6,8,0,3,-8]]}'`: look at one piece on a plain floor.

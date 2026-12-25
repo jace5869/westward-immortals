@@ -8,7 +8,7 @@ defMap('snow', {
     ['line', [[9, 45], [23, 38], [29, 25], [20, 11]], 3.5], ['circle', 28, 26, 6], // goat track to the shrine
     ['line', [[-9, 45], [-22, 38], [-27, 25], [-18, 12]], 3.5], // goat track on the other side
   ],
-  holes: [], solids: [['circle', -3, 0, 3.8, { h: 8, look: 'iceberg' }], ['circle', -15, 9.5, 1.9, { h: 5, look: 'ice shard' }], ['circle', 20, 7, 1.9, { h: 5, look: 'ice shard' }], ['circle', -6.5, 18.6, 1.8, { h: 5, look: 'snowy rock' }]],
+  holes: [], solids: [['circle', -3, 0, 3.8, { h: 3.2, look: 'iceberg' }], ['circle', -15, 9.5, 1.9, { h: 5, look: 'ice shard' }], ['circle', 20, 7, 1.9, { h: 5, look: 'ice shard' }], ['circle', -6.5, 18.6, 1.8, { h: 5, look: 'snowy rock' }]],
   zone: [['cap', 6, 0, -9, 0, 12.5]],
   core: 51, spawn: [0, 58.5], towers: [[8, 16.5], [1.5, 41]],
   paths: [[[0, 46], [-3.5, 37], [1.5, 28], [4, 17], [6, 0]]],

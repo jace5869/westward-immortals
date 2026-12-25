@@ -8,7 +8,7 @@ defMap('flame', {
     ['cap', 4, 0, -14, 0, 3.2], // the rock bridge over the lake
     ['line', [[3, 27], [19, 29], [27, 19], [24, 8], [14, 2]], 3.6], ['circle', 26.5, 20, 6.2], // the right-hand ledge
   ],
-  holes: [['circle', 1.8, 24.5, 1.7, { look: 'lava' }]], solids: [['circle', 14, 8.5, 1.6, { h: 7, look: 'basalt' }], ['circle', -11.5, 27, 1.6, { h: 7, look: 'basalt' }]],
+  holes: [['circle', 1.8, 24.5, 1.7, { look: 'lava' }]], solids: [['circle', 14, 8.5, 1.6, { h: 7, look: 'furnace brick' }], ['circle', -11.5, 27, 1.6, { h: 7, look: 'furnace brick' }]],
   core: 52, spawn: [0, 59.5], towers: [[1, 13], [-12, 34.5]],
   paths: [[[0, 47], [-6.5, 39], [-6.5, 26], [6, 13], [10, 0]]],
   peaches: [[-26, 22]], shrines: [[26.5, 20, 3.2]],

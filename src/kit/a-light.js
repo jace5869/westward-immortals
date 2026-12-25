@@ -43,7 +43,7 @@ r+=Y.z*(X.x*texture(farT,vec3((b+vec2(u.x,v.z))*o,c.z))+X.y*texture(farT,vec3((b
 /* lamp light and the still shadow, added to any standard material: call it first in onBeforeCompile */
 const WP = '((-vViewPosition)*mat3(viewMatrix)+cameraPosition)';
 function LIT(s) {
-  if (!s.fragmentShader.includes('#include <lights_fragment_begin>')) return s; if (!gl.capabilities.isWebGL2) { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', 'float wiF=1.;vec4 wiG=vec4(0.,0.,0.,1.);\n#include <lights_fragment_begin>'); return s; } for (const k of ['glT', 'glB', 'farT', 'farM', 'farS']) s.uniforms[k] = SH[k];
+  if (!s.fragmentShader.includes('#include <lights_fragment_begin>')) return s; for (const k of ['glT', 'glB', 'farT', 'farM', 'farS']) s.uniforms[k] = SH[k];
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D glT;uniform vec4 glB;\n${FAR_GLSL(!LOW)}`)
     .replace('#include <lights_fragment_begin>', () => `vec3 wiP=${WP};vec4 wiG=texture2D(glT,(wiP.xz-glB.xy)*glB.zw);
 #ifdef FLAT_SHADED
@@ -80,13 +80,13 @@ Object.assign(World.prototype, {
   },
   /* one shadow picture of everything that stands still. Runs once per arena; set this.stale = true if scenery changes */
   bake(r) {
-    this.stale = false; const L = [], sz = this.low ? 2048 : 4096, B = this.B, box = [B.x0 - 14, B.x1 + 14, B.z0 - 14, B.z1 + 14]; if (!r.capabilities.isWebGL2) return;
+    this.stale = false; const L = [], sz = this.low ? 2048 : 4096, B = this.B, box = [B.x0 - 14, B.x1 + 14, B.z0 - 14, B.z1 + 14];
     this.G.traverse(o => { if (o.isMesh && (o.userData.cs || o.castShadow && !o.userData.dyn)) { o.userData.cs = 1; o.castShadow = false; L.push(o); } });
     const c = this.farCam ||= new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400), d = this.sunV; c.position.set((B.x0 + B.x1) / 2 + d.x * 160, d.y * 160, (B.z0 + B.z1) / 2 + d.z * 160); c.lookAt((B.x0 + B.x1) / 2, 0, (B.z0 + B.z1) / 2); c.updateMatrixWorld(true);
     let a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const x of [box[0], box[1]]) for (const z of [box[2], box[3]]) for (const y of [-3, 16]) { const p = tv3K.set(x, y, z).applyMatrix4(c.matrixWorldInverse); [p.x, p.y, p.z].forEach((v, i) => { a[i] = Math.min(a[i], v); b[i] = Math.max(b[i], v); }); }
     c.left = a[0]; c.right = b[0]; c.bottom = a[1]; c.top = b[1]; c.near = Math.max(.5, -b[2] - 30); c.far = -a[2] + 5; c.updateProjectionMatrix();
     const R = (() => { const q = new THREE.WebGLRenderTarget(sz, sz, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }), D = q.depthTexture = new THREE.DepthTexture(sz, sz, THREE.UnsignedShortType); D.minFilter = D.magFilter = THREE.LinearFilter; D.compareFunction = THREE.LessEqualCompare; return q; })();
-    const plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }), mats = [plain], keep = L.map(o => { const m = o.material; o.layers.enable(9); if ([].concat(m)[0].alphaTest > 0 && m.map) { const q = plain.clone(); q.map = m.map; q.alphaTest = m.alphaTest; mats.push(q); o.material = q; } else o.material = plain; return m; });
+    const plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3 }), mats = [plain], solid = plain.defines = { WI_SOLID: '' } /* the lens window of view.js reads depth as the main camera's: here it would cut nearly every shadow away */, keep = L.map(o => { const m = o.material; o.layers.enable(9); if ([].concat(m)[0].alphaTest > 0 && m.map) { const q = plain.clone(); q.defines = solid; q.map = m.map; q.alphaTest = m.alphaTest; mats.push(q); o.material = q; } else o.material = plain; return m; });
     c.layers.set(9); const au = r.shadowMap.autoUpdate, nu = r.shadowMap.needsUpdate, was = r.getRenderTarget(); r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false; r.setRenderTarget(R); r.clear(); r.render(this.scene, c); r.setRenderTarget(was); r.shadowMap.autoUpdate = au; r.shadowMap.needsUpdate = nu; const D = R.depthTexture; R.depthTexture = null; R.dispose(); this.farD?.dispose(); this.farD = D; // keep the depths, free the unused colours
     L.forEach((o, i) => { o.material = keep[i]; o.layers.disable(9); }); mats.forEach(m => m.dispose());
     SH.farT.value = D; SH.farS.value = sz; SH.farM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);

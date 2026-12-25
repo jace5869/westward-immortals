@@ -56,7 +56,7 @@ It runs right after `think` and may change its choice of ability and where it wa
 - Heals when a friend has lost enough for it to matter, the player a little sooner than others. A friend at nearly full health gets nothing.
 - Sha shields whoever is about to be in the thick of it. Rain falls between the friend and the foe on them.
 - When a friend is badly hurt, anything that slows, holds or throws back goes at whoever is on them.
-- Supporters walk a few steps behind the friend who leads (the player if there is one) and leave lone errands to shrines to others.
+- Supporters walk a few steps behind the friend who leads (the player if there is one). They leave shrines to others unless the leader is near one, and do not follow under an enemy guardian without troops.
 - How often they manage it follows the difficulty: `cast` + 0.15 is the chance each time they think.
 
 Team picks give each side one supporter, never three soft mages, and keep the player's own hero.
@@ -66,3 +66,17 @@ Team picks give each side one supporter, never three soft mages, and keep the pl
 - `node tools/balance.js sup [rounds]`: sides of equal skill with and without supporters, 40 matches a line and round.
 - `OV='{"TUNE.duel.dragon":1.4}'` in front tries a number without editing.
 - `tools/shoot.sh tools/scene-support.js '{"shots":[["tang",2,[0.4,0.65]]]}'` photographs an ability among hurt friends.
+
+## Where the balance stands (25 Dec, casual bot, all ten arenas)
+Win rate in %. Normal and Hard: 480 matches each, 60 a hero, so one hero's number is good to about 6 either way. Easy: 160 each. Wukong's duels were measured again after a last change (120 matches each).
+
+| | All | Wukong | Tang | Sha | Bajie | Longma | Iron Fan | Bull | White Bone |
+|---|---|---|---|---|---|---|---|---|---|
+| 3v3 Easy | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
+| 3v3 Normal | 69 | 70 | 77 | 70 | 77 | 65 | 55 | 80 | 55 |
+| 3v3 Hard | 44 | 53 | 45 | 47 | 38 | 45 | 30 | 58 | 38 |
+| Duel Easy | 99 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 95 |
+| Duel Normal | 70 | 73 | 73 | 63 | 62 | 67 | 67 | 67 | 78 |
+| Duel Hard | 44 | 39 | 43 | 47 | 37 | 52 | 40 | 37 | 50 |
+
+The knobs: `TUNE.diff` (strength of the other side; `team` is for 3v3), `TUNE.duel` (health in duels, both sides), then the hero's own numbers. `node test-support.js` checks the rules one by one.
