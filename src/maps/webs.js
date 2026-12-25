@@ -1,7 +1,7 @@
 /* Cave of Silken Webs: rules data (see MAPS.md). Round chambers strung on a winding tunnel, with
    small burrows between them and the Spider Queen's lair off the middle chamber. */
 defMap('webs', {
-  name: 'Cave of Silken Webs', short: 'Webs', d: 'Webs cling to your legs and slow you badly. Attack next to one to cut it down.', gim: 'webs', sym: 'mirror',
+  name: 'Cave of Silken Webs', short: 'Webs', d: 'Webs cling to your legs and slow you badly. Attack next to one to cut it down.', gim: 'webs', sym: 'mirror', walls: true,
   ground: [
     ['circle', 0, 51, 13.5], ['circle', 10, 34, 10], ['circle', -9, 18, 10], ['circle', 8, 0, 11.5], // the great chambers
     ['cap', 0, 46, 10, 34, 5.4], ['cap', 10, 34, -9, 18, 5.2], ['cap', -9, 18, 8, 0, 5.4], // the winding tunnel
