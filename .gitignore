@@ -1,5 +1,12 @@
 /assets.js
 /assets-closeups.js
 /playable.html
-/index.html
+/dist/
 /shots/
+node_modules/
+__pycache__/
+/score/VCSL
+/score/VSCO-2-CE
+/score/*.sf3
+/score/out
+*.log

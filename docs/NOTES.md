@@ -1,37 +1,6 @@
-# Westward Immortals: notes for every agent
+# Working notes
 
-A browser arena game (League of Legends / Smite style, *Journey to the West*, versus the computer). Plain JavaScript and Three.js r160, no framework, one page. Background: `/home/claude/export/Westward-Challenge-Round-2.md` (goals, abilities, known weaknesses, baseline numbers).
-
-## What the owner asked for now (his words, 25 Dec)
-> I want realistic stylized graphics. WOW me. I want to be in the world. I want arenas to be unique to their names. I want flashier ultimate abilities. I want bigger maps and more objectives.
-
-What that means here:
-- **Realistic stylised:** physically believable light, materials and depth on characterful shapes, like a modern stylised console game. Not flat, not toy-like, not early-2000s, never sprite-like. Judge your own pictures hard: would a stranger believe this is a 2026 game?
-- **In the world:** the default camera is behind and above the hero's shoulder, looking down the lane to a horizon. The overhead camera stays as an option. Scenery must hold up from eye level, close and far.
-- **Unique arenas:** a stranger shown an unlabelled picture should be able to name the arena. Different ground plan, landmark, skyline, light and boss, not a repaint.
-- **Bigger maps, more objectives**, while matches stay 3 to 5 minutes.
-
-## Standing rules from the owner
-- Keep what he loves: Wukong's giant staff, the temple bell, the Buddha hand, a blue Sha Wujing, the Codex hero models, the battle theme.
-- Ability names stay as they are. He once found the computer too hard.
-- He plays on a phone too. Original work only: nothing copied from other games or films. Everything is generated in code: no downloads.
-
-## Budgets
-Desktop: up to 2.5 million triangles and 350 draw calls a frame. Phone (`LOW` / `world.low`): up to 1.1 million and 180. Phone texture memory matters: prefer shared and tiled textures. Loading an arena must not freeze the page for long: spread heavy work.
-
-## Who owns what (edit only your part; if you need something elsewhere, add the smallest hook and say so)
-| Part | Files |
-|---|---|
-| Rules, maps, objectives, computer players | `sim.js`, `maps/` |
-| Light, sky, ground, materials, post effects, scenery kit | `world.js` (not `building`, `lionDef`, `pagodaDef`), `Post` in `main.js`, material shaders in `sculpt.js` and `models.js` |
-| Camera, controls, HUD, menus | `view.js`, `hud.js`, the rest of `main.js`, `index.html` |
-| Troops, guardians, pagodas | `heroes.js` `TROOPS`, `world.js` `building`, `lionDef`, `pagodaDef` |
-| One arena | `arenas/<id>.js` and `maps/<id>.js` |
-| One ultimate | `ults/<hero>.js` |
-| One boss model | `bosses/<id>.js` |
-| Sound | `audio.js`, `music.js` |
-
-`build.js` joins every file into one scope, so top-level names must be unique across files. It picks up new files in `arenas/` and `ults/` by itself; add any new folder the same way.
+Start with `AGENTS.md`. This file is the detail behind it.
 
 ## Bosses: the contract
 - Rules side: a unit with `kind: 'boss'`, `boss: '<id>'` (the arena id), `team` (2 while neutral), `x z dir hp max dead st`, `mv` (current speed), and `act` = null or `{ n: 'atk' | 'slam' | 'special' | 'roar', t, d }` (seconds in, seconds long).
@@ -52,28 +21,22 @@ Desktop: up to 2.5 million triangles and 350 draw calls a frame. Phone (`LOW` / 
 - **Friendly effects:** put the giver in the event and the interface does the rest: `heal` with `by` (unit or id) and a new `shield` event `{ x, z, to, by, n }`. It shows who helped you above your health bar, numbers on the friend you helped, and shields in the team strip under the map. `aid('haste' | 'cleanse', 0, unit)` in `hud.js` is there for effects without a number.
 - `tools/test-controls.sh` plays with a real mouse, keys and two thumbs: expect `all good`. `tools/scene-view-numbers.js` measures how often the hero hides his target, camera jumps and overlapping bars.
 
-## Your copy
-You have your own git worktree on your own branch. Work only inside it. Never touch `/root/game`, `/home/claude`, another agent's `/root/wi-*` folder, or anything online. Do not publish anything.
-- `src/` source. `node build.js` makes `playable.html`. `assets.js` and `assets-closeups.js` are shared links: read only.
-- Lines are very long and many hold several functions. Make small exact-text edits (a short Python script that asserts each old string is found once works well), or merging will conflict. Do not reformat or rename things you do not own.
-- The test tools use these globals: `step`, `startMatch`, `sim`, `scene`, `fx`, `sel`, `inp`, `intro`, `camP`, `texts`, `Post.render`, `Pack`, `loadMap`, `gl`, `slowT`, `eye`, `setOpt`. Keep them working, or fix the tools in the same commit.
-- Every edit must keep `sim.js` free of graphics: it runs in Node, and is deterministic for a given seed.
+## Editing
+- Lines are very long and many hold several functions. A short script that asserts each old string is found exactly once, then replaces it, works well.
+- The test tools use these globals: `step`, `startMatch`, `sim`, `scene`, `fx`, `sel`, `inp`, `intro`, `camP`, `texts`, `Post.render`, `Pack`, `loadMap`, `gl`, `slowT`, `eye`, `setOpt`. Keep them working, or fix the tools in the same change.
+- `sim.js` stays free of graphics: it runs in Node, and is deterministic for a given seed.
 
 ## Tests
-- `node test-round-1-fixes.js` must keep giving: misses 0, pillar kill credited to 1 team 1, spirit 0.0, siege 12.98 / 13.00.
-- `node test-win-rates.js 24` (casual bot, one arena; `MP=<arena id>`), `node test-match-length.js 16`.
+- `node test/test-round-1-fixes.js` must keep giving: misses 0, pillar kill credited to 1 team 1, spirit 0.0, siege 12.98 / 13.00.
+- `node test/test-win-rates.js 24` (casual bot, one arena; `MP=<arena id>`), `node test/test-match-length.js 16`.
 - `node tools/winrate-all-arenas-3v3.js 1` (0 easy, 1 normal, 2 hard) and `node tools/winrate-all-arenas-duel-and-length.js duel` or `len`. Baseline: 3v3 Easy 160, Normal 129, Hard 80 of 160; duel Normal 116, Hard 64 of 160.
 - `tools/smoke.sh` opens the game offline: expect all 8 `packs` true, music true, and no `[err]` line. Picture: `shots/smoke.jpg`.
 - `tools/shoot.sh <scene.js> '<json>'` rebuilds and photographs the game with a stepped clock. Ready scenes: `tools/scene-ultimates.js`, `scene-attacks.js`, `scene-title-and-arenas.js`, `scene-triangles.js`. Write your own in `tools/`. Look at the pictures with the Read tool before you claim anything about looks.
-- Two CPU cores and no GPU, shared by many agents. Give Bash calls that take pictures a timeout of 600000 ms, because they wait in a queue. A frame takes 1 to 3 seconds. The scripts already queue for the browser, so use them, take few pictures, and run at most one long job at a time.
+- Without a graphics card a picture takes 1 to 3 seconds a frame, so take few, and judge speed by comparing two versions, not by the clock.
 - To drive the player in a scene use `inp` (for example `inp.atk = true`) or `sim.o.auto = true`: the game overwrites `P.cmd` every step. CSS animations run in real time while the clock is stopped, so hide `#cut` in stills.
 
-- Keep scratch files inside your worktree, not in /tmp: other agents overwrite it.
-- `tools/shoot.sh tools/scene-eye.js` (KIT.md, section 14) films from behind the hero. `tools/scene-shoulder.js` is the same idea; a better version with the final camera is coming from the camera agent.
+- `tools/shoot.sh tools/scene-eye.js` (KIT.md, section 14) films from behind the hero. `tools/scene-shoulder.js` is the same idea.
 - All ten boss models exist in `src/bosses/`. `node tools/check-maps.js <id> --draw` checks a map.
-
-## When you finish
-Commit on your branch. Reply in under 350 words: what changed (file and function), numbers or picture paths that prove it, what you tried and dropped, what is still weak, and anything the other agents' work could break. Say plainly if something did not work.
 
 ## Outfits and trophies (25 Dec)
 - `src/wear.js`: DYES names each hero's own colours, LOOKS says what an outfit turns them into (`paint` rewrites the vertex colours, the hero file stays as it is), GEARS holds the extra shapes, FITS their size and place per hero. `dressUp(rig, { skin, head, back })` puts everything on.

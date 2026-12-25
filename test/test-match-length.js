@@ -1,4 +1,4 @@
-const {Sim,HERO_IDS,HEROES}=require('./src/sim.js');
+const {Sim,HERO_IDS,HEROES}=require('../src/sim.js');
 function run(o){const s=new Sim(Object.assign({map:process.env.MP||"terrace"},o));let n=0;while(!s.over&&n++<60*400){s.step(1/60);s.ev.length=0;}return s;}
 const N=+process.argv[2]||12;
 for(const mode of [3,1])for(const diff of [0,1,2]){const T=[],why={},win=[0,0];let k=0,lv=0;for(let i=0;i<N;i++){const s=run({hero:HERO_IDS[i%8],mode,diff,seed:i*13+7,auto:true});T.push(s.over.t);why[s.over.why]=(why[s.over.why]||0)+1;win[s.over.team]++;k+=s.kills[0]+s.kills[1];lv+=s.player.lvl;}

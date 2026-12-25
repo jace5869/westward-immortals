@@ -1,8 +1,8 @@
 /* Real mouse, keys and fingers against the running game: tools/test-controls.sh. Prints one line per check, then the number that failed. */
-const { chromium } = require('/opt/npm-tools/node_modules/playwright'), path = require('path'), fs = require('fs'), file = 'file://' + path.resolve(__dirname, '..', 'playable.html');
+const { chromium } = require('./browser.js'), path = require('path'), fs = require('fs'), file = 'file://' + path.resolve(__dirname, '..', 'playable.html');
 let bad = 0; const ok = (n, v, s = '') => { if (!v) bad++; console.log((v ? 'ok    ' : 'WRONG ') + n + ' ' + s); };
 (async () => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const b = await chromium.launch({ executablePath:require('./browser.js').chrome, args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const open = async (o, url) => { const c = await b.newContext(o), p = await c.newPage(); p.on('pageerror', e => { bad++; console.log('[err]', e.stack.slice(0, 400)); }); await p.goto(url || file); return p; };
   const ready = async f => { await f.waitForFunction(() => typeof state !== 'undefined' && state === 'menu' && $('load').classList.contains('ready'), null, { timeout: 120000 }); await f.evaluate(() => { Post.render = () => { }; $('load').click(); store.set('coached', false); sel.diff = 0; }); await f.waitForTimeout(1700); };
   const S = f => f.evaluate(() => { const P = sim && sim.player; return { state, intro: !!intro, it: intro && +intro.t.toFixed(2), paused, locked: inp.locked, no: PL.no, yaw: eye.yaw, pitch: eye.pitch, x: P.x, z: P.z, dir: P.dir, act: P.act && P.act.n, atk: P.cmd.atk, ax: P.cmd.ax, az: P.cmd.az, ad: P.cmd.ad, hp: P.hp, dead: P.dead, goal: $('goal').textContent, touch: inp.touch, t: sim.t, cds: P.cds.map(v => +v.toFixed(1)), stick: !!inp.stick, look: !!inp.look, aim: inp.aim, lock: eye.lock && eye.lock.kind }; });

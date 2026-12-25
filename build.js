@@ -1,14 +1,17 @@
 // node build.js          -> playable.html   (double-click it: works offline, reads assets.js and assets-closeups.js beside it)
-// node build.js hosted   -> index.html      (the live version: Three.js and fonts from a CDN, assets fetched from music/ and models/)
-// node build.js unpack   -> writes music/ and models/ as ordinary .mp3, .glb, .json and .png files
+// node build.js hosted   -> dist/           (the live version: Three.js and fonts from a CDN, assets fetched from music/ and models/)
 const fs = require('fs'), path = require('path'); process.chdir(__dirname);
 const dir = d => fs.readdirSync('src/' + d).filter(f => f.endsWith('.js')).sort().map(f => d + '/' + f.slice(0, -3)); // whole folders
 const order = ['sim', ...dir('maps'), 'sculpt', 'faces', 'heroes', 'anim', 'models', 'world', ...dir('kit'), 'post', ...dir('arenas'), 'fx', ...dir('ults'), ...dir('bosses'), 'wear', 'audio', 'music', 'cards', 'main', 'view', 'hud', 'wardrobe'], mode = process.argv[2] || 'playable';
 const read = f => fs.readFileSync(f, 'utf8');
-if (mode === 'unpack') {
-  const PACK = {}; for (const f of ['assets.js', 'assets-closeups.js']) if (fs.existsSync(f)) new Function('PACK', read(f).replace(/^window\.PACK[^\n]*\n/, ''))(PACK);
-  for (const k in PACK) { fs.mkdirSync(path.dirname(k), { recursive: true }); const b = Buffer.from(PACK[k], 'base64'); if (k.endsWith('.json')) { fs.writeFileSync(k, JSON.stringify({ glb: PACK[k] })); fs.writeFileSync(k.replace('.json', '.glb'), b); } else fs.writeFileSync(k, b); }
-  console.log('unpacked', Object.keys(PACK).length, 'files'); process.exit();
+// the offline game cannot fetch files from disk, so assets/ is packed as text into two scripts beside it (made again when a file in assets/ is newer)
+const files = () => ['music', 'models'].flatMap(d => fs.readdirSync('assets/' + d).filter(f => !f.startsWith('.')).sort().map(f => d + '/' + f)), key = f => f.replace('.glb', '.json'), b64 = f => fs.readFileSync('assets/' + f).toString('base64');
+function pack() {
+  const all = files(), close = f => f.endsWith('-close.glb');
+  for (const [out, L] of [['assets.js', all.filter(f => !close(f))], ['assets-closeups.js', all.filter(close)]]) {
+    const when = fs.existsSync(out) ? fs.statSync(out).mtimeMs : 0; if (when && !L.some(f => fs.statSync('assets/' + f).mtimeMs > when) && fs.readFileSync(out, 'utf8').split('\nPACK[').length - 1 === L.length) continue;
+    fs.writeFileSync(out, 'window.PACK = window.PACK || {}; var PACK = window.PACK;\n' + L.map(f => `PACK[${JSON.stringify(key(f))}]="${b64(f)}";`).join('\n')); console.log('packed', out, L.length, 'files');
+  }
 }
 // playable.html cannot fetch files from disk, so this answers the game's own requests from the packed data
 const shim = `(() => { const P = window.PACK || {}, F = window.fetch.bind(window), raw = k => { const s = atob(P[k]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
@@ -22,4 +25,9 @@ const libs = mode === 'hosted'
   : '<script>' + read('lib/three.min.js').replace(/<\/script/gi, '<\\/script') + '</script>\n<script src="assets.js"></script>\n<script src="assets-closeups.js"></script>\n<script>' + shim + '</script>';
 if (mode !== 'hosted') h = h.replace(/<link href="https:\/\/fonts[^>]*>/, () => '<style>' + read('lib/fonts.css') + '</style>');
 h = h.replace('<!--LIBS-->', () => libs).replace('<!--SCRIPTS-->', () => '<script>\n"use strict";\n' + code + '\n</script>');
-const out = mode === 'hosted' ? 'index.html' : 'playable.html'; fs.writeFileSync(out, h); console.log(out, (h.length / 1024 | 0) + ' KB');
+if (mode !== 'hosted') { pack(); fs.writeFileSync('playable.html', h); console.log('playable.html', (h.length / 1024 | 0) + ' KB'); }
+else { // the live version: dist/ holds everything a web host needs. Models are GLB files wrapped as { glb: base64 } JSON, because some hosts refuse .glb
+  fs.rmSync('dist', { recursive: true, force: true }); for (const d of ['music', 'models']) fs.mkdirSync('dist/' + d, { recursive: true });
+  for (const f of files()) f.endsWith('.glb') ? fs.writeFileSync('dist/' + key(f), JSON.stringify({ glb: b64(f) })) : fs.copyFileSync('assets/' + f, 'dist/' + f);
+  fs.writeFileSync('dist/index.html', h); console.log('dist/index.html', (h.length / 1024 | 0) + ' KB, plus', files().length, 'files');
+}

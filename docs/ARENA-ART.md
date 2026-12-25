@@ -1,6 +1,6 @@
 # Making one arena
 
-You own one arena: `src/arenas/<id>.js` (look, scenery, air) and `src/maps/<id>.js` (ground plan, obstacles, objective spots). Read AGENT-NOTES.md, KIT.md (scenery kit) and MAPS.md (map format) first.
+You own one arena: `src/arenas/<id>.js` (look, scenery, air) and `src/maps/<id>.js` (ground plan, obstacles, objective spots). Read AGENTS.md and docs/NOTES.md, KIT.md (scenery kit) and MAPS.md (map format) first.
 
 **The owner's words:** "I want realistic stylized graphics. WOW me. I want to be in the world. I want arenas to be unique to their names. I want bigger maps."
 

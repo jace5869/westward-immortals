@@ -1,6 +1,6 @@
 # Making one ultimate unforgettable
 
-You own one hero's ultimate: `src/ults/<hero>.js`. Read AGENT-NOTES.md first.
+You own one hero's ultimate: `src/ults/<hero>.js`. Read AGENTS.md and docs/NOTES.md first.
 
 **The owner's words:** "I want flashier ultimate abilities." "I want the abilities to be impactful and stunning." His favourites are the giant staff, the temple bell and the Buddha hand.
 
@@ -20,6 +20,6 @@ You own one hero's ultimate: `src/ults/<hero>.js`. Read AGENT-NOTES.md first.
 - It must also look right when the computer casts it at the player, and when two are cast together.
 - Edit only your file. New sculpted pieces go in it too, as `PIECES.<hero>...`.
 
-**How to work:** `tools/shoot.sh tools/scene-ultimates.js '{"heroes":["<hero>"],"ult":[0.2,0.5,0.8,1.2,1.8,2.6]}'` shows the overhead view; the shoulder scene in AGENT-NOTES.md shows the view most players have. Judge both, mostly the shoulder one. Look at the frames in order, as a sequence.
+**How to work:** `tools/shoot.sh tools/scene-ultimates.js '{"heroes":["<hero>"],"ult":[0.2,0.5,0.8,1.2,1.8,2.6]}'` shows the overhead view; the shoulder scene in AGENTS.md and docs/NOTES.md shows the view most players have. Judge both, mostly the shoulder one. Look at the frames in order, as a sequence.
 
 Commit on your branch. Reply in under 200 words: the sequence in one or two sentences, paths of your best four pictures, peak cost, and what is still weak.

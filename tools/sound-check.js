@@ -1,7 +1,7 @@
 // Pass or fail checks of the sound engine, without the 3D game: tools/sound.sh check
-const { chromium } = require('/opt/npm-tools/node_modules/playwright'), fs = require('fs'), path = require('path'), R = path.resolve(__dirname, '..');
+const { chromium } = require('./browser.js'), fs = require('fs'), path = require('path'), R = path.resolve(__dirname, '..');
 (async () => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' }), p = await b.newPage(); p.on('pageerror', e => console.log('[err]', e.stack.slice(0, 600))); fs.mkdirSync(R + '/shots', { recursive: true });
+  const b = await chromium.launch({ executablePath:require('./browser.js').chrome }), p = await b.newPage(); p.on('pageerror', e => console.log('[err]', e.stack.slice(0, 600))); fs.mkdirSync(R + '/shots', { recursive: true });
   const src = f => fs.readFileSync(R + '/src/' + f + '.js', 'utf8').replace(/if \(typeof module.*\n/, ''), ab = /const ABSND = .*\n/.exec(src('main'))[0]; fs.writeFileSync(R + '/shots/check.html', '<script>"use strict";\n' + src('sim') + src('audio') + src('music') + ab + '\nwindow.G = { Snd, SFX, AMBI, FXSND, HEROSND, ABSND, HEROES };</script>'); await p.goto('file://' + R + '/shots/check.html');
   const L = await p.evaluate(async () => {
     const out = [], ok = (n, v, s) => out.push((v ? 'ok    ' : 'FAIL  ') + n + ': ' + s), db = x => 20 * Math.log10(x + 1e-9), rms = (D, a = 0, z = D.length) => { let e = 0; for (let i = a | 0; i < (z | 0); i++) e += D[i] * D[i]; return Math.sqrt(e / (z - a)); }, bank = {};

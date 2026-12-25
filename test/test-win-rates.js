@@ -1,5 +1,5 @@
 // a stand-in for a casual human: slow, imprecise, rarely dodges, hangs on too long
-const dir=process.argv[3]||'./src';const {Sim,HERO_IDS}=require(dir+'/sim.js');const N=+process.argv[2]||16;
+const dir=process.argv[3]?require('path').resolve(process.argv[3]):'../src';const {Sim,HERO_IDS}=require(dir+'/sim.js');const N=+process.argv[2]||16;
 const bot={think:.5,err:.35,dmg:1,dodge:.05,cast:.35,flee:.14};const only=process.argv[4];
 for(const mode of [3,1])for(const diff of [0,1,2]){let w=0,d=0,k=0,T=[],per={};for(let i=0;i<N;i++){const h=HERO_IDS[i%8],s=new Sim({hero:h,mode,diff,map:process.env.MP||"terrace",seed:i*17+3,auto:true,bot});if(dir!=='./src')s.player.skill=bot;let n=0;while(!s.over&&n++<24000){s.step(1/60);s.ev.length=0;}const W=s.over.team===0?1:0;w+=W;(per[h]||=[0,0])[0]+=W;per[h][1]++;d+=s.player.d;k+=s.player.k;T.push(s.over.t);}T.sort((a,b)=>a-b);
 console.log(`mode ${mode} ${['easy','normal','hard'][diff]} win ${w}/${N} you k/d ${(k/N).toFixed(1)}/${(d/N).toFixed(1)} time ${T[0]|0}/${T[N>>1]|0}/${T[N-1]|0} in3-5 ${T.filter(t=>t>=180&&t<=300.1).length}  `+Object.entries(per).map(([h,v])=>h+' '+v[0]+'/'+v[1]).join(' '));}

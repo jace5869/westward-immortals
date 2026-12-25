@@ -1,6 +1,6 @@
 # Making an arena boss
 
-You are the character artist for one boss. Your file is `src/bosses/<id>.js` and nothing else (plus a tool scene of your own if you need one). Follow the boss contract in AGENT-NOTES.md.
+You are the character artist for one boss. Your file is `src/bosses/<id>.js` and nothing else (plus a tool scene of your own if you need one). Follow the boss contract in AGENTS.md and docs/NOTES.md.
 
 **The bar:** the player stands two metres from this creature with a camera behind the shoulder. It should make someone say "wow", sit naturally beside the detailed hero models, and read as this one character from its silhouette alone. Realistic stylised: believable anatomy, weight, layered armour, cloth, fur, scales or stone, on a bold shape. Not a toy, not a pile of ellipsoids, not smooth plastic.
 
