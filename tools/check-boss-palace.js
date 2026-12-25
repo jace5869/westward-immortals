@@ -1,0 +1,14 @@
+// node tools/check-boss-palace.js [low] [dump]  : builds the Dragon Turtle without a browser. Prints triangles and build time, checks every move for bad numbers; "dump" writes the atlas as shots/palace_atlas_*.ppm
+const fs = require('fs'), path = require('path'), R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+global.THREE = require('../lib/three.min.js');
+const code = ['src/sim.js', 'src/sculpt.js', 'src/bosses/_index.js', 'src/bosses/palace.js'].map(f => R(f).replace(/if \(typeof module.*\n/, '')).join('\n');
+const BOSSES = new Function('THREE', code + '\nreturn BOSSES;')(THREE), D = BOSSES.palace, low = process.argv.includes('low');
+let t0 = Date.now(); const b = D.build(low), ms = Date.now() - t0; t0 = Date.now(); D.build(low); const ms2 = Date.now() - t0;
+const g = b.mesh.geometry, P = g.attributes.position.array; let bad = 0, mn = [9, 9, 9], mx = [-9, -9, -9]; for (let i = 0; i < P.length; i++) { if (!isFinite(P[i])) bad++; mn[i % 3] = Math.min(mn[i % 3], P[i]); mx[i % 3] = Math.max(mx[i % 3], P[i]); }
+for (const a of ['normal', 'color', 'skinWeight', 'uv']) for (const v of g.attributes[a].array) if (!isFinite(v)) bad++;
+console.log(`${D.name}${low ? ' (low)' : ''}: ${g.index.count / 3} triangles, ${P.length / 3} vertices, first build ${ms} ms, again ${ms2} ms, bad numbers ${bad}`); console.log('box', mn.map(v => v.toFixed(2)), mx.map(v => v.toFixed(2)));
+const u = { kind: 'boss', boss: 'palace', team: 2, x: 0, z: 0, dir: 0, hp: 1, max: 1, dead: false, st: {}, mv: 0, act: null }, sc = new THREE.Scene(); sc.add(b.root);
+const run = (name, set, T) => { let nb = 0, lowY = 9, hi = -9, hz = 0; for (let t = 0; t < T; t += 1 / 60) { set(t); b.update(1 / 60, u); sc.updateMatrixWorld(true); for (const k in b.bones) { const e = b.bones[k].matrixWorld.elements; for (const v of e) if (!isFinite(v)) nb++; } const h = new THREE.Vector3(0, -.2, 1.1).applyMatrix4(b.bones.head.matrixWorld); lowY = Math.min(lowY, h.y); if (h.y > hi) hi = h.y; hz = Math.max(hz, h.z); } console.log(name.padEnd(8), 'bad', nb, 'snout y', lowY.toFixed(2), 'to', hi.toFixed(2), 'reach z', hz.toFixed(2)); };
+run('idle', () => { u.act = null; u.mv = 0; }, 3); run('walk', () => { u.mv = 4; }, 3); u.mv = 0;
+for (const [n, d] of [['atk', .9], ['slam', 1.4], ['special', 2], ['roar', 1.6]]) run(n, t => { u.act = { n, t, d }; }, d); u.act = null; run('dead', () => { u.dead = true; }, 2.5);
+if (process.argv.includes('dump')) { const r = D._dev.makeAtlas(low ? 256 : 512).raw; fs.mkdirSync(path.join(__dirname, '..', 'shots'), { recursive: true }); for (const k of ['al', 'nm', 'om']) { const o = Buffer.alloc(r.W * r.H * 3); for (let i = 0; i < r.W * r.H; i++) { o[i * 3] = r[k][i * 4]; o[i * 3 + 1] = r[k][i * 4 + 1]; o[i * 3 + 2] = r[k][i * 4 + 2]; } fs.writeFileSync(path.join(__dirname, '..', 'shots', `palace_atlas_${k}.ppm`), Buffer.concat([Buffer.from(`P6\n${r.W} ${r.H}\n255\n`), o])); } console.log('atlas written'); }

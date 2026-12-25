@@ -343,7 +343,7 @@ const TROOPS = {
       ...['R', 'L'].flatMap(s => [trArm(s, TRI, [.062, .056, .046, .054, .044, .05], skG, sg), trLeg(s, TRI, [.078, .07, .054, .052, .04, .05], skG, sg), ...(far ? [] : [trCuff('armL' + s, -.08, -.175, .053, .048, ir, sg), trCuff('legL' + s, -.05, -.17, .054, .044, ir, sg)])]),
       cloth({ top: [.128, .104], bot: [.17, .15], len: .3, folds: 5, amp: .12, rag: .7, nu: Math.round(22 * g), nv: far ? 2 : 3, y: .04, uv: [.51, .51, .99, .99], m: M('#ffffff', .92) }),
       lathe('weapon', [[0, -.3], [.024, -.3], [.02, .1], [.03, .13], [.062, .2], [.082, .55], [.07, .72], [0, .76]], M((u, v) => v < .36 ? mix(H('#4a2a14'), H('#a06a34'), .5 + .5 * Math.sin(v * 180)) : (Math.sin(v * 52) > .5 ? H('#b8b4d0') : mix(H('#3a3648'), H('#7c7a94'), noise3(u * 9, v * 9, 1))), .55, .5), { rot: [Math.PI / 2, 0, 0], seg: Math.round(8 * g), sub: 2 }),
-      ...(far ? [] : [0, 1, 2, 3, 4, 5].map(i => { const an = i * 2.4, z = .3 + i * .075, r = .07; return trTube('weapon', [[Math.sin(an) * r, Math.cos(an) * r, z, .024], [Math.sin(an) * (r + .075), Math.cos(an) * (r + .075), z, .002]], M('#d8d4ec', .4, .7), { seg: 3, up: [0, 0, 1] }); })),
+      ...(far ? [] : [0, 1, 2, 3, 4, 5].map(i => { const an = i * 2.4, z = .3 + i * .075, r = .07; return trTube('weapon', [[Math.sin(an) * r, Math.cos(an) * r, z, .024], [Math.sin(an) * (r + .075), Math.cos(an) * (r + .075), z, .002]], M('#d8d4ec', .5, .45), { seg: 3, up: [0, 0, 1] }); })),
       trTube('tl0', [[0, 0, 0, .03, 'tl0'], [0, -.14, 0, .024, 'tl1'], [0, -.28, 0, .017, 'tl2'], [0, -.36, 0, .012, 'tl2'], [0, -.4, 0, .04, 'tl2'], [0, -.47, 0, .003, 'tl2']], M('#7a1a26', .6), { seg: 4, sz: .5 })] };
   },
   /* demon standard bearer: ragged cowl, long robe, bone charms and a trident standard with a blood-red banner */
@@ -370,7 +370,7 @@ const rigSpecTroop = (r, ex) => Object.assign({}, r, { extra: ex });
 const troopId = (u) => { const id = (u.team ? 'imp' : 'monkey') + (u.mt ? u.mt === 'cast' ? 'B' : '' : u.id % 4 === 3 ? 'B' : ''); if (typeof pools !== 'undefined' && !pools[id]) pools[id] = []; return id; };
 const TROOP_FAR = 17, TROOP_SIZE = 1.14;
 function troopSculpt(id) {
-  if (SCULPT_CACHE[id]) return SCULPT_CACHE[id]; const low = typeof LOW !== 'undefined' && LOW, mk = (q) => { SQ = TRQ[q]; const s = sculpt(TROOPS[id](q)); SQ = 1; return s; }, S = SCULPT_CACHE[id] = mk(low ? 1 : 0), far = S.far = mk(2).geo, base = id.replace(/B$/, '');
+  if (SCULPT_CACHE[id]) return SCULPT_CACHE[id]; const low = typeof LOW !== 'undefined' && LOW, t0 = typeof performance !== 'undefined' ? performance.now() : 0, mk = (q) => { SQ = TRQ[q]; const s = sculpt(TROOPS[id](q)); SQ = 1; return s; }, S = SCULPT_CACHE[id] = mk(low ? 1 : 0), far = S.far = mk(2).geo, base = id.replace(/B$/, ''); S.ms = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;
   if (typeof document !== 'undefined') FACE_CACHE[id] = faceTex(base, S.def); // both soldiers of a side share one painted sheet
   /* swap to the far mesh by distance from the camera; the skeleton is the same */
   S.rigged = (rig) => { rig.mesh.scale.setScalar(TROOP_SIZE); rig.mesh.onBeforeRender = (r, sc, cam) => { const e = rig.mesh.matrixWorld.elements, c = cam.matrixWorld.elements, d = Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14]) * (cam.fov ? Math.tan(cam.fov * .00873) / .4 : 1), f = d > (rig.far ? TROOP_FAR - 2 : TROOP_FAR) * (rig.root.scale.y || 1); if (f !== !!rig.far) { rig.far = f; rig.mesh.geometry = f ? far : S.geo; } }; };
