@@ -243,7 +243,7 @@ const SCULPTS = {
   },
 };
 
-/* ---- the marching troops: a front-line fighter and a standard bearer on each side.
+/* ---- Loading fallback: a front-line fighter and a standard bearer on each side.
    Flower-Fruit Mountain monkey soldiers in jade lamellar and bronze; demon imps in iron, bone and rags.
    Each is built three times: close on desktop (about 2,500 triangles), close on a phone (about 1,200) and far (a few hundred). ---- */
 const TRQ = [1, 1.75, 2.3], TRG = [1, .56, .45];
@@ -367,16 +367,40 @@ const TROOPS = {
 };
 const rigSpecTroop = (r, ex) => Object.assign({}, r, { extra: ex });
 /* which soldier a unit is: its job decides, so the choice never changes during its life */
-const troopId = (u) => { const id = (u.team ? 'imp' : 'monkey') + (u.mt ? u.mt === 'cast' ? 'B' : '' : u.id % 4 === 3 ? 'B' : ''); if (typeof pools !== 'undefined' && !pools[id]) pools[id] = []; return id; };
+const troopId = (u) => {
+  const archer = u.mt ? u.mt === 'cast' : u.id % 4 === 3;
+  const id = (u.team ? 'imp' : 'monkey') + (u.big || u.mt === 'big' ? 'C' : archer ? 'B' : '');
+  if (typeof pools !== 'undefined' && !pools[id]) pools[id] = [];
+  return id;
+};
 const TROOP_FAR = 17, TROOP_SIZE = 1.14;
+function troopModel(id) {
+  const fallback = id.replace(/C$/, ''); // captains used to be large melee soldiers
+  if (typeof TroopPack !== 'undefined') {
+    if (TroopPack.ready[id]) return TroopPack.ready[id];
+    if (typeof document !== 'undefined' && id !== 'skel') { // the Bone Spirit's skeletons are built here, not downloaded
+      TroopPack.need(id);
+      // The title and match loaders already prime both base troops. Warm the other roles too.
+      if (id === 'monkey' || id === 'imp') { TroopPack.need(id + 'B'); TroopPack.need(id + 'C'); }
+    }
+  }
+  const S = troopSculpt(fallback);
+  if (id !== fallback && typeof document !== 'undefined') FACE_CACHE[id] = FACE_CACHE[fallback];
+  return S;
+}
 function troopSculpt(id) {
   if (SCULPT_CACHE[id]) return SCULPT_CACHE[id]; const low = typeof LOW !== 'undefined' && LOW, t0 = typeof performance !== 'undefined' ? performance.now() : 0, mk = (q) => { SQ = TRQ[q]; const s = sculpt(TROOPS[id](q)); SQ = 1; return s; }, S = SCULPT_CACHE[id] = mk(low ? 1 : 0), far = S.far = mk(2).geo, base = id.replace(/B$/, ''); S.ms = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;
   if (typeof document !== 'undefined') FACE_CACHE[id] = faceTex(base, S.def); // both soldiers of a side share one painted sheet
   /* swap to the far mesh by distance from the camera; the skeleton is the same */
-  S.rigged = (rig) => { rig.mesh.scale.setScalar(TROOP_SIZE); rig.mesh.onBeforeRender = (r, sc, cam) => { const e = rig.mesh.matrixWorld.elements, c = cam.matrixWorld.elements, d = Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14]) * (cam.fov ? Math.tan(cam.fov * .00873) / .4 : 1), f = d > (rig.far ? TROOP_FAR - 2 : TROOP_FAR) * (rig.root.scale.y || 1); if (f !== !!rig.far) { rig.far = f; rig.mesh.geometry = f ? far : S.geo; } }; };
-  if (base === id && TROOPS[id + 'B'] && typeof setTimeout !== 'undefined') setTimeout(() => troopSculpt(id + 'B'), 400);
+  S.rigged = (rig) => {
+    // The same Rig may be back in its pool when the download finishes.
+    if (typeof TroopPack !== 'undefined' && TroopPack.pending[rig.id]) {
+      TroopPack.pending[rig.id].then(model => { if (model) model.rigged(rig); });
+    }
+    rig.mesh.scale.setScalar(TROOP_SIZE); rig.mesh.onBeforeRender = (r, sc, cam) => { const e = rig.mesh.matrixWorld.elements, c = cam.matrixWorld.elements, d = Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14]) * (cam.fov ? Math.tan(cam.fov * .00873) / .4 : 1), f = d > (rig.far ? TROOP_FAR - 2 : TROOP_FAR) * (rig.root.scale.y || 1); if (f !== !!rig.far) { rig.far = f; rig.mesh.geometry = f ? far : S.geo; } }; };
+  if (base === id && TROOPS[id + 'B'] && typeof setTimeout !== 'undefined') setTimeout(() => troopModel(id + 'B'), 400);
   return S;
 }
 const SCULPT_CACHE = {};
 const MODELS = {}; // heroes replaced by a .glb
-let HERO_SQ = 1.14; function getSculpt(id) { if (MODELS[id]) return MODELS[id]; if (TROOPS[id]) return troopSculpt(id); if (!SCULPT_CACHE[id]) { SQ = SCULPTS[id] ? HERO_SQ : 1.12; SCULPT_CACHE[id] = sculpt((SCULPTS[id] || TROOPS[id])()); SQ = 1; } return SCULPT_CACHE[id]; }
+let HERO_SQ = 1.14; function getSculpt(id) { if (MODELS[id]) return MODELS[id]; if (TROOPS[id] || id === 'monkeyC' || id === 'impC') return troopModel(id); if (!SCULPT_CACHE[id]) { SQ = SCULPTS[id] ? HERO_SQ : 1.12; SCULPT_CACHE[id] = sculpt((SCULPTS[id] || TROOPS[id])()); SQ = 1; } return SCULPT_CACHE[id]; }

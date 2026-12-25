@@ -63,3 +63,5 @@ Start with `AGENTS.md`. This file is the detail behind it.
 - Bone Spirit: `D.drain` (a `drain` event each pulse, `k` 0 to 5 = how long it has held). `a.all` = spends every bone. Skeletons are pets with `hid: 'skel'` (model: `TROOPS.skel`). `st.guise` = disguised: `unseen()` for the other side, drawn as one of their soldiers; `u.ambush` marks the first blow out of it. `st.fear` = runs away.
 - Sha: `u.ward` skulls (`guardWith`, `skull`), `pour` leaves river water (zone look `stream`; pools on one spot count once through `wetT`), `st.sink` = under the ground.
 - Strength, computer against computer, 3v3: every hero between 40% and 65% on Normal and Hard (320 matches).
+
+- 25 Dec, late: the six soldier models from `codex/troops` are in. The Bone Spirit's skeletons (`skel`) are sculpted in the game, so `troopModel` never looks for a download for them.
