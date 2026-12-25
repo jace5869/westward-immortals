@@ -113,7 +113,7 @@ const BLANK = (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1);
 const TOON = (c) => c.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `float ndl = dot( geometryNormal, directLight.direction ), wr = saturate( ( ndl + .22 ) / 1.22 );
 	reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor ) * ( wr * wr * ( 1.6 - .6 * wr ) + vec3( .10, .02, .0 ) * smoothstep( -.3, .0, ndl ) * smoothstep( .3, .0, ndl ) );`);
 /* the edge light: strongest on the side the sun is on, so it belongs to the scene */
-const RIM = `vec3 rS=(viewMatrix*vec4(uSunD,0.)).xyz;float rV=clamp(dot(normal,normalize(vViewPosition)),0.,1.),rm=pow(1.-rV,3.2);float rL=smoothstep(-.35,.75,dot(normal,rS));outgoingLight+=(uRim*.5+uSunC*.5)*(diffuseColor.rgb*.7+.18)*rm*uRimS*(.35+1.5*rL)*(.35+.65*wiF);
+const RIM = `vec3 rS=(viewMatrix*vec4(uSunD,0.)).xyz;float rV=clamp(dot(normal,normalize(vViewPosition)),0.,1.),rm=pow(1.-rV,3.2);float rL=smoothstep(-.35,.75,dot(normal,rS));outgoingLight+=(uRim*.5+uSunC*.5)*(diffuseColor.rgb*.7+.18)*rm*uRimS*(.35+1.5*rL)*(.35+.65*liF_);
       {float hk=uFlash*(.28+.72*rm);outgoingLight=outgoingLight*(1.+hk*.55)+vec3(1.,.40,.10)*hk*.62;}`;
 function heroMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: !!o.ghost, depthWrite: !o.ghost, blending: o.ghost ? THREE.AdditiveBlending : THREE.NormalBlending }); m.envMapIntensity = .8;
