@@ -44,12 +44,13 @@ class Hub {
   constructor(opt = {}) { this.rooms = new Map(); this.socks = new Set(); this.ips = new Map(); this.guess = new Map(); this.slow = 0; this.log = opt.log || (s => console.log(s)); this.tap = opt.tap || null; this.build = ''; this.shut = false; this.max = opt.rooms ?? CFG.rooms; this.perIp = opt.perIp ?? CFG.perIp; this.busy = 0; const loop = () => { const t = now(); for (const r of this.rooms.values()) try { r.tick(t); } catch (e) { this.log(`room ${r.code} failed: ${e && e.stack || e}`); this.close(r, 'error'); } this.busy += now() - t; this.timer = setTimeout(loop, this.rooms.size ? 4 : 60); }; loop(); this.each = setInterval(() => this.sweep(), 1000); }
   count(ip, d) { const n = (this.ips.get(ip) || 0) + d; if (n > 0) this.ips.set(ip, n); else this.ips.delete(ip); return n; }
   bucket(kind, ip, rate, most) { const k = kind + ip; let b = this.guess.get(k); if (!b) this.guess.set(k, b = new Bucket(rate, most)); return b.take(); }
-  make(ip) { if (this.shut) return 'restart'; if (this.rooms.size >= this.max) return 'busy'; if (!this.bucket('m', ip, .1, 20)) return 'often'; let code; do code = Array.from({ length: 5 }, () => LETTERS[require('crypto').randomInt(LETTERS.length)]).join(''); while (this.rooms.has(code)); const r = new Room(this, code); this.rooms.set(code, r); return r; }
+  make(ip) { if (this.shut) return 'restart'; if (this.rooms.size >= this.max * 5) return 'busy'; /* waiting rooms cost next to nothing; matches are counted when they start */ if (!this.bucket('m', ip, .1, 20)) return 'often'; let code; do code = Array.from({ length: 5 }, () => LETTERS[require('crypto').randomInt(LETTERS.length)]).join(''); while (this.rooms.has(code)); const r = new Room(this, code); this.rooms.set(code, r); return r; }
   find(code, ip) { if (typeof code !== 'string' || code.length > 12) return 'nocode'; const r = this.rooms.get(code.toUpperCase().replace(/[^A-Z0-9]/g, '')); if (r) return r; return this.bucket('g', ip, .5, 30) ? 'nocode' : 'often'; } // nobody finds a room by trying codes
   close(r, why) { this.rooms.delete(r.code); try { r.close(why); } catch { } }
   sweep() { const t = now(); for (const r of [...this.rooms.values()]) { let why = 'error'; try { why = r.sweep(t); } catch (e) { this.log(`room ${r.code} failed: ${e && e.stack}`); } if (why) this.close(r, why); } for (const s of this.socks) { const q = t - s.alive; if (q > 25) s.ws.terminate(); else if (q > 8 && !s.pinged) { s.pinged = true; s.ws.ping(); } else if (q < 8) s.pinged = false; } for (const [k, b] of this.guess) if (b.full) this.guess.delete(k); }
+  get playing() { let n = 0; for (const r of this.rooms.values()) if (r.sim) n++; return n; }
   get players() { let n = 0; for (const r of this.rooms.values()) n += r.online; return n; }
-  status() { return { ok: !this.shut, rooms: this.rooms.size, playing: [...this.rooms.values()].filter(r => r.sim).length, players: this.players }; }
+  status() { return { ok: !this.shut, rooms: this.rooms.size, playing: this.playing, players: this.players }; }
   stop() { clearTimeout(this.timer); clearInterval(this.each); }
 }
 
@@ -74,7 +75,7 @@ function serve(opt = {}) {
   web.on('upgrade', (q, sock, head) => {
     sock.on('error', () => { }); const no = (c, t) => { sock.end(`HTTP/1.1 ${c} ${t}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); }, ip = CFG.proxy && q.headers['x-forwarded-for'] ? String(q.headers['x-forwarded-for']).split(',').pop().trim() : q.socket.remoteAddress || '?', from = q.headers.origin; if (q.url.split('?')[0] !== '/ws') return no(404, 'Not Found');
     if (from) { let h = ''; try { h = new URL(from).host; } catch { } if (h !== q.headers.host && !CFG.origins.includes(from)) return no(403, 'Forbidden'); } // only our own page may open a line
-    if (hub.shut || hub.socks.size >= hub.max * 6 + 60) return no(503, 'Service Unavailable'); if ((hub.ips.get(ip) || 0) >= hub.perIp) return no(429, 'Too Many Requests'); wss.handleUpgrade(q, sock, head, ws => { hub.count(ip, 1); hub.socks.add(new Sock(hub, ws, ip)); });
+    if (hub.shut || hub.socks.size >= hub.max * 12 + 60) return no(503, 'Service Unavailable'); if ((hub.ips.get(ip) || 0) >= hub.perIp) return no(429, 'Too Many Requests'); wss.handleUpgrade(q, sock, head, ws => { hub.count(ip, 1); hub.socks.add(new Sock(hub, ws, ip)); });
   });
   /* clean end: say so, close every line, then go */
   const stop = () => new Promise(done => { if (hub.shut) return done(); hub.shut = true; for (const r of [...hub.rooms.values()]) hub.close(r, 'restart'); for (const s of hub.socks) s.bye('restart'); hub.stop(); web.close(() => done()); web.closeIdleConnections(); setTimeout(() => { for (const s of hub.socks) s.ws.terminate(); web.closeAllConnections(); done(); }, 2500).unref(); });

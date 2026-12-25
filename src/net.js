@@ -34,7 +34,7 @@ class NetSim extends Sim {
   /* ---------- messages from the server ---------- */
   take(bytes) {
     const s = this.dec.feed(bytes), now = this.clock() * 60; if (s.key) { this.q.length = 0; this.lag.length = 0; this.later.length = 0; } this.lag.push(now - s.k); if (this.lag.length > 60) this.lag.shift(); this.base = Math.min(...this.lag); const L = this.lag.map(v => v - this.base).sort((a, b) => a - b); this.wait = 4 + clamp(L[Math.min(L.length - 1, L.length * .92 | 0)], 0, 13); this.heard = now / 60;
-    if (s.key || !this.A) { this.apply(s, 1); if (this.rt < 0 || Math.abs(this.rt - s.k) > 40) this.rt = s.k; } else this.q.push(s); this.last = s; if (s.me) { this.fresh = s; if (!this.live) this.reconcile(); }
+    if (s.key || !this.A) { this.apply(s, 1); if (this.rt < 0 || Math.abs(this.rt - s.k) > 40) this.rt = s.k; } else this.q.push(s); this.last = s; if (this.q.length > 120) { while (this.q.length > 20) this.apply(this.q.shift()); this.later.length = this.soon.length = 0; this.out = this.out.filter(e => e.type === 'offer' || e.type === 'zone' && this.zoneM.has(e.z.id)); } /* nobody is looking: keep up without piling up */ if (s.me) { this.fresh = s; if (!this.live) this.reconcile(); }
     if (this.live) this.arrive(s); for (const [k, e] of s.ev) (this.isSoon(e, s) ? this.soon : this.later).push([k, e]); for (const h of s.hits) (h.mine ? this.soon : this.later).push([s.k, Object.assign({ type: 'dmg', from: h.mine ? this.meId : 0 }, h)]);
   }
   isMe(v) { return v === this.meId || v instanceof WRef && v.k === 'units' && v.id === this.meId; }
@@ -154,4 +154,141 @@ class NetSim extends Sim {
   choose(i) { const P = this.player, O = P.offers[0]; if (!O || !O[i]) return; P.offers = []; this.chose = +this.offKey.split(':')[0] + 1; const o = new WireOut(8); o.u8(3); o.u8(i); o.vu(this.chose - 1); this.post(o.done()); }
   step() { }
 }
+
+/* ============================================================
+   the connection, and the screens: name, room, seats
+   ============================================================ */
+const NETSAY = { // what to say when something goes wrong
+  nocode: ['No such room', 'There is no room with that code. Check it, or ask your friend for a new link.'],
+  full: ['The room is full', 'Six players are already in it.'],
+  busy: ['The server is full', 'Every place is taken right now. Try again in a few minutes.'],
+  often: ['Too many tries', 'Wait a minute, then try again.'],
+  old: ['There is a new version', 'The game was updated. Load it again to play together.', 'reload'],
+  idle: ['The room closed', 'Nobody did anything in it for fifteen minutes.'],
+  empty: ['The room closed', 'Nobody was connected any more.'],
+  removed: ['You were removed', 'The host took you out of the room.'],
+  moved: ['Playing in another window', 'This match was opened in another window or tab.'],
+  restart: ['The server is restarting', 'Wait a minute, then make a new room.'],
+  error: ['The match broke off', 'Something went wrong on the server. Make a new room to play again.'],
+  lost: ['The connection is gone', 'The server did not answer for a minute. Check your internet connection, then try again.'],
+  gone: ['The room is gone', 'It closed while you were away. Make a new one, or ask your friend for a new link.'],
+  slow: ['The connection is gone', 'The server closed the line because nothing happened. Try again.'],
+  bad: ['The connection is gone', 'The server closed the line. Load the page again.'],
+};
+const NETNOTE = { joined: n => `${n} came in`, left: n => `${n} left`, kicked: n => `${n} was removed`, dropped: (n, h) => `${n} lost the connection. The computer plays ${h}`, back: n => `${n} is back`, took: (n, h) => `${n} takes over ${h}`, host: n => `${n} is the host now` };
+const Net = {
+  open: false, ws: null, code: '', key: '', you: 0, room: null, sim: null, view: '', err: null, start: null, goAt: 0, tries: 0, ms: 0, pings: new Map(), pingN: 0, heard: 0, done: false,
+
+  /* only a page that came from a match server carries its mark; anywhere else nothing below is ever reached */
+  async boot() {
+    const m = document.querySelector('meta[name="wi-build"]'); if (!m || !/^http/.test(location.protocol)) return; this.build = m.content; let ok = false; for (let i = 0; i < 3 && !ok; i++) { try { const r = await fetch(location.origin + '/api/online', { cache: 'no-store' }), j = await r.json(); ok = j.game === 'westward' && j.open; if (ok && j.build && j.build !== this.build) this.old = true; } catch { } if (!ok) await new Promise(r => setTimeout(r, 4000)); } if (!ok) return;
+    this.open = true; this.screens(); this.beat = setInterval(() => this.pulse(), 1000); document.addEventListener('visibilitychange', () => { if (!document.hidden && this.away) this.retry(0); }); const code = this.linkCode(); if (!code && !this.saved()) return; const t = setInterval(() => { if (state !== 'menu' || $('load').classList.contains('ready')) return; clearInterval(t); if (this.view) return; const s = this.saved(); if (s && (!code || s.code === code)) { this.code = s.code; this.key = s.key; this.show('wait'); this.line({ t: 'join', code: s.code, key: s.key }); } else if (code) { this.code = code; this.show('ask'); } }, 200);
+  },
+  linkCode() { const c = (Q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length >= 4 && c.length <= 8 ? c : ''; },
+  link() { return location.origin + '/?room=' + this.code; },
+  /* where I sit is kept in this window, and lent to a new window only when no other one is using it */
+  saved() { try { const s = JSON.parse(sessionStorage.getItem('wi.seat')); if (s) return s; } catch { } const s = store.get('seat', null), q = s && s.key ? Date.now() - s.at : 0; return q > 5000 && q < 6e5 ? s : null; },
+  save(on) { const s = on ? { code: this.code, key: this.key, at: Date.now() } : null; try { sessionStorage.setItem('wi.seat', JSON.stringify(s)); } catch { } store.set('seat', s); },
+
+  /* ---------- the line ---------- */
+  line(first) {
+    this.shut(); this.done = false; this.first = first; this.away = false; const ws = this.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); ws.binaryType = 'arraybuffer'; this.heard = performance.now(); this.pings.clear(); ws.onopen = () => { if (this.ws === ws) ws.send(JSON.stringify(Object.assign({ v: WIRE_V, build: this.build, name: store.get('name', ''), hero: sel.hero }, first))); };
+    ws.onmessage = (e) => { if (this.ws !== ws) return; this.heard = performance.now(); try { typeof e.data === 'string' ? this.hear(JSON.parse(e.data)) : this.bin(new Uint8Array(e.data)); } catch (x) { console.error(x); ws.close(); } }; ws.onclose = () => { if (this.ws === ws) { this.ws = null; this.lost(); } };
+  },
+  shut() { const ws = this.ws; this.ws = null; if (ws) { ws.onclose = ws.onmessage = ws.onopen = null; ws.close(); } },
+  say(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); },
+  post(b) { const w = this.ws; if (w && w.readyState === 1 && w.bufferedAmount < 16384) w.send(b); },
+  bin(b) { if (b[0] === 2) { const t = this.pings.get(b[1]); if (t) { const v = performance.now() - t; this.ms = this.ms ? this.ms + (v - this.ms) * .3 : v; this.pings.clear(); this.sign(); } } else if (b[0] === 1 && this.sim) this.sim.take(b); },
+  /* once a second: is the line alive, and how quick is it? */
+  pulse() {
+    if (this.key && !this.done && (this.room || this.sim)) this.save(true); const w = this.ws; if (w && w.readyState === 1) { const t = performance.now(); if (t - this.heard > 7000 && !document.hidden) { this.shut(); return this.lost(); } if (this.pings.size && t - Math.min(...this.pings.values()) > 1500) this.sign(1); this.pingN = this.pingN + 1 & 255; this.pings.set(this.pingN, t); w.send(new Uint8Array([2, this.pingN])); }
+  },
+  /* the line broke without a word: try again for a minute, sooner at first */
+  lost() {
+    if (this.done) return; if (!this.key) { return this.fail('lost'); } if (!this.away) { this.away = true; this.tries = 0; this.since = performance.now(); } if (performance.now() - this.since > 60000 && !document.hidden) return this.fail('lost'); this.bar('Connection lost. Trying again\u2026'); this.sign(2); if (state === 'menu') this.draw(); this.retry([300, 1000, 2000, 3000][Math.min(3, this.tries++)]);
+  },
+  retry(ms) { clearTimeout(this.again); this.again = setTimeout(() => { if (this.done || this.ws || !this.key) return; const { tries, since } = this; this.line({ t: 'join', code: this.code, key: this.key }); this.away = true; this.tries = tries; this.since = since; }, ms); },
+  fail(c) { this.done = true; this.shut(); clearTimeout(this.again); this.away = false; this.save(false); this.key = ''; this.room = null; this.bar(''); const was = this.sim; this.sim = null; this.err = NETSAY[c] ? c : 'lost'; this.menu(was); this.show('err'); },
+
+  /* ---------- what the server says ---------- */
+  hear(m) {
+    switch (m.t) {
+      case 'in': { const back = this.away; this.code = m.code; this.key = m.key; this.you = m.you; this.away = false; this.save(true); this.bar(''); this.sign(); history.replaceState(null, '', location.pathname + '?room=' + m.code); if (back && state === 'play' && this.sim) feed('Connected again', 1); if (state === 'menu') this.show('room'); break; }
+      case 'room': { const mine = m.seats.find(s => s.p === this.you); this.room = m; if (mine && state === 'menu' && this.view === 'room' && mine.h !== sel.hero && m.phase === 'lobby') pick(mine.h); if (this.sim) this.sim.setTags(this.tags()); if (m.phase === 'lobby' && this.sim && !this.sim.over && state === 'play') { this.menu(this.sim); this.sim = null; this.show('room'); } if (state === 'menu') this.draw(); break; }
+      case 'start': this.begin(m); break;
+      case 'go': this.goAt = performance.now() + m.in * 1000; this.bar(''); if (m.in > 4) startIntro(); else { grab(); coachStart(); say(m.in ? 'Get ready' : 'Battle!'); } clearTimeout(this.goT); this.goT = setTimeout(() => { if (this.sim && !this.sim.live) this.sim.go(); }, m.in * 1000); break;
+      case 'score': if (this.sim) for (const r of m.rows) { const u = this.sim.by.get(r.u); if (u) { u.dmgDone = r.dmg; u.stats = { heal: r.help, shield: 0, guard: 0, hold: 0 }; u.k = r.k; u.d = r.d; u.as = r.a; } } break;
+      case 'note': { const h = m.h ? HEROES[m.h].name : ''; if (m.p === this.you || !NETNOTE[m.k]) break; const s = NETNOTE[m.k](m.n, h); if (state === 'play') feed(s, m.k === 'joined' || m.k === 'back' || m.k === 'took' ? 1 : 0); else { this.last = s; if (m.k === 'joined') Snd.play('level', .5); this.draw(); } break; }
+      case 'no': this.last = m.c === 'taken' ? 'A friend on your side already has that hero' : NETSAY[m.c] ? NETSAY[m.c][1] : ''; this.draw(); break;
+      case 'left': this.done = true; this.shut(); break;
+      case 'bye': this.fail(this.away && m.c === 'nocode' ? 'gone' : m.c); break;
+    }
+  },
+  tags() { const T = {}; if (this.start && this.room) this.room.seats.forEach((s, i) => { if (s.p) T[this.start.units[i]] = s.n; }); return T; },
+  /* a match begins, or I come back into one. The whole state follows this message, then the page loads what it needs */
+  begin(m) {
+    const same = this.sim && this.start && this.start.n === m.n && this.start.me === m.me && this.start.code === this.code && !this.sim.over; m.code = this.code; this.start = m; if (same && state === 'play') { this.sim.reopen(); this.say({ t: 'loaded' }); return; }
+    const S = this.sim = new NetSim({ map: m.map, diff: m.diff, me: m.me, hero: m.hero, side: m.side, tags: this.tags(), send: b => this.post(b) }); this.goAt = 0; const run = async () => { for (let i = 0; i < 200 && (state === 'busy' || !S.player); i++) await new Promise(r => setTimeout(r, 50)); if (this.sim !== S || !S.player) return; this.close(); await startMatch(S); }; run();
+  },
+  /* called by startMatch when everything is loaded */
+  ready() { if (this.sim !== sim) return; intro = null; this.bar('Waiting for the others\u2026'); this.sign(); this.say({ t: 'loaded' }); },
+
+  /* ---------- leaving and staying ---------- */
+  menu(was) { if (was && sim === was || state === 'end' && sim && sim.net) { toMenu(); loadMap(sel.map); } },
+  /* from the score table to the room */
+  back() { const s = this.sim; this.sim = null; if (this.done && !this.room) return this.quit(); this.say({ t: 'ready', on: true }); this.menu(s || sim); this.show('room'); },
+  quit() { const s = this.sim; this.done = true; this.say({ t: 'leave' }); this.save(false); clearTimeout(this.again); clearTimeout(this.goT); const ws = this.ws; this.ws = null; if (ws) { ws.onclose = ws.onmessage = null; setTimeout(() => ws.close(), 300); } this.sim = this.room = null; this.key = this.code = ''; this.away = false; this.bar(''); history.replaceState(null, '', location.pathname); if (s || sim && sim.net) this.menu(s || sim); this.close(); },
+
+  /* ---------- pictures ---------- */
+  screens() {
+    const css = document.createElement('style'); css.textContent = `
+#friends{min-height:48px;border-radius:14px;font-weight:800;font-size:17px;color:#ffe9c4}
+#net{position:fixed;z-index:15;right:max(16px,2vw);top:16px;bottom:16px;width:min(460px,calc(100% - 32px));border-radius:18px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:14px 16px;gap:10px;animation:sh .18s ease-out}
+#net h2{font:400 28px/1.1 var(--disp);margin:0;display:flex;justify-content:space-between;align-items:center;gap:10px}#net h2 small{font:800 22px/1 var(--ui);letter-spacing:.14em;color:var(--gold);-webkit-user-select:text;user-select:text}
+#net .in{overflow:auto;touch-action:pan-y;display:grid;gap:12px;align-content:start}#net h3{font:800 15px/1 var(--ui);color:var(--gold);margin:2px 0 7px}#net p{margin:0;color:#ffe0b0;font-size:16px;line-height:1.3}
+#net input,#net select{width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--gold2);background:#1c0506;color:var(--ink);font:700 18px var(--ui);padding:0 14px;-webkit-user-select:text;user-select:text;touch-action:auto}#net input:focus-visible,#net select:focus-visible{outline:3px solid #fff;outline-offset:1px}#net select{font-size:16px;touch-action:auto}
+.nbt{min-height:48px;border-radius:12px;font-weight:800;font-size:17px;border:1.5px solid var(--gold2);background:#0004;padding:0 14px}.nbt.main{color:#3a0d0c;background:linear-gradient(#ffe49a,#ff9f2e)}.nbt:disabled{opacity:.5}.nrow{display:flex;gap:8px}.nrow>*{flex:1 1 0}.nrow>.main{flex-grow:1.5}
+.nsides{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.nsides h3{margin:0;text-align:center}.nsides h3.s0{color:#8df3e6}.nsides h3.s1{color:#ff9d90}
+.nseat{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);gap:9px;align-items:center;width:100%;min-height:58px;padding:4px 7px 4px 4px;border-radius:12px;text-align:left;border:1.5px solid #ffcf6b40;background:#0004;font-size:14px;line-height:1.15;color:#ffe0b0}.nseat b{display:block;font-size:16px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nseat.me{border-color:var(--gold);background:#ffcf6b1f}.nseat.cpu b{color:#d9b98e;font-weight:700}.nseat.cpu{border-style:dashed}.nseat i{font-style:normal;font-weight:800;color:#8dff9a}.nseat i.off{color:#ff9d90}
+.nface{width:40px;height:50px;border-radius:8px;overflow:hidden;display:grid;place-items:center;font:400 22px/1 var(--disp);color:#3a0d0c;background:linear-gradient(#7fb0b8,#e2a66d)}.nface img{width:100%;height:100%;object-fit:cover}
+.nx{position:absolute;right:0;top:0;width:44px;height:44px;margin:-5px;display:grid;place-items:start end;padding:8px;font:800 17px/1 var(--ui);color:#ff9d90;border-radius:12px}
+.nhero{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}.nhero button{padding:0;border-radius:8px;border:2px solid #2b0709;overflow:hidden;min-height:44px}.nhero .nface{width:100%;height:auto;aspect-ratio:4/5;border-radius:5px}.nhero button[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}.nhero button:disabled{opacity:.28}
+#nlast{min-height:1.3em;font-weight:700}
+#nbar{position:absolute;top:31%;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:99px;padding:9px 18px;font:700 16px/1.1 var(--ui);color:#ffe9c4}
+#nsig{display:flex;align-items:center;gap:7px;height:44px;border-radius:99px;padding:0 13px;font:700 13.5px/1 var(--ui);font-variant-numeric:tabular-nums;color:#ffe9c4}#nsig span{display:flex;align-items:end;gap:2px;height:14px}#nsig span i{width:4px;border-radius:1px;background:#fff3}#nsig span i:nth-child(1){height:5px}#nsig span i:nth-child(2){height:9px}#nsig span i:nth-child(3){height:14px}#nsig[data-q="3"] i{background:#35d6c4}#nsig[data-q="2"] i:nth-child(-n+2){background:#ffcf6b}#nsig[data-q="1"] i:nth-child(1){background:#ff4a3d}#nsig[data-q="1"],#nsig[data-q="0"]{color:#ff9d90}
+@media(max-width:860px) and (orientation:portrait){#friends{grid-column:1/-1}#net{left:0;right:0;top:auto;bottom:0;width:auto;max-height:min(80%,740px);border-radius:20px 20px 0 0;padding-bottom:max(14px,env(safe-area-inset-bottom))}.touch #nsig{height:34px;padding:0 9px;font-size:12.5px}.touch #tr{align-items:center}}
+@media(max-height:520px) and (orientation:landscape){#friends{grid-column:1/-1;min-height:44px}#net{top:8px;bottom:8px;padding:10px 14px;gap:8px;width:min(560px,calc(100% - 32px))}#net h2{font-size:22px}.nseat{min-height:50px}.nbt{min-height:44px}}`; document.head.append(css);
+    const b = document.createElement('button'); b.id = 'friends'; b.className = 'plate'; b.textContent = 'Play with friends'; b.onclick = () => { Snd.start(); Snd.play('ui'); this.show(this.room ? 'room' : 'ask'); }; $('go').append(b);
+    const n = document.createElement('section'); n.id = 'net'; n.className = 'plate'; n.hidden = true; n.setAttribute('role', 'dialog'); n.setAttribute('aria-labelledby', 'nth'); n.innerHTML = '<h2 id="nth"></h2><div class="in" id="nin"></div><div class="nrow" id="nbtn"></div>'; $('menu').append(n); n.addEventListener('click', e => { const t = e.target.closest('[data-n]'); if (t && !t.disabled && t.tagName !== 'SELECT') this.press(t.dataset.n, t.dataset.v); }); n.addEventListener('change', e => { if (e.target.dataset.n === 'map') this.press('map', e.target.value); }); n.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); this.press(e.target.id === 'ncode' || this.linkCode() && !this.room && this.code ? 'join' : 'make'); } });
+    const w = document.createElement('div'); w.id = 'nbar'; w.className = 'plate'; w.hidden = true; w.setAttribute('role', 'status'); $('game').append(w); const s = document.createElement('div'); s.id = 'nsig'; s.className = 'plate'; s.hidden = true; s.innerHTML = '<span><i></i><i></i><i></i></span><em style="font-style:normal"></em>'; $('tr').prepend(s); C0.addEventListener('pointerdown', () => { if (this.view) $('menu').classList.add('open'); });
+  },
+  show(v) { this.view = v; if (v !== 'room') this.last = ''; $('sheet').hidden = true; $('net').hidden = false; $('menu').classList.add('open'); this.draw(true); },
+  close() { this.view = ''; if ($('net')) $('net').hidden = true; $('menu').classList.remove('open'); },
+  bar(t) { const b = $('nbar'); if (b) { b.textContent = t; b.hidden = !t; } },
+  /* three little bars. worse: 1 = no answer for a while, 2 = no line at all */
+  sign(worse) { const s = $('nsig'); if (!s) return; s.hidden = !(sim && sim.net || this.sim); const q = worse === 2 ? 0 : worse || this.ms > 250 ? 1 : this.ms > 120 ? 2 : 3, t = worse === 2 ? 'offline' : Math.round(this.ms) + ' ms'; s.dataset.q = q; s.lastChild.textContent = t; s.setAttribute('aria-label', `Connection: ${['none', 'poor', 'fair', 'good'][q]}, ${t}`); },
+  face(h) { const c = document.querySelector(`#picks [data-h=${h}] canvas`); this.faces ||= {}; if (c && !this.faces[h]) try { this.faces[h] = c.toDataURL('image/jpeg', .85); } catch { } return `<span class="nface">${this.faces[h] ? `<img alt="" src="${this.faces[h]}">` : HEROES[h].name[0]}</span>`; },
+  draw(fresh) {
+    const N = $('net'); if (!N || N.hidden || !this.view) return; const R = this.room, f = !fresh && document.activeElement && N.contains(document.activeElement) ? document.activeElement : null, at = f && [f.dataset.n, f.dataset.v], put = (t, body, btn) => { $('nth').innerHTML = t; const y = $('nin').scrollTop; $('nin').innerHTML = body; $('nin').scrollTop = fresh ? 0 : y; $('nbtn').innerHTML = btn; }, bt = (n, t, c = '', o = '') => `<button class="nbt ${c}" data-n="${n}" ${o}>${t}</button>`, last = `<p id="nlast" role="status">${escHtml(this.last || '')}</p>`;
+    if (this.view === 'ask') { if (!fresh) return; const c = this.linkCode() && this.code; put('Play with friends', `<div><h3><label for="nname">Your name</label></h3><input id="nname" maxlength="16" autocomplete="nickname" spellcheck="false" value="${escHtml(store.get('name', ''))}" placeholder="What your friends call you"></div>${c ? `<p>You are invited to room <b>${escHtml(c)}</b>.</p>` : `<p>Make a room and send the link to up to five friends. The computer plays any hero that nobody takes.</p><div><h3><label for="ncode">Or enter a friend\u2019s code</label></h3><div class="nrow"><input id="ncode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" value="">${bt('join', 'Join')}</div></div>`}${last}`, bt('close', 'Back') + (c ? bt('join', 'Join the room', 'main') : bt('make', 'Make a room', 'main'))); if (!inp.touch) $('nname').focus(); return; }
+    if (this.view === 'err') { const [t, d, a] = NETSAY[this.err]; return put(t, `<p>${d}</p>`, a === 'reload' ? bt('close', 'Back') + bt('reload', 'Load it again', 'main') : bt('close', 'Back') + bt('ask', 'Try again', 'main')); }
+    if (this.view === 'wait' || !R) return put('Play with friends', `<p>${this.away ? 'Connection lost. Trying again\u2026' : 'Connecting\u2026'}</p>`, bt('quit', 'Cancel'));
+    const me = R.seats.findIndex(s => s.p === this.you), host = R.host === this.you, lobby = R.phase === 'lobby', side = i => i < 3 ? 0 : 1, M = MAPS.find(m => m.id === R.map), D = ['Easy', 'Normal', 'Hard'], humans = R.seats.filter(s => s.p), wait = humans.filter(s => s.p !== this.you && !s.r && s.on), taken = h => R.seats.some((s, i) => s.p && s.p !== this.you && me >= 0 && side(i) === side(me) && s.h === h);
+    const seat = (s, i) => { const n = HEROES[s.h].name; if (!s.p) return `<button class="nseat cpu" data-n="seat" data-v="${i}" ${lobby || me < 0 ? '' : 'disabled'} aria-label="${lobby ? `Sit here. Now the computer, ${n}` : `Take over ${n}`}">${this.face(s.h)}<span><b>Computer</b>${n}</span></button>`; const mine = s.p === this.you; return `<div class="nseat ${mine ? 'me' : ''}">${this.face(s.h)}<span><b>${escHtml(s.n)}</b>${n}<br><i ${s.on ? '' : 'class="off"'}>${!s.on ? 'Away' : s.p === R.host ? 'Host' : s.r ? '\u2713 Ready' : lobby ? '&nbsp;' : 'Playing'}</i></span>${host && !mine ? `<button class="nx" data-n="kick" data-v="${s.p}" aria-label="Remove ${escHtml(s.n)}">\u2715</button>` : ''}</div>`; };
+    const cols = [0, 1].map(t => R.seats.slice(t * 3, t * 3 + 3).map((s, k) => seat(s, t * 3 + k))); let list = ''; for (let k = 0; k < 3; k++) list += cols[0][k] + cols[1][k];
+    const set = host && lobby ? `<div><h3>Arena</h3><select data-n="map" aria-label="Arena">${MAPS.map(m => `<option value="${m.id}" ${m.id === R.map ? 'selected' : ''}>${escHtml(m.name)}</option>`).join('')}<option value="random" ${R.map === 'random' ? 'selected' : ''}>Surprise us</option></select></div><div><h3>Computer players</h3><div class="seg">${D.map((d, i) => `<button data-n="diff" data-v="${i}" aria-pressed="${i === R.diff}">${d}</button>`).join('')}</div></div>` : `<p><b>${M ? escHtml(M.name) : 'A surprise arena'}</b>, computer players: ${D[R.diff]}. ${lobby ? 'The host chooses.' : ''}</p>`;
+    put(`<span>Your room</span><small aria-label="Room code">${escHtml(R.code)}</small>`, `<div class="nrow">${bt('share', navigator.share && inp.touch ? 'Send the link' : this.copied ? 'Copied' : 'Copy the link', humans.length < 2 ? 'main' : '')}</div>${this.away ? '<p>Connection lost. Trying again\u2026</p>' : ''}${lobby ? '' : `<p>${me < 0 ? 'A match is being played. Tap one of the computer\u2019s heroes to take over, or wait for the next match.' : 'The match is starting\u2026'}</p>`}<div class="nsides"><h3 class="s0">East side</h3><h3 class="s1">West side</h3>${list}</div>${last}${lobby ? `<div><h3>Your hero</h3><div class="nhero">${HERO_IDS.map(h => `<button data-n="hero" data-v="${h}" aria-label="${HEROES[h].name}" title="${HEROES[h].name}" aria-pressed="${me >= 0 && R.seats[me].h === h}" ${taken(h) ? 'disabled' : ''}>${this.face(h)}</button>`).join('')}</div></div>` : ''}${set}`,
+      bt('quit', 'Leave') + (!lobby ? '' : host ? bt('start', wait.length ? 'Start anyway' : 'Start', 'main') : bt('ready', me >= 0 && R.seats[me].r ? 'Not ready' : 'Ready', me >= 0 && R.seats[me].r ? '' : 'main')));
+    if (at && at[0]) { const q = [...N.querySelectorAll('[data-n]')].find(e => e.dataset.n === at[0] && e.dataset.v === at[1]); q && q.focus({ preventScroll: true }); }
+  },
+  press(n, v) {
+    Snd.start(); Snd.play('ui'); const R = this.room, me = R && R.seats.find(s => s.p === this.you); switch (n) {
+      case 'make': case 'join': { if (this.old) return this.fail('old'); const name = $('nname').value.trim().slice(0, 16), typed = $('ncode') && $('ncode').value.toUpperCase().replace(/[^A-Z0-9]/g, ''), code = n === 'join' ? typed || this.linkCode() : ''; store.set('name', name); if (n === 'join' && !code) { $('ncode') && $('ncode').focus(); return; } this.key = ''; this.code = code; this.show('wait'); this.line(n === 'make' ? { t: 'make' } : { t: 'join', code }); break; }
+      case 'close': if (this.err === 'gone' || this.err) history.replaceState(null, '', location.pathname); this.err = null; this.code = ''; this.close(); break; case 'ask': this.err = null; this.show('ask'); break; case 'reload': location.reload(); break; case 'quit': this.quit(); break;
+      case 'share': { const url = this.link(); if (navigator.share && inp.touch) { navigator.share({ title: 'Westward Immortals', text: 'Play a match with me. Room ' + this.code, url }).catch(() => { }); break; } const ok = () => { this.copied = true; this.draw(); setTimeout(() => { this.copied = false; this.draw(); }, 2500); }, no = () => { this.last = 'Copy this link: ' + url; this.draw(); $('nlast').style.cssText = 'user-select:text;-webkit-user-select:text;overflow-wrap:anywhere'; }; navigator.clipboard ? navigator.clipboard.writeText(url).then(ok, no) : no(); break; }
+      case 'seat': this.say({ t: 'seat', i: +v }); break; case 'hero': if (sel.hero !== v) pick(v); this.last = ''; this.say({ t: 'hero', h: v }); break; case 'ready': this.say({ t: 'ready', on: !(me && me.r) }); break; case 'map': this.say({ t: 'map', id: v }); break; case 'diff': this.say({ t: 'diff', v: +v }); break; case 'start': this.say({ t: 'start' }); break; case 'kick': this.say({ t: 'kick', p: +v }); break;
+    }
+  },
+};
+if (typeof document !== 'undefined') Net.boot();
 if (typeof module !== "undefined") module.exports = { NetSim };

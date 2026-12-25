@@ -7,9 +7,10 @@ const { Sim, HERO_IDS, HEROES, MAPS, TUNE, setMap } = require('../src/sim.js');
 const { WIRE_HZ, WIRE_EVERY, WirePack, WireIn, wireReadCmds, wireDo } = require('../src/wire.js');
 
 const T = { // seconds
-  hold: 45,      // how long a seat in the lobby waits for somebody whose line dropped
-  host: 8,       // a host away this long hands the room to the next person
-  empty: 45,     // a room with nobody connected closes
+  hold: 600,     // how long a seat in the lobby waits for somebody whose line dropped: on a phone, sending the link means leaving the page
+  host: 8,       // a host away this long hands the room to the next person, until the one who made it is back
+  empty: 45,     // a match with nobody connected ends
+  alone: 600,    // a lobby with nobody connected closes
   idle: 900,     // a lobby in which nobody does anything closes
   load: 25,      // the longest a match waits for a slow phone to load
   intro: 5,      // the fly-in before the first step
@@ -27,7 +28,7 @@ function cleanName(s, n) {
 
 class Room {
   constructor(hub, code) {
-    this.hub = hub; this.code = code; this.phase = 'lobby'; this.map = 'terrace'; this.diff = 1; this.people = new Map(); this.seats = Array.from({ length: SEATS }, () => ({ who: null, hero: null, unit: null })); this.host = null; this.nextId = 1; this.banned = new Set();
+    this.hub = hub; this.code = code; this.phase = 'lobby'; this.map = 'terrace'; this.diff = 1; this.people = new Map(); this.seats = Array.from({ length: SEATS }, () => ({ who: null, hero: null, unit: null })); this.host = null; this.nextId = 1; this.banned = new Set(); this.maker = null;
     this.act = this.seen = now(); this.dirty = false; this.sim = null; this.matches = 0; this.fill();
   }
   get humans() { return [...this.people.values()]; }
@@ -36,11 +37,11 @@ class Room {
   /* ---------- coming and going ---------- */
   join(sock, m) {
     const old = typeof m.key === 'string' && m.key.length < 40 && this.humans.find(p => p.key === m.key); if (old) return this.back(old, sock); if (typeof m.key === 'string' && this.banned.has(m.key)) return 'removed'; if (this.people.size >= SEATS) return 'full';
-    const id = this.nextId++, p = { id, key: crypto.randomBytes(12).toString('base64url'), name: cleanName(m.name, id), hero: HERO_IDS.includes(m.hero) ? m.hero : HERO_IDS[0], ready: false, seat: -1, sock, gone: 0 }; this.clearMatch(p); this.people.set(id, p); if (this.host == null) this.host = id; if (this.phase === 'lobby') this.sit(p); this.hello(p); this.note('joined', p); return p;
+    const id = this.nextId++, p = { id, key: crypto.randomBytes(12).toString('base64url'), name: cleanName(m.name, id), hero: HERO_IDS.includes(m.hero) ? m.hero : HERO_IDS[0], ready: false, seat: -1, sock, gone: 0 }; this.clearMatch(p); this.people.set(id, p); if (this.host == null) this.host = this.maker = id; if (this.phase === 'lobby') this.sit(p); this.hello(p); this.note('joined', p); return p;
   }
   hello(p) { this.tell(p, { t: 'in', code: this.code, you: p.id, key: p.key }); this.act = now(); this.dirty = true; }
   back(p, sock) {
-    if (p.sock && p.sock !== sock) { const s = p.sock; p.sock = null; s.bye('moved'); } p.sock = sock; p.gone = 0; this.hello(p); if (this.sim && p.seat >= 0) { this.clearMatch(p); this.begin(p, true); this.note('back', p); } return p;
+    if (p.sock && p.sock !== sock) { const s = p.sock; p.sock = null; s.bye('moved'); } p.sock = sock; p.gone = 0; if (p.id === this.maker) this.host = p.id; this.hello(p); if (this.sim && p.seat >= 0) { this.clearMatch(p); this.begin(p, true); this.note('back', p); } return p;
   }
   /* the line dropped: the seat is kept and the computer plays on */
   drop(p) { if (!p.sock) return; p.sock = null; p.gone = now(); p.ready = false; this.drive(p, false); this.dirty = true; if (this.sim && p.seat >= 0) this.note('dropped', p); }
@@ -72,7 +73,7 @@ class Room {
       case 'map': if (host && lobby && (m.id === 'random' || MAPS.some(q => q.id === m.id))) this.map = m.id; break;
       case 'diff': if (host && lobby && [0, 1, 2].includes(m.v)) this.diff = m.v; break;
       case 'kick': { const q = host && this.people.get(m.p); if (q && q !== p) { this.banned.add(q.key); const s = q.sock; if (s) { q.sock = null; s.bye('removed'); } this.leave(q, 'kicked'); } break; }
-      case 'start': if (host && lobby) this.start(); break;
+      case 'start': if (host && lobby && !this.start()) this.tell(p, { t: 'no', c: 'busy' }); break;
       case 'loaded': if (p.seat >= 0 && this.sim && !p.loaded) { p.loaded = p.needKey = true; p.lastIn = now(); if (this.phase === 'load') this.ready(); else this.tell(p, { t: 'go', in: this.phase === 'intro' ? Math.max(0, this.until - now()) : 0 }); } break;
       case 'leave': this.leave(p); break;
       default: return false;
@@ -85,9 +86,10 @@ class Room {
   /* ---------- the match ---------- */
   clearMatch(p) { Object.assign(p, { loaded: false, needKey: true, was: null, hits: [], q: [], off: null, late: [], last: 0, ack: 0, done: 0, held: null, lastIn: 0, driving: false, turns: 0 }); }
   start() {
+    if (this.hub.playing >= this.hub.max) return false;
     for (const p of this.humans) if (!p.sock) this.leave(p); if (this.seats.slice(0, 3).every(s => s.who == null)) { this.seats = [...this.seats.slice(3), ...this.seats.slice(0, 3)]; this.seats.forEach((s, i) => { const p = this.people.get(s.who); if (p) p.seat = i; }); } // friends who all sit on the far side play from the near one: the rules' easy and hard settings help that side
     this.mapId = this.map === 'random' ? MAPS[Math.random() * MAPS.length | 0].id : this.map; const picks = [0, 1].map(t => this.seats.slice(t * 3, t * 3 + 3).map(s => s.hero)); this.sim = new Sim({ hero: picks[0][0], mode: 3, diff: this.diff, map: this.mapId, seed: crypto.randomInt(1e6), picks, auto: false }); this.pack = new WirePack(); this.k = 0; this.ev = []; this.versus = false; this.bytes = 0;
-    for (const u of this.sim.units) if (u.kind === 'hero') { u.isPlayer = u.you = false; this.seats[u.team * 3 + u.slot].unit = u; } this.strength(); this.sim.ev.length = 0; this.shot = this.pack.shot(this.sim, 0); this.phase = 'load'; this.until = now() + T.load; this.matches++; for (const p of this.humans) { this.clearMatch(p); if (p.seat >= 0) this.begin(p, false); } this.hub.log(`room ${this.code} match ${this.matches} on ${this.mapId}: ${this.people.size} people`);
+    for (const u of this.sim.units) if (u.kind === 'hero') { u.isPlayer = u.you = false; this.seats[u.team * 3 + u.slot].unit = u; } this.strength(); this.sim.ev.length = 0; this.shot = this.pack.shot(this.sim, 0); this.phase = 'load'; this.until = now() + T.load; this.matches++; for (const p of this.humans) { this.clearMatch(p); if (p.seat >= 0) this.begin(p, false); } this.hub.log(`room ${this.code} match ${this.matches} on ${this.mapId}: ${this.people.size} people`); return true;
   }
   /* people against people is played level, with the computer's heroes equal on both sides. Friends against the computer get the difficulty they chose */
   strength() {
@@ -96,7 +98,7 @@ class Room {
     const first = this.seats.slice(0, 3).find(s => s.who != null) || this.seats[0]; S.player = first.unit;
   }
   /* tell one person which hero is theirs, with the whole state. The page loads its models and answers 'loaded' */
-  begin(p, late) { const u = this.seats[p.seat].unit; this.tell(p, { t: 'start', map: this.mapId, diff: this.diff, side: sideOf(p.seat), me: u.id, hero: p.hero, units: this.seats.map(s => s.unit.id), late }); this.shot = late ? this.pack.shot(this.sim, this.k) : this.shot; const [b] = this.pack.mine(u, { k: this.k, ack: 0, done: 0 }, null, []); this.send(p, Buffer.concat([this.whole(sideOf(p.seat)), b])); }
+  begin(p, late) { const u = this.seats[p.seat].unit; this.tell(p, { t: 'start', n: this.matches, map: this.mapId, diff: this.diff, side: sideOf(p.seat), me: u.id, hero: p.hero, units: this.seats.map(s => s.unit.id), late }); this.shot = late ? this.pack.shot(this.sim, this.k) : this.shot; const [b] = this.pack.mine(u, { k: this.k, ack: 0, done: 0 }, null, []); this.send(p, Buffer.concat([this.whole(sideOf(p.seat)), b])); }
   /* a whole picture for one person, without disturbing what the others on that side have been sent */
   whole(t) { const Q = this.pack.T[t], keep = Object.assign({}, Q), b = this.pack.key(t, this.shot); Object.assign(Q, keep); return b; }
   ready() { const L = this.humans.filter(p => p.seat >= 0 && p.sock); if (this.phase === 'load' && L.every(p => p.loaded)) this.go(); }
@@ -144,7 +146,7 @@ class Room {
   lobby() { this.phase = 'lobby'; this.sim = this.pack = this.shot = null; this.act = now(); for (const s of this.seats) { s.unit = null; s.hp = undefined; } for (const p of this.humans) { p.ready = false; if (!p.sock) this.leave(p); else if (p.seat < 0) this.sit(p); } this.fill(); this.dirty = true; }
   /* once a second. Returns why the room should close, if it should */
   sweep(t) {
-    const H = this.people.get(this.host); if (H && !H.sock && t - H.gone > T.host && this.online) { this.newHost(); } if (this.phase === 'lobby') for (const p of this.humans) if (!p.sock && t - p.gone > T.hold) this.leave(p); if (this.online) this.seen = t; if (t - this.seen > T.empty) return 'empty'; if (this.phase === 'lobby' && t - this.act > T.idle) return 'idle'; return '';
+    const H = this.people.get(this.host); if (H && !H.sock && t - H.gone > T.host && this.online) { this.newHost(); } if (this.phase === 'lobby') for (const p of this.humans) if (!p.sock && t - p.gone > T.hold) this.leave(p); if (this.online) this.seen = t; if (t - this.seen > (this.sim ? T.empty : T.alone)) return 'empty'; if (this.phase === 'lobby' && t - this.act > T.idle) return 'idle'; return '';
   }
 
   /* ---------- talking ---------- */
