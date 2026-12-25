@@ -43,7 +43,7 @@ r+=Y.z*(X.x*texture(farT,vec3((b+vec2(u.x,v.z))*o,c.z))+X.y*texture(farT,vec3((b
 /* lamp light and the still shadow, added to any standard material: call it first in onBeforeCompile */
 const WP = '((-vViewPosition)*mat3(viewMatrix)+cameraPosition)';
 function LIT(s) {
-  if (!s.fragmentShader.includes('#include <lights_fragment_begin>') || !gl.capabilities.isWebGL2) return s; for (const k of ['glT', 'glB', 'farT', 'farM', 'farS']) s.uniforms[k] = SH[k];
+  if (!s.fragmentShader.includes('#include <lights_fragment_begin>')) return s; if (!gl.capabilities.isWebGL2) { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', 'float wiF=1.;vec4 wiG=vec4(0.,0.,0.,1.);\n#include <lights_fragment_begin>'); return s; } for (const k of ['glT', 'glB', 'farT', 'farM', 'farS']) s.uniforms[k] = SH[k];
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D glT;uniform vec4 glB;\n${FAR_GLSL(!LOW)}`)
     .replace('#include <lights_fragment_begin>', () => `vec3 wiP=${WP};vec4 wiG=texture2D(glT,(wiP.xz-glB.xy)*glB.zw);
 #ifdef FLAT_SHADED
