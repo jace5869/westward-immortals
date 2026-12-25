@@ -61,6 +61,7 @@ const MapKit = { // turns the lists in a map file into tables
     let hx = 0, hz = 0; for (const s of m.floor) { const b = this.box(s); hx = Math.max(hx, -b[0], b[2]); hz = Math.max(hz, -b[1], b[3]); } m.wide = hx; m.end = hz; m.hx = Math.ceil((hx + 8) / 2) * 2; m.hz = Math.ceil((hz + 8) / 2) * 2; m.nx = 2 * m.hx / S + 1; m.nz = 2 * m.hz / S + 1;
     const E = m.edge = new Float32Array(m.nx * m.nz).fill(99); this.stamp(m, E, m.floor); this.stamp(m, E, m.cuts, 1); const A = m.walk = E.slice(); this.stamp(m, A, m.solid, 1); this.exact(m, E); this.exact(m, A);
     m.tall = new Uint8Array(m.nx * m.nz); for (const s of m.solid) { const o = this.meta(s); if (o && o.h < 2.5) continue; const T = new Float32Array(m.nx * m.nz).fill(99); this.stamp(m, T, [s]); for (let k = 0; k < T.length; k++) if (T[k] < 0) m.tall[k] = 1; }
+    if (m.walls) for (let j = 0, k = 0; j < m.nz; j++) for (let i = 0; i < m.nx; i++, k++) if (E[k] > .3 && !m.cuts.some(s => shapeDist(s, i * S - m.hx, j * S - m.hz) < .5)) m.tall[k] = 1; // a cave or a street: whatever is not floor is wall
     m.hw = new Float32Array(m.nz); for (let j = 0; j < m.nz; j++) for (let i = 0; i < m.nx; i++) if (E[i + j * m.nx] < 0) m.hw[j] = Math.max(m.hw[j], Math.abs(i * S - m.hx));
     for (const k of ['peaches', 'shrines', 'brush', 'webs', 'kegs', 'pads']) if (m[k]) m[k] = this.spots(m, m[k]);
     m.lanes = []; const flip = p => this.flip(m, p); m.posts = [...m.towers.flatMap(t => [t, flip(t)]), [0, m.core], [0, -m.core]]; for (const P of m.paths) { const e = P[P.length - 1], f = flip(e), half = hyp(e[0] - f[0], e[1] - f[1]) < .3, full = half ? P.concat(P.slice(0, -1).reverse().map(flip)) : P; m.lanes.push(this.lane(full)); if (!half) { const T = P.slice().reverse().map(flip); if (T.some((p, i) => hyp(p[0] - P[i][0], p[1] - P[i][1]) > .3)) m.lanes.push(this.lane(T)); } }
@@ -103,6 +104,8 @@ function openLine(x0, z0, x1, z1, r) { for (const p of MAP.posts) if (capD(p[0],
 /* nothing tall between two spots */
 function sees(x0, z0, x1, z1) { const dx = x1 - x0, dz = z1 - z0, n = Math.ceil(hyp(dx, dz) * 1.6); for (let i = 1; i < n; i++) if (tallAt(x0 + dx * i / n, z0 + dz * i / n)) return false; return true; }
 function navCell(x, z) { const M = MAP, C = MapKit.C; return M.G.near[clamp((x + M.hx) / C | 0, 0, M.cx - 1) + clamp((z + M.hz) / C | 0, 0, M.cz - 1) * M.cx]; }
+/* the open cell to set off from: not one that is only near across a gap or a wall */
+function cellFrom(x, z) { const G = MAP.G, c = navCell(x, z); if (clearLine(x, z, G.x[c], G.z[c], .1)) return c; const C = MapKit.C, i = (x + MAP.hx) / C | 0, j = (z + MAP.hz) / C | 0; let b = c, bs = 1e9; for (let q = -2; q <= 2; q++) for (let a = -2; a <= 2; a++) { const X = i + a, Z = j + q; if (X < 0 || Z < 0 || X >= MAP.cx || Z >= MAP.cz) continue; const k = G.id[X + Z * MAP.cx]; if (k < 0) continue; const d = hyp(G.x[k] - x, G.z[k] - z); if (d < bs && clearLine(x, z, G.x[k], G.z[k], .1)) { bs = d; b = k; } } return b; }
 function navField(c) { // walking distance to cell c from every cell, in tenths of a metre
   const G = MAP.G; if (G.F[c]) return G.F[c]; const D = new Uint16Array(G.n).fill(65535), N = G.n + 1, Q = G.Q ||= new Int16Array(N), on = new Uint8Array(G.n); let h = 0, t = 0; D[c] = 0; Q[t++] = c;
   while (h !== t) { const i = Q[h]; h = (h + 1) % N; on[i] = 0; const d = D[i]; for (let k = i * 8, e = k + 8; k < e; k++) { const j = G.nb[k]; if (j < 0) continue; const s = d + G.w[k]; if (s < D[j]) { D[j] = s; if (!on[j]) { on[j] = 1; Q[t] = j; t = (t + 1) % N; } } } } return G.F[c] = D;
@@ -111,8 +114,8 @@ function navField(c) { // walking distance to cell c from every cell, in tenths 
 const walkLen = (x0, z0, x1, z1) => { const d = hyp(x1 - x0, z1 - z0); return d < 3 ? d : Math.max(d, navField(navCell(x1, z1))[navCell(x0, z0)] / 10); };
 /* which way to go from one spot to reach another: sets NAV.x, NAV.z (a unit vector) */
 const NAV = { x: 0, z: 0 };
-function steer(x0, z0, x1, z1) {
-  let tx = x1, tz = z1; if (!openLine(x0, z0, x1, z1, .5)) { const G = MAP.G, F = navField(navCell(x1, z1)); let c = navCell(x0, z0); tx = G.x[c]; tz = G.z[c]; if (hyp(tx - x0, tz - z0) < 1.2) { let b = c; for (let k = 0; k < 8; k++) { const j = G.nb[c * 8 + k]; if (j >= 0 && F[j] < F[b]) b = j; } tx = G.x[b]; tz = G.z[b]; } for (let n = 0; n < 12 && F[c] > 0; n++) { let b = c; for (let k = 0; k < 8; k++) { const j = G.nb[c * 8 + k]; if (j >= 0 && F[j] < F[b]) b = j; } if (b === c) break; c = b; if (n % 2 || F[c] === 0) { if (!openLine(x0, z0, G.x[c], G.z[c], .5)) break; tx = G.x[c]; tz = G.z[c]; } } }
+function steer(x0, z0, x1, z1, r = .5) {
+  let tx = x1, tz = z1; if (!openLine(x0, z0, x1, z1, r)) { const G = MAP.G, F = navField(cellFrom(x1, z1)); let c = cellFrom(x0, z0); tx = G.x[c]; tz = G.z[c]; if (hyp(tx - x0, tz - z0) < 1.2) { let b = c; for (let k = 0; k < 8; k++) { const j = G.nb[c * 8 + k]; if (j >= 0 && F[j] < F[b]) b = j; } tx = G.x[b]; tz = G.z[b]; } for (let n = 0; n < 12 && F[c] > 0; n++) { let b = c; for (let k = 0; k < 8; k++) { const j = G.nb[c * 8 + k]; if (j >= 0 && F[j] < F[b]) b = j; } if (b === c) break; c = b; if (n % 2 || F[c] === 0) { if (!openLine(x0, z0, G.x[c], G.z[c], r)) break; tx = G.x[c]; tz = G.z[c]; } } }
   const dx = tx - x0, dz = tz - z0, l = hyp(dx, dz) || 1; NAV.x = dx / l; NAV.z = dz / l; return NAV;
 }
 /* the edge of the floor (and of every hole in it) as closed loops of [x, z] points about half a metre apart */
@@ -124,9 +127,9 @@ function mapOutline(A = MAP.edge) {
 
 /* Tuning knobs: these set how long a match runs. */
 const TUNE = {
-  waveEvery: 15, towerHp: [1750, 2100], coreHp: 3300,
+  waveEvery: 15, towerHp: [1750, 2100], coreHp: 2900,
   surgeAt: 150, decreeAt: 300,
-  structMul: (t) => { const K = [[0, .3], [50, .42], [110, .64], [160, 1.2], [195, 3.6], [225, 7.4], [250, 9.6], [270, 13]]; for (let i = 1; i < K.length; i++) if (t < K[i][0]) return lerp(K[i - 1][1], K[i][1], (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return 13; },
+  structMul: (t) => { const K = [[0, .3], [50, .42], [110, .64], [160, 1.2], [195, 4], [225, 8], [250, 9.6], [270, 13]]; for (let i = 1; i < K.length; i++) if (t < K[i][0]) return lerp(K[i - 1][1], K[i][1], (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return 13; },
   levelXp: (l) => 55 + 24 * l, maxLevel: 15,
   /* CPU opponents. think = seconds between decisions, err = aim error, dmg / hp = their strength,
      toYou = damage the player takes, focus = how reluctant they are to gang up on the player,
@@ -134,12 +137,16 @@ const TUNE = {
      wins from ending in two minutes). */
   diff: [ // easy, normal, hard
     { think: .65, err: .45, dmg: .68, hp: .86, dodge: .05, cast: .3, toYou: .68, focus: 6, ally: .88, wall: [.34, .13], wallT: 205 }, // wallT = when the guardians' early resistance starts to fade
-    { think: .48, err: .3, dmg: .8, hp: .93, dodge: .14, cast: .45, toYou: .84, focus: 3, ally: .92, wall: [.62, .36],
-      team: { think: .36, cast: .6, dmg: .92, hp: 1.03, toYou: .96, ally: .86, wall: [.62, .48] } }, // team games had no resistance at all
-    { think: .3, err: .18, dmg: .89, hp: 1, dodge: .32, cast: .7, toYou: .9, focus: 1, ally: .92, wall: [.9, .8],
-      team: { dmg: .92, hp: 1.02, ally: .9 } }],
-  duel: { dragon: [1.5, 1.25], fan: [1.4, 1.2], bone: [1.4, 1.2] }, // the fragile casters get extra health and power when nobody can stand in front of them
+    { think: .46, err: .28, dmg: .855, hp: .975, dodge: .16, cast: .5, toYou: .885, focus: 3, ally: .92, wall: [.62, .36],
+      team: { think: .36, cast: .6, dmg: .88, hp: .985, toYou: .9, ally: .89, wall: [.62, .48] } }, // team games had no resistance at all
+    { think: .3, err: .18, dmg: .86, hp: .965, dodge: .32, cast: .7, toYou: .87, focus: 1, ally: .92, wall: [.9, .8],
+      team: { dmg: .9, hp: 1.005, toYou: .885, ally: .92 } }],
+  duel: { wukong: .9, tang: .88, sha: .88, bajie: .97, dragon: 1.3, fan: 1.2, bull: 1.11, bone: 1.25 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
   allySkill: { think: .28, err: .15, dodge: .4, cast: .8 },
+  /* helping friends. tire = how much less the last of many heals is worth, full = share of their health in recent heals that counts as many, calm = how fast that wears off a second,
+     late = what all help is worth at the end, fading from the surge on; guard = the share of a blow Bajie takes for a friend below guardAt health; weak = damage lost to a curse, wilt = healing lost to it */
+  aid: { tire: .65, full: .3, calm: .03, late: .5, guard: .25, guardAt: .5, guardR: 5.5, weak: .25, wilt: .5 },
+  lateFall: .07, // each second after 3:00 a fallen hero stays away this much longer, so that a won fight ends the match
   ride: { after: 3, speed: .9 }, // seconds without a fight before a hero's cloud comes, and how much faster it is
   shrine: { open: 20, time: 3.5, dmg: .1 }, // opens at, seconds to take a neutral one, damage bonus for each one held
   boss: { wake: 75, hp: 5600, duel: .5, dmg: 62, dmgT: .32, spd: 3.6, siege: 5.2, tamed: .75, life: 60 }, // tamed = health left when it changes sides, life = seconds it then fights for them
@@ -163,7 +170,7 @@ const BOONS = [
    by hitting things and spend it freely on short cooldowns. */
 const HEROES = {
   wukong: {
-    name: 'Sun Wukong', zh: '孫悟空', title: 'The Monkey King', role: 'Skirmisher', res: 'qi', hp: 880, hpL: 74, atk: 60, atkL: 6, spd: 6.7, as: .52, range: 3.1, arc: 1.15, lunge: 1.4, col: '#ffc53d', dr: .1,
+    name: 'Sun Wukong', zh: '孫悟空', title: 'The Monkey King', role: 'Fighter', help: 'You make space. Your staff shoves foes off your friends, and your clones draw the blows.', res: 'qi', hp: 880, hpL: 74, atk: 60, atkL: 6, spd: 6.7, as: .52, range: 3.1, arc: 1.15, lunge: 1.4, col: '#ffc53d', dr: .1,
     passive: ['Stone-Born', 'Dropping below 30% health hardens you, granting a shield. Once every 35s.'],
     ab: [
       { n: 'Sea-Splitter', d: 'Tell the staff to grow. It shoots out the length of the lane and shoves whatever it meets.', cd: 6, cost: 22, wind: .16, dur: .5, aim: 'line', range: 12, width: 1.5, ai: 'dmg' },
@@ -172,52 +179,52 @@ const HEROES = {
       { n: 'The Pillar That Pinned the Sea', d: 'Grow into a giant for 7 seconds and bring down the staff that once held the ocean floor. It crushes the whole lane.', cd: 46, cost: 0, wind: .3, dur: 1.15, aim: 'line', range: 22, width: 4.6, ai: 'ultline' }],
   },
   tang: {
-    name: 'Tang Sanzang', zh: '唐三藏', title: 'The Golden Cicada', role: 'Monk', res: 'spirit', hp: 780, hpL: 62, atk: 40, atkL: 4.4, spd: 6.5, as: .36, range: 2.9, arc: 1.2, lunge: 4.2, col: '#ffd873',
-    passive: ['Cicada\u2019s Grace', 'You and nearby allies steadily regain health.'],
+    name: 'Tang Sanzang', zh: '唐三藏', title: 'The Golden Cicada', role: 'Healer', sup: 1, help: 'Stay near your friends. Your aura heals them, and your bell heals everyone it passes.', res: 'spirit', hp: 745, hpL: 59, atk: 36, atkL: 3.9, spd: 6.5, as: .36, range: 2.9, arc: 1.2, lunge: 4.2, col: '#ffd873',
+    passive: ['Cicada\u2019s Grace', 'You and friends near you steadily regain health.'],
     ab: [
       { n: 'Sandals of Thunder', d: 'Dash straight through your enemies, striking each one. Very short recharge.', cd: 2.6, cost: 20, wind: 0, dur: .3, aim: 'dash', range: 7.5, width: 1.7, ai: 'gap' },
       { n: 'The Palm No One Leaves', d: 'Drag in everyone around you, then Buddha\u2019s golden hand comes down on them. It once held the Monkey King for five hundred years.', cd: 5, cost: 35, wind: .1, dur: .7, aim: 'self', range: 6.5, radius: 6.5, ai: 'pull' },
-      { n: 'Cold Mountain Bell', d: 'Strike a bell of golden light; its peal rolls forward as a wave.', cd: 4, cost: 40, wind: .22, dur: .55, aim: 'line', range: 11, width: 3.2, ai: 'dmg' },
+      { n: 'Cold Mountain Bell', d: 'Strike a bell of golden light; its peal rolls forward as a wave. It hurts foes, heals friends and frees them from slows.', cd: 4, cost: 40, wind: .22, dur: .55, aim: 'line', range: 11, width: 3.2, ai: 'dmg', aid: { k: 'heal', r: 2.4 } },
       { n: 'Nine Tolls for the Wicked', d: 'A temple bell the size of a hall drops from the sky. Your shadows strike it eight times, and Buddha\u2019s palm breaks it on the ninth. You cannot be harmed.', cd: 44, cost: 0, wind: .2, dur: 1.9, aim: 'spot', range: 9, radius: 6, ai: 'ultspot' }],
   },
   sha: {
-    name: 'Sha Wujing', zh: '沙悟淨', title: 'Friar of the Flowing Sands', role: 'Monk', res: 'spirit', hp: 830, hpL: 68, atk: 42, atkL: 4.3, spd: 6.3, as: .46, range: 3.2, arc: 1.4, lunge: 2.6, col: '#3f9bff',
+    name: 'Sha Wujing', zh: '沙悟淨', title: 'Friar of the Flowing Sands', role: 'Protector', sup: 1, help: 'Surge past friends to wrap them in a water shield. Your pit holds whoever chases them.', res: 'spirit', hp: 860, hpL: 70, atk: 44, atkL: 4.5, spd: 6.3, as: .46, range: 3.2, arc: 1.4, lunge: 2.6, col: '#3f9bff',
     passive: ['General of the Broken Cup', 'The more Spirit you hold, the less damage you take, up to 25%.'],
     ab: [
       { n: 'The Nine Who Came Before', d: 'The skulls of nine past pilgrims leave your necklace and circle you for 5 seconds.', cd: 6, cost: 35, wind: .05, dur: .4, aim: 'self', range: 4, radius: 3.6, ai: 'near' },
       { n: 'Where No Feather Floats', d: 'Open a sinking pit that slows, then holds, whoever stands in it.', cd: 6, cost: 35, wind: .2, dur: .5, aim: 'spot', range: 9, radius: 3.8, ai: 'zone' },
-      { n: 'Drowned Man\u2019s Stride', d: 'Surge forward as a wave, knocking foes aside and healing you per foe hit.', cd: 4.5, cost: 25, wind: 0, dur: .4, aim: 'dash', range: 8, width: 2, ai: 'gap' },
+      { n: 'Drowned Man\u2019s Stride', d: 'Surge forward as a wave, knocking foes aside and healing you per foe hit. Friends you pass get a water shield.', cd: 4.5, cost: 25, wind: 0, dur: .4, aim: 'dash', range: 8, width: 2, ai: 'gap', aid: { k: 'shield', r: 2.4 } },
       { n: 'The River With No Far Shore', d: 'Call the whole river. A towering wave, and the giant who lives in it, carry enemies away.', cd: 46, cost: 0, wind: .45, dur: .9, aim: 'line', range: 22, width: 6, ai: 'ultline' }],
   },
   bajie: {
-    name: 'Zhu Bajie', zh: '豬八戒', title: 'Marshal of the Heavenly Canopy', role: 'Tank', res: 'qi', hp: 1040, hpL: 94, atk: 60, atkL: 5.6, spd: 6, as: .68, range: 3.2, arc: 1.3, lunge: 1, col: '#ff8fa3', dr: .1,
-    passive: ['Lard Armour', 'Take 10% less damage and heal quickly when out of a fight.'],
+    name: 'Zhu Bajie', zh: '豬八戒', title: 'Marshal of the Heavenly Canopy', role: 'Tank', help: 'Stand beside hurt friends and take part of every blow for them. Your buns feed them too.', res: 'qi', hp: 965, hpL: 85, atk: 55, atkL: 5.1, spd: 6, as: .68, range: 3.2, arc: 1.3, lunge: 1, col: '#ff8fa3', dr: .1,
+    passive: ['Lard Armour', 'Take 10% less damage and heal quickly out of a fight. When a friend beside you is badly hurt, you take a quarter of each blow for them.'],
     ab: [
       { n: 'Plough the Battlefield', d: 'Hook the ground with your rake, dragging foes in front towards you.', cd: 7, cost: 22, wind: .22, dur: .6, aim: 'cone', range: 6.5, angle: .75, ai: 'dmg' },
-      { n: 'A Hundred Buns, No Regrets', d: 'Wolf down steamed buns: heal over 2 seconds and gain a shield.', cd: 12, cost: 28, wind: .1, dur: .7, aim: 'self', range: 0, ai: 'heal' },
+      { n: 'A Hundred Buns, No Regrets', d: 'Wolf down steamed buns: heal over 2 seconds and gain a shield. Friends near you get a bun too.', cd: 12, cost: 28, wind: .1, dur: .7, aim: 'self', range: 0, ai: 'heal', aid: { k: 'heal', r: 7 } },
       { n: 'Runaway Bridegroom', d: 'Barrel forward, bowling over everything in the way and stunning briefly.', cd: 10, cost: 25, wind: .12, dur: .6, aim: 'dash', range: 9.5, width: 2.1, ai: 'gap' },
       { n: 'Heaven Drops a Pig', d: 'Leap out of sight, swell to the size of a hill, and land belly-first. Long stun.', cd: 45, cost: 0, wind: .1, dur: 1.1, aim: 'spot', range: 12, radius: 5.6, ai: 'ultspot' }],
   },
   dragon: {
-    name: 'Bai Longma', zh: '白龍馬', title: 'White Dragon Prince', role: 'Mage', res: 'qi', hp: 620, hpL: 48, atk: 39, atkL: 3.9, spd: 6.4, as: .62, range: 9.5, col: '#8fe6ff', shot: 'water',
-    passive: ['Third Prince\u2019s Temper', 'Every third attack splashes nearby foes.'],
+    name: 'Bai Longma', zh: '白龍馬', title: 'White Dragon Prince', role: 'Healing mage', sup: 1, help: 'Let it rain where your friends are fighting. It heals them while it hurts the foe.', res: 'qi', hp: 750, hpL: 58, atk: 43, atkL: 4.3, spd: 6.4, as: .62, range: 9.5, col: '#8fe6ff', shot: 'water',
+    passive: ['Third Prince\u2019s Temper', 'Every third attack splashes nearby foes and chills them, slowing them down.'],
     ab: [
       { n: 'Winter\u2019s Antler', d: 'Hurl a piercing antler of ice that slows everything it passes through.', cd: 5, cost: 20, wind: .16, dur: .42, aim: 'line', range: 15, width: 1.3, ai: 'dmg' },
-      { n: 'The Burned Pearl Weeps', d: 'The pearl you once set alight calls a cloudburst over an area.', cd: 8, cost: 30, wind: .2, dur: .5, aim: 'spot', range: 11, radius: 3.6, ai: 'zone' },
+      { n: 'The Burned Pearl Weeps', d: 'The pearl you once set alight calls a cloudburst. The rain hurts foes, and heals you and the friends in it.', cd: 8, cost: 30, wind: .2, dur: .5, aim: 'spot', range: 11, radius: 3.6, ai: 'zone', aid: { k: 'heal', r: 1.6 } },
       { n: 'Nobody\u2019s Horse', d: 'Gallop as a rush of water, then keep running at high speed.', cd: 10, cost: 20, wind: 0, dur: .35, aim: 'dash', range: 7, width: 1.4, ai: 'flee' },
       { n: 'The Horse Was a Dragon', d: 'Drop the disguise. Your real body tears down the lane through everyone in it.', cd: 46, cost: 0, wind: .5, dur: .9, aim: 'line', range: 28, width: 4.4, ai: 'ultline' }],
   },
   fan: {
-    name: 'Princess Iron Fan', zh: '鐵扇公主', title: 'Lady of Palm-Leaf Cave', role: 'Controller', res: 'qi', hp: 700, hpL: 56, atk: 50, atkL: 5, spd: 6.6, as: .58, range: 9.5, col: '#5fe0a8', shot: 'wind',
+    name: 'Princess Iron Fan', zh: '鐵扇公主', title: 'Lady of Palm-Leaf Cave', role: 'Controller', help: 'Blow foes away from your friends. Each beat of your fan also makes friends near you run faster.', res: 'qi', hp: 735, hpL: 58, atk: 54, atkL: 5.4, spd: 6.6, as: .58, range: 9.5, col: '#5fe0a8', shot: 'wind',
     passive: ['Wind at Her Heels', 'Landing an ability on a foe quickens your steps.'],
     ab: [
-      { n: 'Begone, Monkey', d: 'One beat of the fan throws back everyone in front of you.', cd: 7, cost: 22, wind: .16, dur: .45, aim: 'cone', range: 8, angle: .6, ai: 'dmg' },
+      { n: 'Begone, Monkey', d: 'One beat of the fan throws back everyone in front of you and puts the wind at your friends\u2019 backs.', cd: 7, cost: 22, wind: .16, dur: .45, aim: 'cone', range: 8, angle: .6, ai: 'dmg', aid: { k: 'haste', r: 9 } },
       { n: 'A Wife\u2019s Opinion', d: 'Send out a wandering whirlwind that lifts foes off their feet.', cd: 8.5, cost: 28, wind: .18, dur: .5, aim: 'line', range: 14, width: 2.6, ai: 'dmg' },
       { n: 'Leaf Under the Tongue', d: 'Ride a leaf in any direction and leave a cutting breeze behind.', cd: 9, cost: 20, wind: 0, dur: .45, aim: 'dash', range: 8, width: 1.6, ai: 'flee' },
       { n: 'Forty-Nine Beats of the Fan', d: 'The true fan opens, taller than a temple. Each beat blows foes further down the lane.', cd: 46, cost: 0, wind: .4, dur: .9, aim: 'cone', range: 16, angle: .62, ai: 'ultline' }],
   },
   bull: {
-    name: 'Bull Demon King', zh: '牛魔王', title: 'Great Sage Who Pacifies Heaven', role: 'Tank', res: 'qi', hp: 960, hpL: 85, atk: 56, atkL: 5.2, spd: 6, as: .74, range: 3.4, arc: 1.25, lunge: 1.2, col: '#ff5a36', dr: .06,
+    name: 'Bull Demon King', zh: '牛魔王', title: 'Great Sage Who Pacifies Heaven', role: 'Tank', help: 'Go in first. Your roar and your horns stop foes, so friends can strike or get away.', res: 'qi', hp: 960, hpL: 85, atk: 56, atkL: 5.2, spd: 6, as: .74, range: 3.4, arc: 1.25, lunge: 1.2, col: '#ff5a36', dr: .06,
     passive: ['Sees Only Red', 'Attack faster the more hurt you are.'],
     ab: [
       { n: 'Crack Hell\u2019s Roof', d: 'Your axe opens a molten crack that erupts down its length.', cd: 7, cost: 24, wind: .28, dur: .6, aim: 'line', range: 11, width: 2, ai: 'dmg' },
@@ -226,11 +233,11 @@ const HEROES = {
       { n: 'Eight Hundred Miles of Fire', d: 'Raise the burning mountain under your enemies. It erupts, then keeps burning.', cd: 46, cost: 0, wind: .4, dur: .8, aim: 'spot', range: 11, radius: 5.6, ai: 'ultspot' }],
   },
   bone: {
-    name: 'White Bone Spirit', zh: '白骨精', title: 'Lady of White Tiger Ridge', role: 'Mage', res: 'qi', hp: 650, hpL: 50, atk: 44, atkL: 4.4, spd: 6.5, as: .58, range: 9.5, col: '#c79bff', shot: 'bone',
+    name: 'White Bone Spirit', zh: '白骨精', title: 'Lady of White Tiger Ridge', role: 'Curser', help: 'Curse their strongest fighter. Whoever your skull bites hits softer and heals half as much.', res: 'qi', hp: 710, hpL: 55, atk: 46, atkL: 4.6, spd: 6.5, as: .58, range: 9.5, col: '#c79bff', shot: 'bone',
     passive: ['A Thousand Years Hungry', 'Recover health whenever something dies near you.'],
     ab: [
       { n: 'Graveyard Bouquet', d: 'Bones burst from the ground in a line and pin foes in place.', cd: 7, cost: 24, wind: .2, dur: .45, aim: 'line', range: 11, width: 1.8, ai: 'dmg' },
-      { n: 'Fetch Me a Soul', d: 'A skull hunts the nearest foe and brings back their life force.', cd: 6, cost: 22, wind: .14, dur: .4, aim: 'line', range: 13, width: 1.4, ai: 'dmg' },
+      { n: 'Fetch Me a Soul', d: 'A skull hunts the nearest foe and brings back their life force. For 3 seconds they hit softer and heal half as much.', cd: 6, cost: 22, wind: .14, dur: .4, aim: 'line', range: 13, width: 1.4, ai: 'dmg' },
       { n: 'Daughter, Mother, Father', d: 'Slip away and leave a false body behind to be struck instead.', cd: 11, cost: 22, wind: 0, dur: .3, aim: 'dash', range: 7.5, width: 0, ai: 'flee' },
       { n: 'White Tiger Ridge Feeds', d: 'A skeletal hand the size of a house closes on an area while the ridge itself bites down.', cd: 46, cost: 0, wind: .3, dur: .7, aim: 'spot', range: 12, radius: 5, ai: 'ultspot' }],
   },
@@ -238,8 +245,8 @@ const HEROES = {
 const HERO_IDS = Object.keys(HEROES);
 
 /* how long each condition still lasts on a unit, in seconds. A new one must be added here and in fadeSt */
-const newSt = (o) => Object.assign({ stun: 0, root: 0, slow: 0, air: 0, haste: 0, inv: 0, hide: 0, giant: 0, huge: 0, peach: 0 }, o);
-const fadeSt = (s, dt) => { if (s.stun > 0) s.stun -= dt; if (s.root > 0) s.root -= dt; if (s.slow > 0) s.slow -= dt; if (s.air > 0) s.air -= dt; if (s.haste > 0) s.haste -= dt; if (s.inv > 0) s.inv -= dt; if (s.hide > 0) s.hide -= dt; if (s.giant > 0) s.giant -= dt; if (s.huge > 0) s.huge -= dt; if (s.peach > 0) s.peach -= dt; };
+const newSt = (o) => Object.assign({ stun: 0, root: 0, slow: 0, air: 0, haste: 0, inv: 0, hide: 0, giant: 0, huge: 0, peach: 0, weak: 0 }, o);
+const fadeSt = (s, dt) => { if (s.stun > 0) s.stun -= dt; if (s.root > 0) s.root -= dt; if (s.slow > 0) s.slow -= dt; if (s.air > 0) s.air -= dt; if (s.haste > 0) s.haste -= dt; if (s.inv > 0) s.inv -= dt; if (s.hide > 0) s.hide -= dt; if (s.giant > 0) s.giant -= dt; if (s.huge > 0) s.huge -= dt; if (s.peach > 0) s.peach -= dt; if (s.weak > 0) s.weak -= dt; };
 
 class Sim {
   constructor(o) {
@@ -253,9 +260,9 @@ class Sim {
     }
     { const B = MAP.boss, hp = TUNE.boss.hp * (this.o.mode === 1 ? TUNE.boss.duel : 1); this.boss = this.unit({ kind: 'boss', boss: MAP.id, name: B.name, team: 2, x: B.at[0], z: B.at[1], hx: B.at[0], hz: B.at[1], r: 1.9, hp, max: hp, spd: TUNE.boss.spd, sleep: true, mv: 0, cd: [0, 3, 5], agT: -9, dir: B.dir ?? Math.atan2(-B.at[0], .001) }); }
     const n = this.o.mode, pool = HERO_IDS.filter(h => h !== this.o.hero).sort(() => this.rnd() - .5);
-    let picks = this.o.picks || (() => { // even sides: avoid three soft mages together
-      const soft = h => HEROES[h].range > 5, A = [this.o.hero], B = [];
-      for (const T of [B, A, A, B, B]) { if (A.length + B.length >= n * 2) break; if (T.length >= n) continue; const want = T.filter(soft).length >= 1 ? h => !soft(h) : () => true; const i = Math.max(0, pool.findIndex(want)); T.push(pool.splice(i, 1)[0]); }
+    let picks = this.o.picks || (() => { // even sides: one supporter each, and never three soft mages together
+      const soft = h => HEROES[h].range > 5, sup = h => !!HEROES[h].sup, A = [this.o.hero], B = [];
+      for (const T of [B, A, A, B, B]) { if (A.length + B.length >= n * 2) break; if (T.length >= n) continue; const has = T.some(sup), far = T.some(soft), fits = [h => sup(h) !== has && !(far && soft(h)), h => sup(h) !== has, () => true]; const f = n > 1 ? fits.find(f => pool.some(f)) : fits[2]; T.push(pool.splice(pool.findIndex(f), 1)[0]); }
       while (A.length < n) A.push(pool.pop()); while (B.length < n) B.push(pool.pop()); return [A, B];
     })();
     if (this.o.practice && !this.o.picks) picks = [[this.o.hero], [picks[1][0], ...pool.slice(-2)]];
@@ -270,8 +277,8 @@ class Sim {
   unit(o) {
     const u = Object.assign({
       /* every field any unit ever has, in one order: the engine then treats all units alike, which halves the cost of a step */
-      kind: undefined, team: 0, hid: undefined, D: undefined, owner: undefined, slot: undefined, isPlayer: undefined, you: undefined, lvl: undefined, xp: undefined, res: undefined, cds: undefined, dodgeCd: undefined, maxB: undefined, powB: undefined, atkB: undefined, spdB: undefined, cdB: undefined, ls: undefined, burn: undefined, asB: undefined, siege: undefined, boons: undefined, offers: undefined, cmd: undefined, ai: undefined, k: undefined, d: undefined, as: undefined, stoneT: undefined, dmgDone: undefined, dmgMul: undefined, skill: undefined, ride: undefined, still: undefined, actT: undefined,
-      tier: undefined, heat: undefined, at: undefined, mt: undefined, big: undefined, late: undefined, atk: undefined, range: undefined, lane: undefined, pi: undefined, lost: undefined, off: undefined, nx: undefined, nz: undefined, life: undefined, decoy: undefined, boss: undefined, name: undefined, hx: undefined, hz: undefined, sleep: undefined, mv: undefined, cd: undefined, agT: undefined, byT: undefined, wakeT: undefined,
+      kind: undefined, team: 0, hid: undefined, D: undefined, owner: undefined, slot: undefined, isPlayer: undefined, you: undefined, lvl: undefined, xp: undefined, res: undefined, cds: undefined, dodgeCd: undefined, maxB: undefined, powB: undefined, atkB: undefined, spdB: undefined, cdB: undefined, ls: undefined, burn: undefined, asB: undefined, siege: undefined, boons: undefined, offers: undefined, cmd: undefined, ai: undefined, k: undefined, d: undefined, as: undefined, stoneT: undefined, dmgDone: undefined, dmgMul: undefined, skill: undefined, ride: undefined, still: undefined, actT: undefined, stats: undefined, fed: undefined, aided: undefined, shBy: undefined, guT: undefined, guN: undefined,
+      tier: undefined, heat: undefined, at: undefined, mt: undefined, big: undefined, late: undefined, atk: undefined, range: undefined, lane: undefined, pi: undefined, lost: undefined, off: undefined, nx: undefined, nz: undefined, life: undefined, decoy: undefined, boss: undefined, name: undefined, hx: undefined, hz: undefined, sleep: undefined, mv: undefined, cd: undefined, agT: undefined, byT: undefined, wakeT: undefined, slim: 0, nx0: undefined, nz0: undefined,
       tgt: undefined, rt: undefined, casting: undefined, dash: undefined, deadT: undefined, respawn: undefined, atkSlow: undefined, ix: undefined, iz: undefined, swim: undefined, bush: undefined, shown: undefined, veil: undefined, padT: undefined, dummy: undefined, home: undefined, px: undefined, pz: undefined, ox: undefined, oz: undefined, airD: undefined, lastBy: undefined, lastHero: undefined, lastHeroT: undefined, assist: undefined, agg: undefined,
       id: this.id++, x: 0, z: 0, y: 0, dir: 0, r: .55, hp: 100, max: 100, dr: 0, spd: 5, st: newSt(), slowA: 0, hasteA: 0, sh: 0, shT: 0, kx: 0, kz: 0, act: null, atkCd: 0, combo: 0, comboT: 0, dead: false, dots: [], moving: 0, scale: 1, dmgT: -9
     }, o); this.units.push(u); return u;
@@ -284,8 +291,8 @@ class Sim {
     const D = HEROES[id], a = -fwd(team);
     const u = this.unit({
       kind: 'hero', hid: id, D, team, slot, isPlayer, lvl: 1, xp: 0, res: D.res === 'spirit' ? 30 : 100, cds: [0, 0, 0, 0], dodgeCd: 0, x: (slot - 1) * 3 * (this.o.mode > 1 ? 1 : 0), z: a * (MAP.core - 5), dir: team ? 0 : Math.PI, r: .6,
-      maxB: 1, powB: 1, atkB: 1, spdB: 1, cdB: 0, ls: 0, burn: 0, asB: 0, siege: 1, dr: D.dr || 0, boons: [], offers: [], cmd: { mx: 0, mz: 0, ax: 0, az: a * -1, ad: 6, atk: false, cast: -1, dodge: false }, ai: { t: this.rnd() * .3, mode: 'push' }, k: 0, d: 0, as: 0, stoneT: 0, dmgDone: 0, ride: 0, actT: -9,
-      you: team === 0 && slot === 0, dmgMul: (team === 1 ? this.df.dmg : slot === 0 ? 1 : this.df.ally) * (this.o.mode === 1 && TUNE.duel[id] ? TUNE.duel[id][1] : 1), skill: team === 1 ? this.df : slot === 0 && this.o.bot || TUNE.allySkill, maxB: (team === 1 ? this.df.hp : 1) * (this.o.mode === 1 && TUNE.duel[id] ? TUNE.duel[id][0] : 1)
+      maxB: 1, powB: 1, atkB: 1, spdB: 1, cdB: 0, ls: 0, burn: 0, asB: 0, siege: 1, dr: D.dr || 0, boons: [], offers: [], cmd: { mx: 0, mz: 0, ax: 0, az: a * -1, ad: 6, atk: false, cast: -1, dodge: false }, ai: { t: this.rnd() * .3, mode: 'push' }, k: 0, d: 0, as: 0, stoneT: 0, dmgDone: 0, ride: 0, actT: -9, stats: { heal: 0, shield: 0, guard: 0, hold: 0 }, fed: 0, aided: {}, shBy: null, guT: 0, guN: 0,
+      you: team === 0 && slot === 0, dmgMul: team === 1 ? this.df.dmg : slot === 0 ? 1 : this.df.ally, skill: team === 1 ? this.df : slot === 0 && this.o.bot || TUNE.allySkill, maxB: (team === 1 ? this.df.hp : 1) * (this.o.mode === 1 && TUNE.duel[id] || 1)
     });
     this.restat(u); u.hp = u.max; return u;
   }
@@ -302,16 +309,17 @@ class Sim {
     if (e.st.inv > 0) { this.emit('txt', { x: e.x, z: e.z, y: 2.4, s: 'Immune', c: '#ffe9a8', to: e.id }); return 0; }
     if (str) {
       if (!this.attackable(e)) { if (S && S.isPlayer) this.emit('txt', { x: e.x, z: e.z, y: 4, s: 'Warded', c: '#cfd8e6', to: e.id }); return 0; }
-      amt *= TUNE.structMul(this.t) * (e.team === 1 ? lerp(this.df.wall[this.o.mode === 1 ? 0 : 1], 1, clamp((this.t - (this.df.wallT || 175)) / 50, 0, 1)) : 1) * (this.o.mode === 1 ? 1.35 : 1) * (this.t < (this.wardT[e.team] || 0) ? .35 : 1) * (o.ab ? .5 : 1) * (S && S.siege || 1);
+      amt *= TUNE.structMul(this.t) * (e.team === 1 ? lerp(this.df.wall[this.o.mode === 1 ? 0 : 1], 1, clamp((this.t - (this.df.wallT || 175)) / 50, 0, 1)) : 1) * (this.o.mode === 1 ? 1.35 : 1) * (this.t < (this.wardT[e.team] || 0) ? .35 : 1) * (o.ab ? .5 : 1) * (S && S.siege || 1) * (e.kind === 'core' ? lerp(.22, 1, clamp((this.t - 172) / 16, 0, 1)) : 1); // no pagoda falls inside three minutes
       if (!this.units.some(m => !m.dead && m.team !== e.team && (m.kind === 'minion' || m.kind === 'boss') && dist(m, e) < 11)) amt *= .45;
     }
-    if (S && S.team < 2) amt *= 1 + TUNE.shrine.dmg * this.held[S.team];
+    if (S && S.team < 2) amt *= 1 + TUNE.shrine.dmg * this.held[S.team]; if (S && S.st.weak > 0) amt *= 1 - TUNE.aid.weak;
     if (src && src.kind === 'minion' && e.kind === 'hero') amt *= .7;
     if (e.you) amt *= this.df.toYou;
     let dr = e.dr; if (e.hid === 'sha') dr = 1 - (1 - dr) * (1 - .25 * e.res / 100);
     amt *= 1 - dr;
     if (S && S.D && o.crit !== false && !o.ab && !o.dot && this.rnd() < .12) { amt *= 1.6; o.isCrit = true; }
-    let left = amt; if (e.sh > 0) { const a = Math.min(e.sh, left); e.sh -= a; left -= a; }
+    if (e.kind === 'hero' && e.hid !== 'bajie' && e.hp < e.max * TUNE.aid.guardAt) amt -= this.guard(S, e, amt);
+    let left = amt; if (e.sh > 0) { const a = Math.min(e.sh, left); e.sh -= a; left -= a; if (e.shBy) e.shBy.stats.shield += a; }
     e.hp -= left; e.dmgT = this.t; e.lastBy = S || e.lastBy; if (e.kind === 'boss' && S && S.team < 2) { e.agT = this.t; e.byT = S.team; } if (S && S.kind === 'hero') { if (!o.dot) S.actT = this.t; e.lastHero = S; e.lastHeroT = this.t; S.dmgDone += amt; if (e.kind === 'hero') { S.agg = this.t; (e.assist ||= {})[S.id] = this.t; } }
     if (S && S.ls && !str && S.kind === 'hero') this.heal(S, amt * S.ls * (e.kind === 'hero' ? 1 : .5), true);
     if (o.heal && S && !str) this.heal(S, amt * o.heal);
@@ -321,13 +329,34 @@ class Sim {
     if (e.hp <= 0) { if (e.kind === 'boss' && e.team === 2) this.tame(e, S); else this.kill(e, S); }
     return amt;
   }
-  heal(u, n, quiet) { if (u.dead) return; const b = u.hp; u.hp = Math.min(u.max, u.hp + n); if (!quiet && u.hp - b > 8) this.emit('heal', { x: u.x, z: u.z, to: u.id, n: u.hp - b }); }
-  shield(u, n, t) { u.sh = Math.max(u.sh, n); u.shT = t; }
+  heal(u, n, quiet, by) { if (u.dead) return; if (u.st.weak > 0) n *= 1 - TUNE.aid.wilt; const b = u.hp; u.hp = Math.min(u.max, u.hp + n); if (!quiet && u.hp - b > 8) this.emit('heal', { x: u.x, z: u.z, to: u.id, n: u.hp - b, by }); }
+  shield(u, n, t, by) { if (n < u.sh) return; u.sh = n; u.shT = t; u.shBy = by && by !== u ? by : null; } // a smaller shield never cuts a bigger one short
+  /* ---------- helping friends: SUPPORT.md explains it and lists the events ---------- */
+  friends(u, r, f) { return this.units.filter(e => e.kind === 'hero' && e.team === u.team && e !== u && !e.dead && dist(u, e) < r && (!f || f(e))); }
+  /* what help is worth to e right now: less if they were healed a lot just before, and fading once the gates are open */
+  aidK(e) { const K = TUNE.aid; return (1 - K.tire * Math.min(1, (e.fed || 0) / K.full)) * lerp(1, K.late, clamp((this.t - TUNE.surgeAt) / 90, 0, 1)); }
+  /* u gives friend e something. k: heal and shield (n = health), haste (n = share of speed, t = seconds), cleanse. by = the ability, 0 to 3 */
+  aid(u, e, k, n, by, t = 3) {
+    if (e.dead || this.over) return; if (k === 'heal') { n *= this.aidK(e); const b = e.hp; this.heal(e, n, false, e === u ? undefined : u.id); n = e.hp - b; e.fed += n / e.max; if (e !== u) u.stats.heal += n; if (n < 4) return; }
+    else if (k === 'shield') { n *= this.aidK(e); if (n <= e.sh) return; this.shield(e, n, t, u); this.emit('shield', { x: e.x, z: e.z, to: e.id, by: u.id, n }); }
+    else if (k === 'haste') { if (e.st.haste > .4 && e.hasteA >= n) return; this.haste(e, n, t); }
+    else if (k === 'cleanse') { if (!(e.st.slow > .15 || e.st.root > .15)) return; e.st.slow = e.st.root = e.slowA = 0; }
+    if (e !== u) e.aided[u.id] = this.t; this.emit('aid', { k, u: u.id, to: e.id, n, t, i: by, x: e.x, z: e.z });
+  }
+  /* Bajie steps into part of a blow meant for a hurt friend beside him. Returns how much he took */
+  guard(S, e, amt) {
+    const K = TUNE.aid, g = this.units.find(b => b.hid === 'bajie' && b.kind === 'hero' && b !== e && b.team === e.team && !b.dead && b.hp > b.max * .25 && dist(b, e) < K.guardR); if (!g) return 0; const n = amt * K.guard; if (g.st.inv > 0) return n;
+    let left = n * (1 - g.dr); if (g.sh > 0) { const a = Math.min(g.sh, left); g.sh -= a; left -= a; } g.hp = Math.max(1, g.hp - left); g.dmgT = this.t; g.stats.guard += n; e.aided[g.id] = this.t; g.guN += n;
+    if (this.t > g.guT && g.guN > 8) { g.guT = this.t + .5; this.emit('aid', { k: 'guard', u: g.id, to: e.id, n: g.guN, t: 0, i: -1, x: e.x, z: e.z }); g.guN = 0; } return n;
+  }
+  /* a hero slows, holds or weakens an enemy hero: counted in seconds, and told once each time it starts */
+  hinder(u, e, k, n, t) { const old = k === 'slow' ? e.st.slow : k === 'weaken' ? e.st.weak : Math.max(e.st.stun, e.st.root); if (!(u && u.kind === 'hero' && e.kind === 'hero')) return; u.stats.hold += Math.max(0, t - Math.max(0, old || 0)); if (!(old > .1)) this.emit('aid', { k, u: u.id, to: e.id, n, t, i: -1, x: e.x, z: e.z }); }
   haste(u, a, t) { u.st.haste = Math.max(u.st.haste || 0, t); u.hasteA = a; }
   status(src, e, o) {
     if (e.dead || e.kind === 'tower' || e.kind === 'core' || e.st.inv > 0) return;
     if (e.kind === 'boss') { if (o.slow) { e.st.slow = Math.max(e.st.slow || 0, o.slowT || 1.5); e.slowA = Math.max(e.slowA, o.slow * .4); } if (o.burn) e.dots.push({ src, dps: o.burn, t: o.burnT || 3, tick: 0 }); return; } // too big to shove or stun
     const ten = e.st.giant ? .4 : 1;
+    { const hold = Math.max(o.stun || 0, o.root || 0, o.air || 0) * ten; if (hold > .25) this.hinder(src, e, 'hold', 1, hold); if (o.slow >= .2) this.hinder(src, e, 'slow', o.slow, o.slowT || 1.5); if (o.weak) { this.hinder(src, e, 'weaken', TUNE.aid.weak, o.weak); e.st.weak = Math.max(e.st.weak || 0, o.weak); } }
     if (o.stun) { e.st.stun = Math.max(e.st.stun || 0, o.stun * ten); e.casting = null; }
     if (o.root) e.st.root = Math.max(e.st.root || 0, o.root * ten);
     if (o.slow) { e.st.slow = Math.max(e.st.slow || 0, o.slowT || 1.5); e.slowA = Math.max(e.st.slow > 0 ? e.slowA : 0, o.slow); }
@@ -354,10 +383,10 @@ class Sim {
     if (e.kind === 'minion') giveXp(e.big ? 46 : 20);
     if (e.kind === 'hero') {
       const K = S && S.kind === 'hero' ? S : (e.lastHero && this.t - e.lastHeroT < 8 ? e.lastHero : null);
-      this.kills[other(e.team)]++; e.d++; if (K) { K.k++; this.xp(K, 60); for (const id in e.assist || {}) if (+id !== K.id && this.t - e.assist[id] < 8) { const a = this.units.find(h => h.id === +id); if (a) a.as++; } }
-      e.assist = {}; e.lastHero = null; e.lastHeroT = -99; giveXp(80 + 8 * e.lvl); e.respawn = 3.5 + e.lvl * .65; if (MAP.gim === 'souls') { const q = { id: this.id++, x: e.x, z: e.z, u: e, t: 9 }; pushIn(q, 1); this.souls.push(q); } e.st = newSt(); e.dots = []; e.sh = 0; e.scale = 1; this.emit('kill', { e, by: K || S });
+      this.kills[other(e.team)]++; e.d++; if (K) { K.k++; this.xp(K, 60); for (const id in K.aided) if (this.t - K.aided[id] < 5 && !(e.assist && this.t - e.assist[id] < 8)) { const a = this.units.find(h => h.id === +id); if (a) a.as++; } for (const id in e.assist || {}) if (+id !== K.id && this.t - e.assist[id] < 8) { const a = this.units.find(h => h.id === +id); if (a) a.as++; } }
+      e.assist = {}; e.lastHero = null; e.lastHeroT = -99; giveXp(80 + 8 * e.lvl); e.respawn = 3.5 + e.lvl * .65 + Math.max(0, this.t - 180) * TUNE.lateFall; if (MAP.gim === 'souls') { const q = { id: this.id++, x: e.x, z: e.z, u: e, t: 9 }; pushIn(q, 1); this.souls.push(q); } e.st = newSt(); e.dots = []; e.sh = 0; e.fed = 0; e.aided = {}; e.scale = 1; this.emit('kill', { e, by: K || S });
     }
-    if (e.kind === 'tower') { this.units.forEach(h => h.kind === 'hero' && h.team !== e.team && this.xp(h, 90)); if (this.t < 210) this.wardT[e.team] = this.t + 25; this.emit('tower', { team: e.team, tier: e.tier }); } // the rest are warded briefly, so one won fight is not the whole match
+    if (e.kind === 'tower') { this.units.forEach(h => h.kind === 'hero' && h.team !== e.team && this.xp(h, 90)); if (this.t < 195) this.wardT[e.team] = this.t + 20; this.emit('tower', { team: e.team, tier: e.tier }); } // the rest are warded briefly, so one won fight is not the whole match
     if (e.kind === 'boss') { giveXp(120); this.emit('bossdown', { u: e, by: S }); }
     if (e.kind === 'core') this.finish(other(e.team), 'core');
   }
@@ -370,7 +399,7 @@ class Sim {
   }
   offer(u) {
     const pool = BOONS.filter(b => !u.boons.includes(b.id) && !u.offers.some(O => O.includes(b))).sort(() => this.rnd() - .5).slice(0, 3);
-    if (u.isPlayer) { u.offers.push(pool); this.emit('offer', {}); } else { const w = u.D.range > 5 ? ['pow', 'cd', 'spd', 'hp'] : u.D.role === 'Tank' ? ['hp', 'dr', 'atk', 'ls'] : ['atk', 'as', 'ls', 'pow', 'burn']; this.boon(u, pool.find(b => w.includes(b.id)) || pool[0]); }
+    if (u.isPlayer) { u.offers.push(pool); this.emit('offer', {}); } else { const w = u.D.range > 5 || u.D.sup ? ['pow', 'cd', 'spd', 'hp'] : u.D.role === 'Tank' ? ['hp', 'dr', 'atk', 'ls'] : ['atk', 'as', 'ls', 'pow', 'burn']; this.boon(u, pool.find(b => w.includes(b.id)) || pool[0]); }
   }
   boon(u, b) { u.boons.push(b.id); b.f(u); this.restat(u); }
   choose(i) { const p = this.player, O = p.offers[0]; if (O && O[i]) { p.offers.shift(); this.boon(p, O[i]); this.emit('boon', { b: O[i] }); } }
@@ -428,31 +457,31 @@ class Sim {
         () => { const D = Math.max(2, hyp(x - u.x, z - u.z)); this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .55, { h: 4.2, inv: false, cloud: 1, end: () => { F('slam', { x: u.x, z: u.z, r: a.radius, c: '#ffd76a' }); this.circle(u, u.x, u.z, a.radius, { dmg: 95 * p, slow: .4, slowT: 1.6, ab, big: 1 }); } }); },
         () => { F('giant'); u.st.giant = 7; this.shield(u, u.max * .32, 7); this.circle(u, u.x, u.z, 4, { dmg: 40 * p, kb: 1.2, ab }); const o = { x: u.x, z: u.z, team: u.team, owner: u, D: u.D, r: 0 }; F('seapillar', { len: a.range, w: a.width }); this.after(.62, () => { this.line(o, d, a.range, a.width, { dmg: 150 * p, air: .7, ab, big: 1, look: 'wukong' }); }); }],
       tang: [
-        () => { F('vajra'); this.dash(u, d, a.range, 34, { w: a.width, o: { dmg: 62 * p, ab, look: 'tang' }, ghost: 1 }); },
-        () => { F('wheel', { r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 40 * p, pull: 1, slow: .5, slowT: .8, ab }); const X = u.x + Math.sin(d) * 1.1, Z = u.z + Math.cos(d) * 1.1; F('palm', { x: X, z: Z, r: 4.3 }); this.after(.4, () => { this.circle(u, X, Z, 4.3, { dmg: 82 * p, stun: .3, ab, big: 1, look: 'tang' }); }); },
-        () => { F('bell'); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 17, cover: 1, range: a.range, r: a.width / 2, look: 'peal', pierce: 1, o: { dmg: 120 * p, kb: .8, kd: d, ab, big: 1 } }); },
+        () => { F('vajra'); this.dash(u, d, a.range, 34, { w: a.width, o: { dmg: 56 * p, ab, look: 'tang' }, ghost: 1 }); },
+        () => { F('wheel', { r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 40 * p, pull: 1, slow: .5, slowT: .8, ab }); const X = u.x + Math.sin(d) * 1.1, Z = u.z + Math.cos(d) * 1.1; F('palm', { x: X, z: Z, r: 4.3 }); this.after(.4, () => { this.circle(u, X, Z, 4.3, { dmg: 70 * p, stun: .3, ab, big: 1, look: 'tang' }); }); },
+        () => { F('bell'); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 17, cover: 1, range: a.range, r: a.width / 2, look: 'peal', pierce: 1, o: { dmg: 90 * p, kb: .8, kd: d, ab, big: 1 }, aidR: a.aid.r, aid: e => { this.aid(u, e, 'cleanse', 0, 2); this.aid(u, e, 'heal', 75 * p, 2); } }); },
         () => { u.st.inv = 2.35; u.st.hide = 2.3; F('mark', { x, z, r: a.radius, t: .42, foe: 1 }); F('greatbell', { x, z, r: a.radius }); const live = () => !this.over; this.after(.42, () => { this.circle(u, x, z, a.radius, { dmg: 70 * p, stun: .7, ab, big: 1, look: 'tang' }); });
           this.after(1.62, () => live() && F('palm', { x, z, r: a.radius + 1.5, great: 1 })); for (let k = 0; k < 9; k++) this.after(.62 + k * .18 - (k === 8 ? .02 : 0), () => { if (!live()) return; const s = d + k * 2.4, last = k === 8; u.x = x + Math.sin(s) * 2.9; u.z = z + Math.cos(s) * 2.9; pushIn(u, .5); u.dir = s + Math.PI; F('toll', { x, z, sx: u.x, sz: u.z, d: u.dir, k, r: a.radius }); this.circle(u, x, z, a.radius + (last ? 1.5 : 0), last ? { dmg: 120 * p, kb: 3, air: .5, ab, big: 1, look: 'tang' } : { dmg: 27 * p, slow: .45, slowT: .4, ab, look: 'tang' }); }); }],
       sha: [
         () => { this.zone({ src: u, team: u.team, follow: u, look: 'skulls', r: a.radius, dur: 5, tick: .5, o: { dmg: 26 * p, ab, slow: .15, slowT: .6 } }); },
         () => { this.zone({ src: u, team: u.team, x, z, look: 'sand', r: a.radius, dur: 3, tick: .5, o: { dmg: 20 * p, ab, slow: .5, slowT: .7 }, end: (Z) => { F('sandend', { x: Z.x, z: Z.z, r: a.radius }); this.circle(u, Z.x, Z.z, a.radius, { dmg: 40 * p, root: 1.1, ab }); } }); },
-        () => { F('river'); this.dash(u, d, a.range, 21, { w: a.width, o: { dmg: 70 * p, kb: 1.5, ab, look: 'sha' }, water: 1, onHit: e => this.heal(u, u.max * (e.kind === 'hero' ? .05 : .02)) }); },
+        () => { F('river'); this.dash(u, d, a.range, 21, { w: a.width, o: { dmg: 70 * p, kb: 1.5, ab, look: 'sha' }, water: 1, onHit: e => this.heal(u, u.max * (e.kind === 'hero' ? .05 : .02)), aidR: a.aid.r, aid: e => this.aid(u, e, 'shield', 95 * p, 2, 3.5) }); },
         () => { F('flood', { len: a.range, w: a.width }); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 19, range: a.range, r: a.width / 2, look: 'flood', pierce: 1, o: { dmg: 205 * p, kb: 5, kd: d, stun: .7, ab, big: 1 } }); }],
       bajie: [
-        () => { F('rake', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 95 * p, pull: 1, slow: .35, slowT: 1.4, ab, big: 1 }); },
-        () => { F('feast'); this.shield(u, u.max * .16, 4); for (let k = 0; k < 5; k++) this.after(k * .4, () => this.heal(u, u.max * .055)); },
+        () => { F('rake', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 90 * p, pull: 1, slow: .35, slowT: 1.4, ab, big: 1 }); },
+        () => { F('feast'); this.shield(u, u.max * .16, 4); for (let k = 0; k < 5; k++) this.after(k * .4, () => this.heal(u, u.max * .046)); for (const e of this.friends(u, a.aid.r)) for (let k = 0; k < 3; k++) this.after(.3 + k * .5, () => { if (!u.dead) this.aid(u, e, 'heal', 32 * p, 1); }); },
         () => { F('charge'); this.dash(u, d, a.range, 18, { w: a.width, o: { dmg: 90 * p, stun: .7, kb: 1.6, ab, big: 1 }, dust: 1 }); },
         () => { const D = Math.max(2, hyp(x - u.x, z - u.z)); F('mark', { x, z, r: a.radius, t: .9, foe: 1 }); u.st.inv = .75; u.st.huge = 1.15; this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .9, { h: 10, end: () => { F('belly', { x: u.x, z: u.z, r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 215 * p, stun: 1.4, ab, big: 1 }); } }); }],
       dragon: [
         () => this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 28, cover: 1, range: a.range, r: a.width / 2, look: 'lance', pierce: 1, o: { dmg: 106 * p, slow: .4, slowT: 1.6, ab, big: 1 } }),
-        () => this.zone({ src: u, team: u.team, x, z, look: 'rain', r: a.radius, dur: 2.4, tick: .4, o: { dmg: 34 * p, slow: .25, slowT: .6, ab } }),
+        () => this.zone({ src: u, team: u.team, x, z, look: 'rain', r: a.radius, dur: 2.4, tick: .4, o: { dmg: 34 * p, slow: .25, slowT: .6, ab }, aidR: a.aid.r, aid: e => this.aid(u, e, 'heal', (e === u ? 14 : 22) * p, 1) }),
         () => { F('steed'); this.haste(u, .4, 2.6); this.dash(u, d, a.range, 24, { w: a.width, o: { dmg: 45 * p, ab }, water: 1 }); },
         () => { F('truedragon', { len: a.range, w: a.width }); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 24, range: a.range, r: a.width / 2, look: 'dragonhit', pierce: 1, hidden: 1, o: { dmg: 235 * p, slow: .5, slowT: 2, air: .5, ab, big: 1 } }); }],
       fan: [
-        () => { F('gust', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 104 * p, kb: 3.8, slow: .2, slowT: 1, ab, big: 1 }); },
+        () => { F('gust', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 110 * p, kb: 3.8, slow: .2, slowT: 1, ab, big: 1 }); for (const e of this.friends(u, a.aid.r)) this.aid(u, e, 'haste', .3, 0, 2.5); },
         () => this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 9, cover: 1, range: a.range, r: a.width / 2, look: 'twister', pierce: 1, o: { dmg: 98 * p, air: .85, ab, big: 1 } }),
         () => { F('leaf'); this.haste(u, .25, 1.5); this.dash(u, d, a.range, 19, { h: 1.4, w: a.width, o: { dmg: 50 * p, ab }, leaf: 1 }); },
-        () => { F('tempest', { r: a.range, half: a.angle }); for (let k = 0; k < 4; k++) this.after(k * .22, () => { if (u.dead) return; F('fanbeat', { r: a.range, half: a.angle, k }); this.cone(u, d, a.range, a.angle, { dmg: 78 * p, kb: 2.6, kd: d, slow: .4, slowT: 1.2, ab, big: k === 3 }); }); }],
+        () => { F('tempest', { r: a.range, half: a.angle }); for (let k = 0; k < 4; k++) this.after(k * .22, () => { if (u.dead) return; F('fanbeat', { r: a.range, half: a.angle, k }); this.cone(u, d, a.range, a.angle, { dmg: 78 * p, kb: 2.6, kd: d, slow: .4, slowT: 1.2, ab, big: k === 3 }); if (!k) for (const e of this.friends(u, 10)) this.aid(u, e, 'haste', .3, 3, 3.5); }); }],
       bull: [
         () => { F('fissure', { len: a.range }); for (let k = 0; k < 4; k++) this.after(k * .1, () => { const D = 1.8 + k * 2.9; this.circle(u, u.x + Math.sin(d) * D, u.z + Math.cos(d) * D, 1.5, { dmg: 88 * p, slow: .3, slowT: 1, ab, big: 1, look: 'fire' }); }); },
         () => { F('roar', { r: a.radius }); this.shield(u, u.max * .18, 4); this.circle(u, u.x, u.z, a.radius, { dmg: 60 * p, stun: .8, ab, big: 1 }); },
@@ -460,7 +489,7 @@ class Sim {
         () => { F('mark', { x, z, r: a.radius, t: .55, foe: 1 }); this.after(.55, () => { F('volcano', { x, z, r: a.radius }); this.circle(u, x, z, a.radius, { dmg: 165 * p, air: .7, ab, big: 1, look: 'fire' }); this.zone({ src: u, team: u.team, x, z, look: 'fire', r: a.radius, dur: 4, tick: .5, o: { dmg: 24 * p, slow: .2, slowT: .6, ab, look: 'fire' } }); }); }],
       bone: [
         () => { F('spikes', { len: a.range }); this.line(u, d, a.range, a.width, { dmg: 95 * p, root: .9, ab, big: 1 }); },
-        () => { const T = this.bestTarget(u, a.range, d, 1.2); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 15, cover: 1, range: a.range + 5, r: .7, look: 'skull', home: T && T.kind !== 'tower' && T.kind !== 'core' ? T : null, turn: 9, o: { dmg: 120 * p, heal: .6, ab, big: 1 } }); },
+        () => { const T = this.bestTarget(u, a.range, d, 1.2); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 15, cover: 1, range: a.range + 5, r: .7, look: 'skull', home: T && T.kind !== 'tower' && T.kind !== 'core' ? T : null, turn: 9, o: { dmg: 120 * p, heal: .6, weak: 3, ab, big: 1 } }); },
         () => { F('disguise'); this.unit({ kind: 'pet', hid: 'bone', D: u.D, owner: u, team: u.team, lvl: u.lvl, life: 3.5, decoy: 1, x: u.x, z: u.z, dir: u.dir, hp: u.max * .3, max: u.max * .3, spd: 0, r: .5, atk: 0, res: 0, boons: [] }); u.st.hide = .9; u.st.inv = .4; this.haste(u, .3, 1.4); this.dash(u, d, a.range, 26, { ghost: 1 }); },
         () => { F('cage', { x, z, r: a.radius }); this.after(.35, () => { this.circle(u, x, z, a.radius, { dmg: 95 * p, root: 1.5, ab, big: 1 }); this.zone({ src: u, team: u.team, x, z, look: 'cage', r: a.radius, dur: 1.8, tick: .4, o: { dmg: 38 * p, ab, slow: .3, slowT: .6 } }); }); }],
     };
@@ -493,7 +522,7 @@ class Sim {
       const a = L[i], b = L[j], sA = a.kind === 'tower' || a.kind === 'core', sB = b.kind === 'tower' || b.kind === 'core'; if (sA && sB) continue; const dx = b.x - a.x, dz = b.z - a.z, m = (a.r + b.r) * (sA || sB ? 1 : .9), q = dx * dx + dz * dz; if (q >= m * m) continue;
       const l = Math.sqrt(q) || .01, over = m - l, nx = q ? dx / l : 1, nz = q ? dz / l : 0; const wa = sA ? 0 : sB ? 1 : a.kind === 'boss' ? .04 : b.kind === 'boss' ? .96 : (a.kind === 'hero') === (b.kind === 'hero') ? .5 : a.kind === 'hero' ? .15 : .85; const k = sA || sB ? 1 : Math.min(1, dt * 12); a.x -= nx * over * wa * k; a.z -= nz * over * wa * k; b.x += nx * over * (1 - wa) * k; b.z += nz * over * (1 - wa) * k;
     }
-    for (const u of L) this.wall(u); for (const u of this.units) if (u.dash && !u.dead) this.wall(u);
+    for (const u of this.units) if (!u.dead) this.wall(u);
     this.units = this.units.filter(u => !(u.dead && u.kind !== 'hero' && u.kind !== 'tower' && u.kind !== 'core' && this.t - u.deadT > .1));
   }
   moveDead() { }
@@ -503,7 +532,7 @@ class Sim {
   wall(u) {
     if (u.kind === 'tower' || u.kind === 'core') return; const h = u.dash;
     if (h && h.h) { if (h.h < 7 && tallAt(u.x, u.z) || Math.abs(u.x) > MAP.hx - 1 || Math.abs(u.z) > MAP.hz - 1) { u.x = u.ox; u.z = u.oz; } return; }
-    if (pushIn(u, Math.min(u.r, 1.3) * .75) && h && !h.bump) { h.bump = 1; this.emit('bump', { u: u.id, x: u.x, z: u.z }); }
+    if (pushIn(u, u.kind === 'boss' ? u.slim > this.t ? .3 : .8 : Math.min(u.r, 1.1) * .75) && h && !h.bump) { h.bump = 1; this.emit('bump', { u: u.id, x: u.x, z: u.z }); }
   }
   unseen(e) { return e.st.hide > 0 || !!e.veil; }
   /* ground that is about to be hit: { shape, x, z, d, r, r0, half, len, w, t, dur, team, look, hit(e) } */
@@ -544,15 +573,16 @@ class Sim {
   tickHero(u, dt) {
     const D = u.D, c = u.cmd; if ((u.comboT -= dt) <= 0) u.combo = 0; u.atkSlow = Math.max(0, (u.atkSlow || 0) - dt);
     u.scale = lerp(u.scale, u.st.giant > 0 ? 1.85 : u.st.huge > 0 ? 3.1 : 1, 1 - Math.exp(-(u.st.huge > 0 ? 5 : 7) * dt)); u.r = .6 * Math.min(1.75, u.scale);
-    if (D.res === 'qi') u.res = Math.min(100, u.res + 6.5 * dt); this.xp(u, dt * 1.6);
+    if (D.res === 'qi') u.res = Math.min(100, u.res + 6.5 * dt); this.xp(u, dt * 1.6); if (u.fed > 0) u.fed -= TUNE.aid.calm * dt;
     if (hyp(u.x, u.z - -fwd(u.team) * MAP.core) < 11) this.heal(u, u.max * .16 * dt, true); const ooc = this.t - u.dmgT > 5; this.heal(u, u.max * (ooc ? (u.hid === 'bajie' ? .035 : .012) : .002) * dt, true);
-    if (u.hid === 'tang') for (const a of this.units) if (a.kind === 'hero' && a.team === u.team && !a.dead && dist(a, u) < 9) this.heal(a, a.max * .009 * dt, true);
-    if (!u.isPlayer || this.o.auto) { this.think(u, dt); this.walk(u, dt); }
+    if (u.hid === 'tang') for (const a of this.units) if (a.kind === 'hero' && a.team === u.team && !a.dead && dist(a, u) < 9) { const b = a.hp; this.heal(a, a.max * .009 * dt, true); if (a !== u) u.stats.heal += a.hp - b; }
+    if (!u.isPlayer || this.o.auto) { this.think(u, dt); this.lookAfter(u); this.walk(u, dt); }
     this.cloud(u, dt);
     if (u.casting) { if (u.st.stun > 0) u.casting = null; else if ((u.casting.t -= dt) <= 0) this.fire(u); }
     if (u.dash) {
       const h = u.dash; h.t += dt; const nx = u.x + h.sx * h.spd * dt, nz = u.z + h.sz * h.spd * dt; u.x = nx; u.z = nz; u.dir = Math.atan2(h.sx, h.sz); if (h.h) u.y = Math.sin(Math.PI * clamp(h.t / h.dur, 0, 1)) * h.h;
       if (h.o && !h.h || h.leaf) for (const e of this.foes(u)) if (!h.hit.has(e.id) && dist(u, e) < h.w / 2 + e.r + .5) { h.hit.add(e.id); const free = !(e.st.inv > 0); this.hit(u, e, h.o); if (free) { if (D.res === 'spirit') u.res = Math.min(100, u.res + 5); h.onHit && h.onHit(e); } }
+      if (h.aid) for (const e of this.friends(u, h.w / 2 + h.aidR)) if (!h.hit.has(e.id)) { h.hit.add(e.id); h.aid(e); }
       if (h.t >= h.dur) { u.dash = null; u.y = 0; h.end && h.end(); } return;
     }
     if (u.st.stun > 0) { u.moving = 0; return; }
@@ -568,9 +598,9 @@ class Sim {
   march(u) {
     const L = MAP.lanes[u.lane ||= 0], s = u.team ? -1 : 1; if (u.pi == null) { const p = this.lanePos(u); u.lane = p.lane; u.pi = p.i; return this.march(u); }
     let b = (L[u.pi][0] - u.x) ** 2 + (L[u.pi][1] - u.z) ** 2; for (let k = 1, i = u.pi; k <= 3; k++) { const p = L[i + s * k]; if (!p) break; const d = (p[0] - u.x) ** 2 + (p[1] - u.z) ** 2; if (d < b) { b = d; u.pi = i + s * k; } }
-    if (u.pi === (u.team ? 0 : L.length - 1)) { const o = this.structs.find(e => e.team !== u.team && !e.dead && this.attackable(e)); if (o) steer(u.x, u.z, o.x, o.z); return; } // got past a guardian: turn back for it
+    if (u.pi === (u.team ? 0 : L.length - 1)) { const o = this.structs.find(e => e.team !== u.team && !e.dead && this.attackable(e)); if (o) steer(u.x, u.z, o.x, o.z, u.kind === 'boss' ? .85 : .5); return; } // got past a guardian: turn back for it
     const j = clamp(u.pi + 3 * s, 0, L.length - 1), p = L[j], q = u.kind === 'boss' ? 0 : ((u.id % 5) - 2) * .9, tx = p[0] + p[2] * q, tz = p[1] + p[3] * q;
-    if ((this.n + u.id) % 12 === 0 || u.off == null) { if (b > 36 && !(this.t < u.lost)) { u.pi = this.lanePos(u, u.lane); u.lost = this.t + 3; } u.off = !clearLine(u.x, u.z, tx, tz, .3); if (u.off) { steer(u.x, u.z, tx, tz); u.nx = NAV.x; u.nz = NAV.z; } }
+    if ((this.n + u.id) % 12 === 0 || u.off == null) { if (b > 36 && !(this.t < u.lost)) { u.pi = this.lanePos(u, u.lane); u.lost = this.t + 3; } u.off = !openLine(u.x, u.z, tx, tz, u.kind === 'boss' ? .85 : .3); if (u.off) { steer(u.x, u.z, tx, tz, u.kind === 'boss' ? .85 : .5); u.nx = NAV.x; u.nz = NAV.z; } }
     if (u.off) { NAV.x = u.nx; NAV.z = u.nz; } else { const dx = tx - u.x, dz = tz - u.z, l = hyp(dx, dz) || 1; NAV.x = dx / l; NAV.z = dz / l; }
   }
   /* bend a step round any guardian or pagoda in the way: works on NAV */
@@ -606,7 +636,7 @@ class Sim {
     if (u.sleep) { if (this.t < (u.wakeT ?? K.wake)) return; u.sleep = false; u.act = { n: 'roar', t: 0, d: 1.6 }; this.emit('bosswake', { u }); return; }
     if (!wild && (u.life -= dt) <= 0) { u.hp -= u.max * .06 * dt; if (u.hp <= 0) return this.kill(u, null); }
     if (u.dash) { const h = u.dash; h.t += dt; u.x += h.sx * h.spd * dt; u.z += h.sz * h.spd * dt; if (h.h) u.y = Math.sin(Math.PI * clamp(h.t / h.dur, 0, 1)) * h.h; if (h.t >= h.dur) { u.dash = null; u.y = 0; } return; }
-    if (u.act) return; const home = hyp(u.x - u.hx, u.z - u.hz), move = (x, z, T) => { steer(u.x, u.z, x, z); go(T); }, go = (T) => { this.avoid(u, T); const s = this.speed(u); u.x += NAV.x * s * dt; u.z += NAV.z * s * dt; u.moving = u.mv = s; u.dir += angDiff(Math.atan2(NAV.x, NAV.z), u.dir) * Math.min(1, dt * 5); };
+    if (u.act) return; const home = hyp(u.x - u.hx, u.z - u.hz), move = (x, z, T) => { steer(u.x, u.z, x, z, .85); go(T); }, go = (T) => { this.avoid(u, T); const s = this.speed(u); u.x += NAV.x * s * dt; u.z += NAV.z * s * dt; u.moving = u.mv = s; u.dir += angDiff(Math.atan2(NAV.x, NAV.z), u.dir) * Math.min(1, dt * 5); if ((u.still = (u.still || 0) + dt) > 1.2) { if (hyp(u.x - (u.nx0 ?? 99), u.z - (u.nz0 ?? 99)) < .6) u.slim = this.t + 2; u.still = 0; u.nx0 = u.x; u.nz0 = u.z; } }; // wedged: breathe in and squeeze through
     if ((u.rt = (u.rt || 0) - dt) <= 0 || u.tgt && u.tgt.dead) {
       u.rt = .3; let b = null, bs = 1e9; const angry = this.t - u.agT < 4; for (const e of this.units) { if (e.dead || e.team === u.team || e.kind === 'boss' || this.unseen(e) || e.st.inv > .5) continue; const d = dist(u, e) - e.r, str = e.kind === 'tower' || e.kind === 'core'; if (wild) { if (e.kind !== 'hero' && e.kind !== 'pet' || hyp(e.x - u.hx, e.z - u.hz) > B.r + 2 || d > (angry ? 99 : 6)) continue; } else if (d > (str ? 5 : 6.5) || !this.attackable(e)) continue; const s = d + (e.kind === 'hero' ? 0 : str ? 1 : 2); if (s < bs && (d < 3 || clearLine(u.x, u.z, e.x, e.z, .2))) { bs = s; b = e; } } u.tgt = b;
     }
@@ -616,8 +646,8 @@ class Sim {
   }
   /* every blow is shown on the ground first ('tele'), lands halfway through the move ('bosshit') and can be walked out of */
   bossAct(u, n, T) {
-    const K = TUNE.boss, X = MAP.boss.special, d = u.dir = Math.atan2(T.x - u.x, T.z - u.z), t = { atk: 1.1, slam: 1.9, special: 2.4 }[n], base = (K.dmg + K.dmgT * this.t) * (this.o.mode === 1 ? .8 : 1); u.act = { n, t: 0, d: t }; u.cd[0] = t + .35; if (n !== 'atk') u.cd[n === 'slam' ? 1 : 2] = n === 'slam' ? 7 : 9.5; this.emit('bossact', { u, n, kind: n === 'special' ? X.kind : n, d });
-    const warn = (w, k, o) => { w = Object.assign({ x: u.x, z: u.z, d, r: 0, r0: 0, half: 0, len: 0, w: 0, t: t / 2, team: u.team, look: n === 'special' ? X.look : 'blow', n }, w); w.dur = w.t; w.fire = () => { if (u.dead || u.team !== w.team) return; this.emit('bosshit', Object.assign({ u }, w)); for (const e of this.units) { if (e.dead || e.sleep || e.team === u.team || e.dash && e.dash.h > 2 || !this.inWarn(w, e, e.r * .5)) continue; const str = e.kind === 'tower' || e.kind === 'core'; this.hit(u, e, Object.assign({ dmg: base * k * (str ? K.siege : e.kind === 'minion' ? 1.5 : 1), big: 1, look: w.look }, o)); } }; this.warn.push(w); this.emit('tele', { w, u }); };
+    const K = TUNE.boss, X = MAP.boss.special, d = u.dir = Math.atan2(T.x - u.x, T.z - u.z), t = { atk: 1.1, slam: 1.9, special: 2.4 }[n], solo = this.o.mode === 1, base = (K.dmg + K.dmgT * this.t) * (solo ? .8 : 1) * (u.team === 2 ? 1.2 : 1); u.act = { n, t: 0, d: t }; u.cd[0] = t + .35; if (n !== 'atk') u.cd[n === 'slam' ? 1 : 2] = n === 'slam' ? 7 : 9.5; this.emit('bossact', { u, n, kind: n === 'special' ? X.kind : n, d });
+    const warn = (w, k, o) => { w = Object.assign({ x: u.x, z: u.z, d, r: 0, r0: 0, half: 0, len: 0, w: 0, t: t / 2, team: u.team, look: n === 'special' ? X.look : 'blow', n }, w); w.dur = w.t; w.fire = () => { if (u.dead || u.team !== w.team) return; this.emit('bosshit', Object.assign({ u }, w)); for (const e of this.units) { if (e.dead || e.sleep || e.team === u.team || e.dash && e.dash.h > 2 || !this.inWarn(w, e, e.r * .5)) continue; const str = e.kind === 'tower' || e.kind === 'core'; this.hit(u, e, Object.assign({ dmg: base * k * (str ? K.siege * (solo ? .75 : 1) : e.kind === 'minion' ? 1.5 : 1), big: 1, look: w.look }, o)); } }; this.warn.push(w); this.emit('tele', { w, u }); };
     if (n === 'atk') warn({ shape: 'cone', r: 4.6, half: .8 }, 1); else if (n === 'slam') warn({ shape: 'circle', r: 5.4 }, 1.6, { air: .45 });
     else if (X.kind === 'rain') { const H = this.units.filter(e => e.kind === 'hero' && !e.dead && e.team !== u.team && dist(e, u) < 13); for (let i = 0; i < X.n; i++) { const e = H[i % (H.length || 1)] || T, s = i < H.length ? .4 : 3.4, p = { x: e.x + (this.rnd() - .5) * 2 * s, z: e.z + (this.rnd() - .5) * 2 * s }; pushIn(p, .3); warn({ shape: 'circle', x: p.x, z: p.z, r: X.r, t: 1.2 + i * .14 }, 1.15, X.o); } }
     else if (X.kind === 'cone') warn({ shape: 'cone', r: X.len, half: X.half }, 1.45, X.o);
@@ -645,12 +675,13 @@ class Sim {
       const s = p.spd * dt; p.x += Math.sin(p.dir) * s; p.z += Math.cos(p.dir) * s; p.trav += s;
       for (const e of this.units) {
         if (e.dead || e.sleep || e.team === p.team || p.hit.has(e.id) || (e.st.hide > 0 && !p.pierce)) continue; if (p.sure && e !== p.home) continue; if (p.basic && p.home && !p.home.dead && e !== p.home) continue; if (dist(p, e) > p.r + e.r) continue;
-        p.hit.add(e.id); this.hit(p.src, e, p.o); if (p.splash) { this.circle(p.src, p.x, p.z, p.splash, { dmg: p.o.dmg * .5, look: 'water' }); this.emit('fx', { n: 'splash', x: p.x, z: p.z, r: p.splash }); } if (!p.pierce) { p.dead = true; break; }
+        p.hit.add(e.id); this.hit(p.src, e, p.o); if (p.splash) { this.circle(p.src, p.x, p.z, p.splash, { dmg: p.o.dmg * .5, slow: .3, slowT: 1.3, look: 'water' }); this.emit('fx', { n: 'splash', x: p.x, z: p.z, r: p.splash }); } if (!p.pierce) { p.dead = true; break; }
       }
+      if (p.aid) for (const e of this.friends(p.src, 99)) if (!p.hit.has(e.id) && dist(p, e) < p.r + p.aidR) { p.hit.add(e.id); p.aid(e); }
       if (p.trav > p.range || (p.home && p.home.dead && p.sure)) p.dead = true; if (p.cover && !p.dead && tallAt(p.x, p.z)) { p.dead = true; this.emit('block', { x: p.x, z: p.z, look: p.look }); }
     } this.projs = this.projs.filter(p => { if (p.dead) this.emit('projend', { p }); return !p.dead; });
   }
-  tickZones(dt) { for (const z of this.zones) { z.t += dt; z.tk -= dt; if (z.follow) { z.x = z.follow.x; z.z = z.follow.z; if (z.follow.dead) z.t = 99; } if (z.t < z.dur && z.tk <= 0) { z.tk = z.tick; this.circle(z.src, z.x, z.z, z.r, z.o); } if (z.t >= z.dur) { z.dead = true; if (z.t < 90 && z.end) z.end(z); } } this.zones = this.zones.filter(z => !z.dead); }
+  tickZones(dt) { for (const z of this.zones) { z.t += dt; z.tk -= dt; if (z.follow) { z.x = z.follow.x; z.z = z.follow.z; if (z.follow.dead) z.t = 99; } if (z.t < z.dur && z.tk <= 0) { z.tk = z.tick; this.circle(z.src, z.x, z.z, z.r, z.o); if (z.aid) for (const e of this.units) if (e.kind === 'hero' && e.team === z.team && !e.dead && hyp(e.x - z.x, e.z - z.z) < z.r + z.aidR) z.aid(e); } if (z.t >= z.dur) { z.dead = true; if (z.t < 90 && z.end) z.end(z); } } this.zones = this.zones.filter(z => !z.dead); }
 
   /* ============================================================ moving about */
   /* after a few seconds without a fight a hero's cloud comes and carries them, nearly twice as fast */
@@ -680,9 +711,9 @@ class Sim {
         if (go) { fit.sort((a, b) => walkLen(a.x, a.z, B.x, B.z) - walkLen(b.x, b.z, B.x, B.z)).slice(0, rivals > 1 ? 3 : 2).forEach(h => { h.ai.job = 'boss'; }); } else if (on) this.bossAt[team] = this.t + 14;
       }
       if (this.t > TUNE.shrine.open - 5) {
-        let left = solo ? 1 : E.length < L.length ? 2 : 1; for (const s of this.shrines.slice().sort((a, b) => (b.own === other(team)) - (a.own === other(team)))) {
+        const lead = L.find(h => h.you) || L.find(h => !h.D.sup); let left = solo ? 1 : E.length < L.length ? 2 : 1; for (const s of this.shrines.slice().sort((a, b) => (b.own === other(team)) - (a.own === other(team)))) {
           if (!left || s.own === team && !s.contest && s.cap !== other(team)) continue; const foes = E.filter(h => near(h, s, 11)).length; let b = null, bs = 1e9;
-          for (const h of free) { if (h.ai.job || h.hp < h.max * .5) continue; const w = walkLen(h.x, h.z, s.x, s.z), same = was.get(h) === s; if (w > (same ? 60 : solo ? 38 : 46) || foes && !same && !L.some(q => q !== h && near(q, s, 14)) && h.hp < h.max * .8) continue; if (solo && !same && E.some(q => near(q, h, 13))) continue; const v = w - (same ? 12 : 0); if (v < bs) { bs = v; b = h; } }
+          for (const h of free) { if (h.ai.job || h.hp < h.max * .5) continue; const w = walkLen(h.x, h.z, s.x, s.z), same = was.get(h) === s; if (h.D.sup && !solo && !h.you && w > 12 && lead && lead !== h && !near(lead, s, 16)) continue; if (w > (this.t > TUNE.surgeAt + 40 ? 16 : same ? 60 : solo ? 38 : 46) || foes && !same && !L.some(q => q !== h && near(q, s, 14)) && h.hp < h.max * .8) continue; if (solo && !same && E.some(q => near(q, h, 13))) continue; const v = w - (same ? 12 : 0); if (v < bs) { bs = v; b = h; } }
           if (b) { b.ai.job = s; left--; }
         }
       }
@@ -698,7 +729,7 @@ class Sim {
     const base = u.team ? MapKit.flip(MAP, MAP.spawn) : MAP.spawn, toBase = navField(navCell(base[0], base[1])), depth = (x, z) => toBase[navCell(x, z)] / 10; // how far from home, on foot
     const way = e => { const d = dist(u, e); return d < 4 || clearLine(u.x, u.z, e.x, e.z, .4) ? d : walkLen(u.x, u.z, e.x, e.z); };
     const goto = (x, z, stop = .6) => { A.go = 1; A.gx = x; A.gz = z; A.stop = stop; if (MAP.pads && !(u.padT > 0)) { const l = walkLen(u.x, u.z, x, z); if (l > 16) { let bs = l - 5; for (const p of MAP.pads) { const v = walkLen(u.x, u.z, p.x, p.z) + walkLen(p.to[0], p.to[1], x, z); if (v < bs) { bs = v; A.gx = p.x; A.gz = p.z; A.stop = .1; } } } } this.head(u); };
-    const back = () => goto(base[0], base[1], 1.5), nudge = (dx, dz) => { const a = Math.atan2(dx, dz); for (const q of [0, .8, -.8, 1.6, -1.6, 2.6, -2.6]) if (q === 2.6 || walkDist(u.x + Math.sin(a + q) * 2.2, u.z + Math.cos(a + q) * 2.2) < -.4) { c.mx = Math.sin(a + q); c.mz = Math.cos(a + q); return; } }; // a quick step that stays on solid ground
+    const back = () => goto(base[0], base[1], 3), nudge = (dx, dz) => { const a = Math.atan2(dx, dz); for (const q of [0, .8, -.8, 1.6, -1.6, 2.6, -2.6]) if (q === 2.6 || walkDist(u.x + Math.sin(a + q) * 2.2, u.z + Math.cos(a + q) * 2.2) < -.4) { c.mx = Math.sin(a + q); c.mz = Math.cos(a + q); return; } }; // a quick step that stays on solid ground
     const aimAt = (e, lead) => { let x = e.x, z = e.z; if (lead && e.moving && S.err < .3) { const t = dist(u, e) / lead; const mx = e.cmd ? e.cmd.mx : Math.sin(e.dir), mz = e.cmd ? e.cmd.mz : Math.cos(e.dir); x += mx * e.moving * t * .7; z += mz * e.moving * t * .7; } const er = (this.rnd() - .5) * 2 * S.err; const a = Math.atan2(x - u.x, z - u.z) + er; c.ax = Math.sin(a); c.az = Math.cos(a); c.ad = hyp(x - u.x, z - u.z); };
     // step out of dangerous ground
     for (const W of this.warn) if (W.team !== u.team && this.inWarn(W, u, .8) && this.rnd() < S.dodge + .45) {
@@ -725,7 +756,7 @@ class Sim {
     if (inT && !waveAt && !dive && A.job !== 'boss') { back(); if (near && dist(near, u) < D.range + 1) { c.tid = near.id; c.atk = true; aimAt(near); } return; }
     if (inT && tower.tgt === u && tower.heat > 2 && hpf < .6) { back(); return; }
     // choose a target
-    let T = null, bs = 1e9; for (const e of H) { const d = dist(u, e); if (tower && !waveAt && !dive && dist(e, tower) < 9) continue; const s = d * .8 + e.hp / e.max * 9 + (e.D.role === 'Tank' ? 3 : 0) - (e.hp < this.atkd(u) * 3 ? 6 : 0) + (e.you ? S.focus || 0 : 0); if (d < D.range + 8 && s < bs && way(e) < d + (A.job ? 3 : 9)) { bs = s; T = e; } }
+    let T = null, bs = 1e9; for (const e of H) { const d = dist(u, e); if (tower && !waveAt && !dive && dist(e, tower) < 9) continue; const s = d * .8 + e.hp / e.max * 9 + (e.D.role === 'Tank' ? 3 : 0) - (e.hp < this.atkd(u) * 3 ? 6 : 0) + (e.you ? S.focus || 0 : 0) - (D.sup && allies.some(a => a.hp < a.max * .55 && dist(a, e) < 5) ? 4 : 0); if (d < D.range + 8 && s < bs && way(e) < d + (A.job ? 3 : 9)) { bs = s; T = e; } }
     const brave = mine >= theirs * .8 || hpf > .75 || late;
     // errands: the boss, or a shrine. A rival who stands in the way comes first
     if (A.job === 'boss' && !(T && brave && dist(u, T) < D.range + 3)) {
@@ -745,10 +776,36 @@ class Sim {
     const s = u.team ? -1 : 1, mineT = this.structs.find(e => e.team === u.team && !e.dead); let fm = null, fs = 1e9; for (const m of myWave) { if (m.pi == null) continue; const L = MAP.lanes[m.lane], v = (u.team ? m.pi : L.length - 1 - m.pi) * 1.5 + dist(u, m) * .4; if (v < fs) { fs = v; fm = m; } }
     const L = MAP.lanes[fm ? fm.lane : 0], i0 = mineT ? mineT.at.i + 3 * s : L.length >> 1; let i = fm ? fm.pi - s * (ranged ? 2 : 1) : i0; if ((i - i0) * s < 0) i = i0; const p = L[clamp(i, 0, L.length - 1)], q = (u.slot - 1) * 2.8 + (this.o.mode === 1 ? 1.5 : 0); goto(p[0] + p[2] * q, p[1] + p[3] * q, 1.2);
   }
+  /* a tap with no aim: T is the foe it would go to. Returns the hurt friend it should go to instead, or null when T is right, also because the friend is close enough to that line or spot anyway */
+  helpAim(u, i, T) {
+    const a = u.D.ab[i], K = a.aid; if (!K || a.aim === 'self' || K.k === 'haste') return null; const reach = (a.radius || a.width / 2) + K.r - .4; let b = null, bs = T ? .6 : .93;
+    for (const e of this.friends(u, a.range + 1)) { const f = e.hp / e.max; if (f >= bs || K.k === 'shield' && e.sh > 0) continue; if (T) { const dx = T.x - u.x, dz = T.z - u.z, l = hyp(dx, dz) || 1, ex = e.x - u.x, ez = e.z - u.z, along = (ex * dx + ez * dz) / l; if (a.aim === 'spot' ? dist(e, T) < reach : along > -reach && Math.abs(ex * dz - ez * dx) / l < reach) continue; } b = e; bs = f; } return b;
+  }
+  /* computer players look after friends: heal and shield whoever needs it, get chasers off them, and stay near enough to do so.
+     It runs right after think() and may change its mind about which ability to use and where to walk */
+  lookAfter(u) {
+    const A = u.ai, S = u.skill, c = u.cmd, D = u.D; if (A.n === A.seen || u.dummy || this.o.mode === 1) return; A.seen = A.n; const F = this.friends(u, 15), can = i => !this.canCast(u, i), foes = this.units.filter(e => e.kind === 'hero' && e.team !== u.team && !e.dead && !this.unseen(e) && dist(e, u) < 17);
+    const need = e => (1 - e.hp / e.max) * (e.you ? 1.25 : 1) + (this.t - e.dmgT < 2 ? .12 : 0), on = e => foes.filter(q => dist(q, e) < 7).sort((a, b) => dist(a, e) - dist(b, e))[0];
+    const go = (i, x, z) => { const a = Math.atan2(x - u.x, z - u.z) + (this.rnd() - .5) * S.err; c.cast = i; c.ax = Math.sin(a); c.az = Math.cos(a); c.ad = hyp(x - u.x, z - u.z); return true; };
+    const help = () => { const E = F.filter(e => e.hp < e.max * .98 || e.st.slow > .4).sort((a, b) => need(b) - need(a)), w = E[0];
+      if (w) { const far = dist(u, w), q = on(w), N = need(w);
+        if (u.hid === 'tang' && can(2) && far < D.ab[2].range && (N > .3 || w.st.slow > .5 && q)) return go(2, w.x, w.z);
+        if (u.hid === 'dragon' && can(1) && far < D.ab[1].range + 1.5 && N > .32) { const l = q ? Math.min(2.2, dist(q, w)) / (dist(q, w) || 1) : 0; return go(1, w.x + (q ? (q.x - w.x) * l : 0), w.z + (q ? (q.z - w.z) * l : 0)); } // over the friend, and over the foe on them
+        if (u.hid === 'bajie' && can(1) && far < 6.5 && N > .42 && u.hp < u.max * .97) return go(1, w.x, w.z);
+        if (N > .45 && q && dist(q, w) < 5.5) { const d = dist(u, q), i = ({ dragon: [0], sha: [1], bone: [1, 0], fan: [0, 1], tang: [1], bull: [1] }[u.hid] || []).find(i => can(i) && d < (D.ab[i].radius && D.ab[i].aim === 'self' ? D.ab[i].radius : D.ab[i].range) - .3); if (i != null) return go(i, q.x, q.z); } // slow or throw back whoever is chasing them
+      }
+      if (u.hid === 'sha' && can(2) && u.hp > u.max * .3 && !(u.st.root > 0)) { const e = F.filter(e => e.sh <= 0 && dist(e, u) < 7.5 && on(e) && (e.hp < e.max * .85 || e.dash || dist(on(e), e) < 6)).sort((a, b) => need(b) - need(a))[0]; if (e && clearLine(u.x, u.z, e.x, e.z, .3)) return go(2, e.x, e.z); } // a shield for whoever is about to be in the thick of it
+    };
+    if (F.length && !u.casting && !u.dash && this.rnd() < S.cast + .15) help();
+    // walk with the friend who leads: the player, or the fighter nearest the enemy
+    if (!D.sup || u.you || A.job || A.mode === 'flee' || c.dodge || A.un > 0) return; const L = this.units.filter(e => e.kind === 'hero' && e.team === u.team && e !== u && !e.dead && !e.D.sup), lead = L.find(e => e.you) || L.sort((a, b) => (a.z - b.z) * -fwd(u.team))[0];
+    if (!lead || hyp(lead.x, lead.z + fwd(u.team) * MAP.core) < 16 || lead.ai.mode === 'flee' && !lead.isPlayer) return; const b = u.team ? MapKit.flip(MAP, MAP.spawn) : MAP.spawn, d = dist(u, lead); if (d < (c.atk ? 10 : 6) || d > 75 || foes.some(e => dist(e, u) < D.range + 2) && !(d > 12 && need(lead) > .4)) return;
+    steer(lead.x, lead.z, b[0], b[1]); const k = D.range > 5 ? 4 : 2, p = { x: lead.x + NAV.x * k, z: lead.z + NAV.z * k }; pushIn(p, .6); if (this.structs.some(o => o.team !== u.team && !o.dead && this.attackable(o) && dist(o, p) < 11) && !this.units.some(m => m.kind === 'minion' && m.team === u.team && !m.dead && dist(m, p) < 7)) return; A.go = 1; A.gx = p.x; A.gz = p.z; A.stop = 1.5; this.head(u);
+  }
   tryCast(u, T, H, M, S, aimAt) {
-    if (this.rnd() > S.cast) return; const d = dist(u, T) - Math.max(0, T.r - .8), open = sees(u.x, u.z, T.x, T.z), c = u.cmd, safe = H.length <= 1 + this.units.filter(e => e.kind === 'hero' && e.team === u.team && !e.dead && e !== u && dist(e, T) < 10).length;
+    if (u.cmd.cast >= 0 || this.rnd() > S.cast) return; const d = dist(u, T) - Math.max(0, T.r - .8), open = sees(u.x, u.z, T.x, T.z), c = u.cmd, safe = H.length <= 1 + this.units.filter(e => e.kind === 'hero' && e.team === u.team && !e.dead && e !== u && dist(e, T) < 10).length;
     for (const i of [3, 1, 0, 2]) {
-      const a = u.D.ab[i]; if (this.canCast(u, i) || !open && i < 3 && a.aim === 'line' || a.ai === 'gap' && a.aim === 'dash' && !clearLine(u.x, u.z, T.x, T.z, .3)) continue; let ok = false;
+      const a = u.D.ab[i]; if (this.canCast(u, i) || i < 2 && u.hid === 'tang' && u.res - a.cost < 40 && this.friends(u, 12, e => e.hp < e.max * .6).length || !open && i < 3 && a.aim === 'line' || a.ai === 'gap' && a.aim === 'dash' && !clearLine(u.x, u.z, T.x, T.z, .3)) continue; let ok = false;
       switch (a.ai) {
         case 'dmg': ok = d < a.range * .92; break; case 'zone': ok = d < a.range + 1; break; case 'near': ok = d < a.radius * .95; break; case 'pull': ok = d < a.radius && d > 1; break; case 'summon': ok = d < 8; break;
         case 'gap': ok = safe && (d > u.D.range + 1 || u.D.res === 'spirit' && u.res > 60) && d < a.range + 2; break; case 'flee': ok = d < 3.6 && u.hp < u.max * .7; break; case 'heal': ok = u.hp < u.max * .55; break;

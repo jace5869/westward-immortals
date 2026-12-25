@@ -1,7 +1,7 @@
 /* Lantern Night Market: rules data (see MAPS.md). City blocks and crossing streets: the avenue the
    troops march down, a back alley on the left, and the square where the lion dances on the right. */
 defMap('market', {
-  name: 'Lantern Night Market', short: 'Market', d: 'Strike a powder keg to light the fuse. It only hurts the other team.', gim: 'kegs', sym: 'mirror',
+  name: 'Lantern Night Market', short: 'Market', d: 'Strike a powder keg to light the fuse. It only hurts the other team.', gim: 'kegs', sym: 'mirror', walls: true,
   ground: [
     ['box', 0, 51, 16, 12.5, 0, 2], ['box', 0, 37, 7, 5, 0, .5], // pagoda square and the street gate
     ['box', 0, 28, 31, 5.8, 0, 1], // the cross street

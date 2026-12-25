@@ -19,6 +19,11 @@ const STYLES = {
   fan: { idle: { ch: [0, -.2, 0], sp: [.02, -.08, 0], hp: [0, -.12, 0], hd: [.03, .3, 0], R: [-.36, -.1, .3], L: [.26, -.3, .2], W: [-.75, 1.05, 0], g: 0, lR: [.08, -.05], kR: .1, lL: [-.14, .05], kL: .15, y: -.015, ws: 1 }, off: 0,
     run: { ch: [.12, 0, 0], sp: [.1, 0, 0], hd: [-.14, 0, 0], R: [-.4, -.3, -.2], L: [.36, -.38, -.22], W: [-2.7, .1, 0] } },
 };
+/* soldiers: sabre and shield, and the standard held upright in both hands */
+STYLES.sabre = { idle: { ch: [.06, -.4, 0], sp: [.04, -.1, 0], hp: [0, -.22, 0], hd: [0, .55, 0], R: [-.3, -.2, .14], L: [.2, .1, .3], W: [.45, .55, 0], g: 0, lR: [.12, -.14], kR: .25, fR: -.1, lL: [-.34, .16], kL: .45, fL: -.08, y: -.05, ws: 1 }, off: 0,
+  run: { ch: [.16, -.2, 0], sp: [.1, 0, 0], hd: [-.14, .2, 0], R: [-.33, -.06, .02], L: [.2, .08, .3], W: [.25, 1.75, 0], g: 0 } };
+STYLES.banner = { idle: { ch: [.02, -.12, 0], sp: [.02, -.05, 0], hp: [0, -.08, 0], hd: [0, .15, 0], R: [-.27, -.06, .2], L: [.1, -.2, .2], W: [0, 1.5, 0], g: 1, lR: [.06, -.1], kR: .12, fR: -.04, lL: [-.16, .1], kL: .2, fL: -.04, y: -.02, ws: 1 }, off: -.34,
+  run: { ch: [.12, -.08, 0], sp: [.08, 0, 0], hd: [-.1, .08, 0], R: [-.25, 0, .24], L: [.1, -.2, .2], W: [0, 1.36, 0], g: 1 } };
 const STANCE = { lR: [.45, -.16], kR: .25, fR: -.2, lL: [-.62, .14], kL: .7, fL: -.1, y: -.13 };
 /* moves: [time 0..1, pose]; times past the last key hold it */
 const MV = {
@@ -58,6 +63,12 @@ const MV = {
 };
 const ABANIM = { wukong: ['thrust', 'puff', 'leap', 'roar'], tang: ['dash', 'spin', 'raise', 'roar'], sha: ['roar', 'slam', 'dash', 'raise'], bajie: ['slam', 'eat', 'dash', 'leap'], dragon: [['caster', 2], 'raise', 'dash', 'raise'], fan: [['fan', 0], ['fan', 2], 'dash', 'raise'], bull: ['slam', 'roar', 'dash', 'raise'], bone: ['raise', ['caster', 0], 'dash', 'raise'] };
 
+MV.sabre = [
+  [[0, {}], [.24, { ch: [0, -.85, 0], hp: [0, -.3, 0], R: [-.46, .26, -.06], L: [.16, -.02, .4], W: [-1.5, .9, 0], ...STANCE }], [.42, { ch: [.14, .65, 0], hp: [0, .25, 0], R: [.1, -.06, .5], L: [.3, -.1, .16], W: [1.15, -.15, 0], pz: .14, ...STANCE }], [.7, { ch: [.12, .75, 0], R: [.2, -.1, .4], L: [.32, -.1, .12], W: [1.7, -.2, 0], pz: .1, ...STANCE }], [1, {}]],
+  [[0, {}], [.24, { ch: [0, .7, 0], R: [.2, .1, .34], L: [.34, -.05, .1], W: [1.8, .4, 0], ...STANCE }], [.42, { ch: [.1, -.6, 0], hp: [0, -.2, 0], R: [-.42, .02, .4], L: [.12, -.02, .42], W: [-1.1, .1, 0], pz: .14, ...STANCE }], [.7, { ch: [.1, -.7, 0], R: [-.48, -.04, .24], L: [.1, -.02, .42], W: [-1.6, .05, 0], pz: .1, ...STANCE }], [1, {}]],
+  [[0, {}], [.2, { ch: [.1, -.5, 0], L: [.1, .02, .56], R: [-.3, .3, -.1], W: [0, 1.9, 0], pz: .12, ...STANCE }], [.34, { ch: [-.2, -.2, 0], sp: [-.1, 0, 0], L: [.14, -.02, .46], R: [-.2, .5, .02], W: [0, 2.3, 0], pz: .1, ...STANCE }], [.48, { ch: [.42, .2, 0], sp: [.2, 0, 0], L: [.24, -.1, .2], R: [-.06, -.14, .48], W: [0, -.35, 0], pz: .2, ...STANCE, y: -.18 }], [.74, { ch: [.4, .2, 0], sp: [.2, 0, 0], L: [.24, -.1, .2], R: [-.06, -.16, .46], W: [0, -.32, 0], pz: .18, ...STANCE, y: -.18 }], [1, {}]]];
+MV.banner = [0, .12, -.12].map(a => [[0, {}], [.22, { ch: [-.2, a, 0], sp: [-.08, 0, 0], hd: [-.15, 0, 0], R: [-.24, .24, .1], W: [a, 1.78, 0], g: 1, y: .03 }], [.42, { ch: [.26, -a, 0], sp: [.12, 0, 0], R: [-.16 + a * .3, .06, .46], W: [-a, .8, 0], g: 1, pz: .1, lR: [.4, -.12], kR: .2, lL: [-.5, .12], kL: .6, y: -.1 }], [.72, { ch: [.24, -a, 0], sp: [.12, 0, 0], R: [-.16 + a * .3, .05, .44], W: [-a, .86, 0], g: 1, pz: .08, lR: [.4, -.12], kR: .2, lL: [-.5, .12], kL: .6, y: -.1 }], [1, {}]]);
+MV.die = { ch: [-.55, .35, .12], sp: [-.3, 0, 0], hd: [-.55, .25, 0], R: [-.58, .22, -.12], L: [.56, .3, -.04], W: [-1.3, -.5, .6], g: 0, lR: [-.55, -.28], kR: 1.0, fR: .3, lL: [.25, .3], kL: .55, fL: .3, y: -.12 };
 const tv = V3(), tv2 = V3(), tv3 = V3(), tv4 = V3(), tq = Q4(), tq2 = Q4(), tq3 = Q4(), te = new THREE.Euler(), YN = V3(0, -1, 0), tm = new THREE.Matrix4();
 class Rig {
   constructor(id, mat) {
@@ -65,7 +76,7 @@ class Rig {
     this.mesh = new THREE.SkinnedMesh(S.geo, S.pack && !(mat && mat.transparent) ? brocade(mat || heroMaterial()) : mat || heroMaterial()); this.mesh.add(B.hips); this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(list)); this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.root = new THREE.Group(); this.root.add(this.mesh); { const U = this.mesh.material.userData.U, t = faceTex(id, S.def); if (U && t) { U.uFace.value = t; U.uEye.value = S.def.eyeGlow ?? .22; } this.U = U; } this.blink = 2 + Math.random() * 3; if (S.def.ink === 1 && !this.mesh.material.transparent) { const k = this.ink = new THREE.SkinnedMesh(S.geo, inkMaterial()); k.frustumCulled = false; k.bind(this.mesh.skeleton, this.mesh.bindMatrix); this.mesh.add(k); } if (S.parts) dressRig(this); this.idle = packPose(STYLES[this.style].idle); this.run = packPose(STYLES[this.style].run, this.idle); this.cur = this.idle.slice(); this.tgt = this.idle.slice(); this.ph = Math.random() * 6; this.t = Math.random() * 10; this.ry = 0;
     this.dyn = list.filter(b => b.userData.dyn).map(b => { const d = b.userData.dyn, i = +b.name.match(/\d+$/)[0], be = d.bend || [0, 0, 0], dir = V3(d.out[0] + be[0] * i, d.out[1] + be[1] * i, d.out[2] + be[2] * i).normalize(); return { b, len: d.len, dir, world: d.world, stiff: d.stiff, i, root: i ? null : b.parent, tip: V3(), vel: V3(), init: false }; }); let r = null; for (const d of this.dyn) { if (d.root) r = d.root; d.root = r; }
-    this.keys = {};
+    this.keys = {}; if (S.rigged) S.rigged(this);
   }
   sample(keys, p) { // keyed move -> this.tgt
     let K = this.keys[keys.id ||= ++Rig.n]; if (!K) K = this.keys[keys.id] = keys.map(([t, o]) => { const { ry = 0, ...q } = o; return [t, packPose(q, this.idle), ry]; });
@@ -85,7 +96,14 @@ class Rig {
       T[O.y] = -.06 + Math.abs(cs) * .055 * A; if (!mvset) { T[O.hp + 1] = sn * .16 * A; T[O.ch + 1] += -sn * .3 * A; if (this.style === 'fists' || this.style === 'caster') { T[O.R + 2] = .12 + sn * .3 * A; T[O.L + 2] = .12 - sn * .3 * A; } else T[O.L + 2] += sn * .1; } rate = Math.max(rate, 18);
     }
     if (this.U) { this.blink -= dt; if (this.blink < -.12) this.blink = 1.6 + Math.random() * 3.5; const at = a && (a.n[1] === 'b' || a.t / a.d > .12); this.U.uMood.value = s.stun || s.air ? 1 : at || s.dash ? 2 : this.blink < 0 ? 1 : 0; if (this.ink) this.ink.visible = !(this.U.uDis.value > 0) && !this.noInk; }
+    if (this.S.def.troop) rate = this.troop(dt, s, rate);
     const f = 1 - Math.exp(-rate * dt); for (let i = 0; i < PN; i++) c[i] += (T[i] - c[i]) * f; this.apply(dt);
+  }
+  /* soldiers flinch when struck (the hit flash tells us) and crumple when they fall */
+  troop(dt, s, rate) {
+    const T = this.tgt, O = PO, fl = this.U ? this.U.uFlash.value : 0; if (fl > (this.fl0 || 0) + .2) this.hitT = .26; this.fl0 = fl;
+    if (s.moving === undefined && s.stun) { T.set(this.pdie || (this.pdie = packPose(MV.die, this.idle))); return 16; }
+    if (this.hitT > 0) { this.hitT -= dt; const k = Math.sin(clamp(this.hitT / .26, 0, 1) * Math.PI); T[O.ch] -= .5 * k; T[O.sp] -= .2 * k; T[O.hd] += .5 * k; T[O.hd + 2] += .25 * k; T[O.y] -= .05 * k; T[O.pz] -= .08 * k; return 32; } return rate;
   }
   apply(dt) {
     const c = this.cur, O = PO, B = this.B, R = this.R, e = (b, k) => B[b].rotation.set(c[O[k]], c[O[k] + 1], c[O[k] + 2]); e('hips', 'hp'); e('spine', 'sp'); e('chest', 'ch'); e('head', 'hd'); B.head.rotation.y -= c[O.ch + 1] * .55; B.hips.position.set(0, R.hip + c[O.y], c[O.pz]);
