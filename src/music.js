@@ -52,7 +52,7 @@ Object.assign(Snd, {
   warm(...ids) { for (const id of ids) this.rec(id); const L = Object.values(this.recs || {}).filter(q => q.buf && !['sting', 'win', 'lose'].includes(q.id)).sort((a, b) => b.used - a.used); for (const q of L.slice(4)) q.buf = null; }, // keep only the few in use unpacked
   tape(id, at, from, loop, gain = 1) { const q = this.rec(id), c = this.ctx; if (!q.buf) return null; const s = c.createBufferSource(), g = c.createGain(), T = TRACK[loop || id]; s.buffer = q.buf; if (loop) { s.loop = true; s.loopStart = T.a; s.loopEnd = Math.min(T.b, q.buf.duration - .01); } g.gain.value = gain; s.connect(g).connect(this.tapeBus()); s.start(at, from); return { s, g, id, at, from }; },
   hushTo(v) { if (this.tb) this.tb.gain.setTargetAtTime(this.on && this.music ? v : 0, this.ctx.currentTime, .15); },
-  tapeBus() { if (!this.tb || this.tb.context !== this.ctx) { this.tb = this.ctx.createGain(); this.tb.connect(this.ctx.destination); } return this.tb; },
+  tapeBus() { if (!this.tb || this.tb.context !== this.ctx) { this.tb = this.ctx.createGain(); this.tb.connect(this.duckG); } return this.tb; },
   untape(fade = .5, all) { for (const t of [...(this.tapes || []), ...(all && this.solo ? [this.solo] : [])]) { if (!t) continue; const n = this.ctx.currentTime; t.g.gain.cancelScheduledValues(n); t.g.gain.setTargetAtTime(0, n, fade / 3); try { t.s.stop(n + fade * 2); } catch { } } this.tapes = null; if (all) this.solo = null; },
   /* returns true while a recording is doing the playing */
   tapeTick(heat, mode) {
