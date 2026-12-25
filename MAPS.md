@@ -6,6 +6,7 @@ One file per arena, `src/maps/<id>.js`. It is plain data: the rules (`src/sim.js
 - **You list half; the other half is made for you**, so both sides are always fair. `sym: 'mirror'` copies (x, z) to (x, -z). `sym: 'point'` copies (x, z) to (-x, -z). Things on the centre line are not doubled.
 - Units are metres. **+z is your side (team 0), -z the enemy.** The player looks towards -z, so +x is right. The ground is flat at y = 0 where heroes walk.
 - Angles are in degrees in map files (0 = towards +z, 90 = towards +x). In events and units `d` / `dir` are radians, facing (sin d, cos d).
+- **Safe to change while polishing an arena:** `solids` that touch a wall or gap, `look` notes, heights, lamps and scenery, small bends in an outline. **Ask first:** `paths`, `towers`, `core`, shrine and boss positions, and anything that changes the area by more than 5%, because match length was measured on them.
 - After any change run `node tools/check-maps.js <id>`. It must print `ok`. It checks size, fairness, that everything stands on open ground, that every spot can be reached, and plays matches to find units that get stuck. `node tools/check-maps.js <id> --draw` also writes `shots/map-<id>.svg`, a plan you can open in a browser.
 
 ## Fields
@@ -17,6 +18,7 @@ One file per arena, `src/maps/<id>.js`. It is plain data: the rules (`src/sim.js
 | `ground` | Shapes that together make the walkable floor |
 | `holes` | Shapes cut out of it: ponds, lava, chasms. Shots and leaps cross them, feet do not. Empty space between ground shapes is also a gap |
 | `solids` | Shapes that stand on the floor: rocks, pillars, walls. `{ h: 8, look: 'hall wall' }` at the end gives the height and a note on what it is. `h` of 2.5 or more also stops shots and blocks sight for ranged heroes |
+| `walls` | `true` when everything that is not floor is a tall wall (Cave, Market): it stops shots and sight. Without it, empty space is an open drop you can shoot across |
 | `core` | Distance of the two pagodas from the middle; they stand at (0, core) and (0, -core) |
 | `spawn` | Where team 0 comes back to life |
 | `towers` | Team 0's two guardians, `[outer, inner]` |
@@ -58,6 +60,7 @@ One file per arena, `src/maps/<id>.js`. It is plain data: the rules (`src/sim.js
 ## Live state (`sim`)
 - `sim.shrines[i]`: `x z r`, `own` (0, 1, or 2 = nobody), `p` from -1 (enemy) to 1 (yours), `cap` (the team taking it now, or 2), `contest` (both teams inside: frozen).
 - `sim.held`: how many shrines each team holds. Each one is +10% damage for the whole team. Shrines open after 20 seconds.
+- `sim.structs`: the six guardians and pagodas, in order: yours outer, inner, pagoda, then the enemy's.
 - `sim.boss`: the boss unit: `kind 'boss'`, `boss` (arena id), `name`, `team` (2 = neutral), `sleep`, `x z y dir hp max dead st mv act`. `act.n` is `atk slam special roar`; the blow lands at half of `act.d`. It wakes at 75 seconds. Whoever lands the last blow gets it: it gets up with three quarters of its health and marches with their troops for about a minute.
 - `sim.warn[]`: ground about to be hit: `shape` (`circle` r, `ring` r0 r, `cone` r half, `line` len w), `x z d`, `t` seconds left of `dur`, `team`, `look`.
 - `unit.ride` 0 to 1: a hero on their cloud (3 seconds without a fight; 90% faster). `unit.y` lifts them. Unit `moving` is their speed.
