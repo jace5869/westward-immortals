@@ -711,9 +711,9 @@ class Sim {
         if (go) { fit.sort((a, b) => walkLen(a.x, a.z, B.x, B.z) - walkLen(b.x, b.z, B.x, B.z)).slice(0, rivals > 1 ? 3 : 2).forEach(h => { h.ai.job = 'boss'; }); } else if (on) this.bossAt[team] = this.t + 14;
       }
       if (this.t > TUNE.shrine.open - 5) {
-        let left = solo ? 1 : E.length < L.length ? 2 : 1; for (const s of this.shrines.slice().sort((a, b) => (b.own === other(team)) - (a.own === other(team)))) {
+        const lead = L.find(h => h.you) || L.find(h => !h.D.sup); let left = solo ? 1 : E.length < L.length ? 2 : 1; for (const s of this.shrines.slice().sort((a, b) => (b.own === other(team)) - (a.own === other(team)))) {
           if (!left || s.own === team && !s.contest && s.cap !== other(team)) continue; const foes = E.filter(h => near(h, s, 11)).length; let b = null, bs = 1e9;
-          for (const h of free) { if (h.ai.job || h.hp < h.max * .5) continue; const w = walkLen(h.x, h.z, s.x, s.z), same = was.get(h) === s; if (w > (this.t > TUNE.surgeAt + 40 ? 16 : same ? 60 : solo ? 38 : 46) || foes && !same && !L.some(q => q !== h && near(q, s, 14)) && h.hp < h.max * .8) continue; if (solo && !same && E.some(q => near(q, h, 13))) continue; const v = w - (same ? 12 : 0) + (h.D.sup && !solo && !h.you ? 14 : 0); if (v < bs) { bs = v; b = h; } }
+          for (const h of free) { if (h.ai.job || h.hp < h.max * .5) continue; const w = walkLen(h.x, h.z, s.x, s.z), same = was.get(h) === s; if (h.D.sup && !solo && !h.you && w > 12 && lead && lead !== h && !near(lead, s, 16)) continue; if (w > (this.t > TUNE.surgeAt + 40 ? 16 : same ? 60 : solo ? 38 : 46) || foes && !same && !L.some(q => q !== h && near(q, s, 14)) && h.hp < h.max * .8) continue; if (solo && !same && E.some(q => near(q, h, 13))) continue; const v = w - (same ? 12 : 0); if (v < bs) { bs = v; b = h; } }
           if (b) { b.ai.job = s; left--; }
         }
       }
@@ -798,9 +798,9 @@ class Sim {
     };
     if (F.length && !u.casting && !u.dash && this.rnd() < S.cast + .15) help();
     // walk with the friend who leads: the player, or the fighter nearest the enemy
-    if (!D.sup || u.you || A.job || A.mode === 'flee' || c.dodge || c.atk || A.un > 0) return; const L = this.units.filter(e => e.kind === 'hero' && e.team === u.team && e !== u && !e.dead && !e.D.sup), lead = L.find(e => e.you) || L.sort((a, b) => (a.z - b.z) * -fwd(u.team))[0];
-    if (!lead || hyp(lead.x, lead.z + fwd(u.team) * MAP.core) < 16 || lead.ai.mode === 'flee' && !lead.isPlayer) return; const b = u.team ? MapKit.flip(MAP, MAP.spawn) : MAP.spawn, d = dist(u, lead); if (d < 6 || d > 60) return;
-    steer(lead.x, lead.z, b[0], b[1]); const k = D.range > 5 ? 4 : 2, p = { x: lead.x + NAV.x * k, z: lead.z + NAV.z * k }; pushIn(p, .6); A.go = 1; A.gx = p.x; A.gz = p.z; A.stop = 1.5; this.head(u);
+    if (!D.sup || u.you || A.job || A.mode === 'flee' || c.dodge || A.un > 0) return; const L = this.units.filter(e => e.kind === 'hero' && e.team === u.team && e !== u && !e.dead && !e.D.sup), lead = L.find(e => e.you) || L.sort((a, b) => (a.z - b.z) * -fwd(u.team))[0];
+    if (!lead || hyp(lead.x, lead.z + fwd(u.team) * MAP.core) < 16 || lead.ai.mode === 'flee' && !lead.isPlayer) return; const b = u.team ? MapKit.flip(MAP, MAP.spawn) : MAP.spawn, d = dist(u, lead); if (d < (c.atk ? 10 : 6) || d > 75 || foes.some(e => dist(e, u) < D.range + 2) && !(d > 12 && need(lead) > .4)) return;
+    steer(lead.x, lead.z, b[0], b[1]); const k = D.range > 5 ? 4 : 2, p = { x: lead.x + NAV.x * k, z: lead.z + NAV.z * k }; pushIn(p, .6); if (this.structs.some(o => o.team !== u.team && !o.dead && this.attackable(o) && dist(o, p) < 11) && !this.units.some(m => m.kind === 'minion' && m.team === u.team && !m.dead && dist(m, p) < 7)) return; A.go = 1; A.gx = p.x; A.gz = p.z; A.stop = 1.5; this.head(u);
   }
   tryCast(u, T, H, M, S, aimAt) {
     if (u.cmd.cast >= 0 || this.rnd() > S.cast) return; const d = dist(u, T) - Math.max(0, T.r - .8), open = sees(u.x, u.z, T.x, T.z), c = u.cmd, safe = H.length <= 1 + this.units.filter(e => e.kind === 'hero' && e.team === u.team && !e.dead && e !== u && dist(e, T) < 10).length;
