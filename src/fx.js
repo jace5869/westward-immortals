@@ -4,8 +4,8 @@
    ============================================================ */
 const HC = (h, k = 1) => new THREE.Color(h).multiplyScalar(k);
 const FXT = { value: 0 };
-/* the window around the hero: WF = its centre and radius in pixels, and how near a thing must be to count as in front of him. WG = what turns a pixel into a direction. view.js fills both. */
-const WF = new Float32Array(4), WG = new Float32Array(4);
+/* the window around the hero: WF = its centre and radius in pixels, and how near a thing must be to count as in front of him. WG = what turns a pixel into a direction. WH = the one building that is in the way: its place, radius and how far it has thinned out. view.js fills them. */
+const WF = new Float32Array(4), WG = new Float32Array(4), WH = new Float32Array(4);
 const EV = `varying vec2 vUv;varying vec3 vN,vV,vP;void main(){vUv=uv;vP=position;vec4 m=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=-m.xyz;gl_Position=projectionMatrix*m;}`;
 const EH = `varying vec2 vUv;varying vec3 vN,vV,vP;uniform float uT,p,a,sd;uniform vec3 c1,c2;uniform vec4 wiF;${NOISE_GLSL}
 float PI=3.14159265;vec2 pol(vec2 u){vec2 q=u*2.-1.;return vec2(length(q),atan(q.y,q.x));}`;

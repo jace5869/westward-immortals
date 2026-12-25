@@ -40,7 +40,7 @@ class BossView {
 const viewOf = u => u.kind === 'boss' ? new BossView(u) : new View(u);
 class View {
   constructor(u) {
-    this.u = u; this.x = u.x; this.z = u.z; this.dir = u.dir; this.flash = 0; this.dis = 0; if (u.kind === 'tower' || u.kind === 'core') { this.b = world.building(u); this.mat = this.b.m.material; return; }
+    this.u = u; this.x = u.x; this.z = u.z; this.dir = u.dir; this.flash = 0; this.dis = 0; if (u.kind === 'tower' || u.kind === 'core') { this.b = world.building(u); this.mat = this.b.m.material; (this.mat.defines ||= {}).WI_BLD = ''; return; } /* lets the camera thin it out */
     const team = u.team, id = u.kind === 'minion' ? troopId(u) : u.hid, rim = u.kind === 'pet' ? '#ffd76a' : team ? '#ff6a4a' : '#6ff0e0'; this.pid = u.kind === 'minion' ? id : null; this.rig = this.pid && pools[id].pop() || new Rig(id, heroMaterial({ rim, rimS: u.kind === 'hero' ? .75 : .5 })); this.mat = this.rig.mesh.material; const U = this.mat.userData.U; U.uRim.value.set(rim); U.uDis.value = 0; U.uFlash.value = 0; U.uTintA.value = u.kind === 'pet' ? .28 : 0; U.uTint.value.set(u.hid === 'bone' ? '#b88aff' : '#ffd76a'); scene.add(this.rig.root); this.rig.root.position.set(u.x, 0, u.z); this.base = u.kind === 'minion' ? (u.big ? 1.75 : 1.02) : u.D && u.D.role === 'Tank' ? 1.24 : 1.2; if (u.mt === 'cast') { U.uTint.value.set(team ? '#ff9a5a' : '#8affea'); U.uTintA.value = .1; } if (u.big) { U.uTint.value.set(team ? '#5a1420' : '#e0b04a'); U.uTintA.value = .3; }
     if (u.kind === 'hero' && TRAILC[u.hid]) this.trail = new Trail(scene, HC(TRAILC[u.hid][0], 1.8), HC(TRAILC[u.hid][1], 1.3)); for (const d of this.rig.dyn) d.init = false;
   }

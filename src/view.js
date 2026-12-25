@@ -13,12 +13,15 @@ function setOpt(k, v) { OPT[k] = v; store.set('opt', OPT); if (k === 'calm') set
    lens. It lives in Three's clipping chunk, so every built-in material has it, whoever made it. WF and WG are in fx.js. */
 {
   const n = cam.near, f = cam.far, C = THREE.ShaderChunk, on = '#if !defined(DEPTH_PACKING)&&!defined(DISTANCE)&&!defined(WI_SOLID)\n';
-  C.clipping_planes_pars_fragment += `\n${on}uniform vec4 wiF,wiG;\n#endif\n`;
+  C.clipping_planes_pars_fragment += `\n${on}uniform vec4 wiF,wiG,wiH;\n#endif\n`;
   C.clipping_planes_fragment = `${on}{float wd=${(n * f).toFixed(4)}/(${f.toFixed(4)}-gl_FragCoord.z*${(f - n).toFixed(4)}),wa=smoothstep(.45,2.1,wd);
     if(wiF.w>0.&&wd<wiF.w){vec2 q=(gl_FragCoord.xy-wiF.xy)/wiF.z;float b=1.-smoothstep(.5,1.,length(q*vec2(1.15,.8)));b*=smoothstep(0.,.8,wiF.w-wd);
       vec2 r=(gl_FragCoord.xy/wiG.zw*2.-1.)*wiG.xy;float y=cameraPosition.y+dot(viewMatrix[1].xyz,vec3(r*wd,-wd));wa*=1.-.94*b*smoothstep(.25,.8,y);}
+    #ifdef WI_BLD
+    if(wiH.w>0.){vec3 v=vec3((gl_FragCoord.xy/wiG.zw*2.-1.)*wiG.xy*wd,-wd),p=cameraPosition+vec3(dot(viewMatrix[0].xyz,v),dot(viewMatrix[1].xyz,v),dot(viewMatrix[2].xyz,v));if(distance(p.xz,wiH.xy)<wiH.z)wa*=1.-wiH.w*smoothstep(.2,.75,p.y);}
+    #endif
     if(wa<.995&&wa<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}\n#endif\n` + C.clipping_planes_fragment;
-  for (const k of ['basic', 'lambert', 'phong', 'toon', 'standard', 'physical', 'matcap']) Object.assign(THREE.ShaderLib[k].uniforms, { wiF: { value: WF }, wiG: { value: WG } });
+  for (const k of ['basic', 'lambert', 'phong', 'toon', 'standard', 'physical', 'matcap']) Object.assign(THREE.ShaderLib[k].uniforms, { wiF: { value: WF }, wiG: { value: WG }, wiH: { value: WH } });
 }
 /* after an arena loads: the ground and the far scenery never need the window, and phones draw them faster without it */
 function viewMap() {
@@ -41,7 +44,9 @@ const tallOf = (u) => u.kind === 'hero' || u.kind === 'pet' ? 2.2 * (u.scale || 
 const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 /* the enemy building to march on next */
 function nextFoe(P) { let b = null; for (const u of sim.units) if (isTeam(u) && !u.dead && u.team !== P.team && sim.attackable(u) && (!b || dist(u, P) < dist(b, P))) b = u; return b; }
-function eyeHome() { const P = sim.player, T = nextFoe(P); eye.yaw = T ? headTo(P, T) : P.team ? 0 : Math.PI; eye.pitch = PITCH; eye.idle = 9; eye.pull = 1; eye.y = eye.down = eye.drift = 0; eye.lx = P.x; eye.lz = P.z; eye.lock = null; camP.set(P.x, 0, P.z); }
+/* the first look: down the road, not at the nearest wall */
+function roadAhead(P) { const L = MAP.lanes[0], s = P.team ? -1 : 1; let b = 0, bd = 1e9; L.forEach((p, i) => { const d = Math.hypot(p[0] - P.x, p[1] - P.z); if (d < bd) { bd = d; b = i; } }); const q = L[clamp(b + s * 15, 0, L.length - 1)]; return Math.hypot(q[0] - P.x, q[1] - P.z) > 4 ? Math.atan2(q[0] - P.x, q[1] - P.z) : P.dir; }
+function eyeHome() { const P = sim.player, C = sim.structs.find(u => u.kind === 'core' && u.team === P.team); veil.u = C; veil.k = dist(C, P) < 13 ? 1 : 0; eye.yaw = roadAhead(P); eye.pitch = PITCH; eye.idle = 9; eye.pull = 1; eye.y = eye.down = eye.drift = 0; eye.lx = P.x; eye.lz = P.z; eye.lock = null; camP.set(P.x, 0, P.z); }
 function eyeUlt(u) { const c = u.casting; eye.U = { x: c ? c.x : u.x, z: c ? c.z : u.z, x0: u.x, z0: u.z }; }
 function lookBy(dx, dy, k) { eye.yaw -= dx * k * OPT.look; eye.pitch = clamp(eye.pitch + dy * k * OPT.look * .8, -.3, .95); eye.idle = 0; }
 
@@ -73,7 +78,7 @@ function clearTo(a, b) {
   const n = Math.ceil(a.distanceTo(b) / .35); let wall = 0; for (let i = 1; i <= n; i++) {
     const k = i / n, x = lerp(a.x, b.x, k), y = lerp(a.y, b.y, k), z = lerp(a.z, b.z, k), stop = (j) => Math.max(.38, j / n);
     if (edgeDist(x, z) > 3) return stop(i - 1); if (!tallAt(x, z)) wall = 0; else { wall ||= i; if (i - wall > 6 || i === n) return stop(wall - 1); } // a pillar thins out, a wall or a rock pushes the lens in
-    for (const u of sim.units) if (!u.dead && (isTeam(u) ? !(u.hazy > .5) : u.kind === 'boss' && k > .5) && y < tallOf(u) + .3 && Math.hypot(x - u.x, z - u.z) < u.r + .45) return stop(i - 1);
+    for (const u of sim.units) if (!u.dead && (u.kind === 'tower' ? !(u === veil.u && veil.k > .6) : u.kind === 'core' ? u.team !== sim.player.team : u.kind === 'boss' && k > .5) && y < tallOf(u) + .3 && Math.hypot(x - u.x, z - u.z) < u.r + .45) return Math.max(u.kind === 'boss' ? 0 : .62, stop(i - 1));
   }
   return 1;
 }
@@ -98,17 +103,24 @@ function shoulderCam(dt) {
   ev2.copy(eye.p).addScaledVector(f, T); if (eye.land > 0) swingIn(dt, x, z, ev2); cam.lookAt(ev2); cam.rotation.z += roll;
   const go = CALM ? 0 : clamp((eye.spd - 6) / 12, 0, 1); eye.fov += (L.fov + 7 * go + 5 * eye.ult - eye.fov) * ease(5); cam.fov = eye.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   // the soft window around the hero
-  ev3.set(x, 1.15 * g + (P.dead ? 0 : P.y), z); const deep = -ev4.copy(ev3).applyMatrix4(cam.matrixWorldInverse).z, th = Math.tan(cam.fov * Math.PI / 360); ev3.project(cam); WF[0] = (ev3.x * .3 + .5) * Post.main.width; WF[1] = (ev3.y * .4 + .5) * Post.main.height; WF[2] = 2.1 * g / (Math.max(1, deep) * th) * Post.main.height / 2; /* leans from the hero towards the reticle, so neither is hidden */ WF[3] = P.dead ? 0 : deep - .9 * P.scale; WG[0] = th * cam.aspect; WG[1] = th; WG[2] = Post.main.width; WG[3] = Post.main.height;
+  ev3.set(x, 1.15 * g + (P.dead ? 0 : P.y), z); const deep = -ev4.copy(ev3).applyMatrix4(cam.matrixWorldInverse).z, th = lensMath(); ev3.project(cam); WF[0] = (ev3.x * .3 + .5) * Post.main.width; WF[1] = (ev3.y * .4 + .5) * Post.main.height; WF[2] = 2.1 * g / (Math.max(1, deep) * th) * Post.main.height / 2; /* leans from the hero towards the reticle, so neither is hidden */ WF[3] = P.dead ? 0 : deep - .9 * P.scale; 
   world.focus(camP.x + S * 9, camP.z + C * 9 + 3);
 }
-/* your own pagoda melts away while it stands between you and the field */
-function homeHaze(dt) {
-  for (const q of views.values()) if (q.b && q.u.kind === 'core' && q.u.team === sim.player.team) {
-    const u = q.u, U = q.mat.userData.U, S = shoulder(), c = cam.position; let on = !camFocus && !intro && Math.hypot(camP.x - u.x, camP.z - u.z) < 14;
-    if (S) { const dx = u.x - camP.x, dz = u.z - camP.z, l = Math.hypot(dx, dz), a = Math.abs(angDiff(Math.atan2(dx, dz), eye.yaw)); on = !camFocus && !intro && (Math.hypot(c.x - u.x, c.z - u.z) < 7 || l < 9 && (a > 2.1 || a < 1)); }
-    U.uTint.value.set(PAL.team[u.team]); U.uDis.value = u.hazy = clamp((u.hazy || 0) + (on ? dt : -dt) * 2.5, 0, 1); if (intro) U.uDis.value = u.hazy = 0; q.b.orb.visible = !u.dead && U.uDis.value < .5; q.b.ring.forEach(r => { r.visible = q.b.orb.visible; });
-  }
+/* a building that stands in the way thins out quietly, all of it above the plinth, with the same fine dither. The glowing dissolve is for deaths only. */
+const veil = { u: null, k: 0 };
+function showAll() { for (const q of views.values()) if (q.b && q.b.fxg) q.b.fxg.visible = true; }
+function inTheWay() { // your own pagoda when it hides the field; any building the line from the hero to the lens runs through
+  if (camFocus || intro) return null; const P = sim.player, S = shoulder(), c = cam.position; let best = null, bd = 1e9; for (const u of sim.structs) {
+    if (u.dead) continue; const home = u.kind === 'core' && u.team === P.team, dx = u.x - camP.x, dz = u.z - camP.z, l = Math.hypot(dx, dz); let on = false; if (!S) on = home && l < 14; else if (l < 14) {
+      const r = u.kind === 'core' ? 4 : 1.8, ex = c.x - camP.x, ez = c.z - camP.z, k = clamp((dx * ex + dz * ez) / (ex * ex + ez * ez || 1), 0, 1); on = Math.hypot(dx - ex * k, dz - ez * k) < r + (u === veil.u ? .9 : .4) || home && Math.abs(angDiff(Math.atan2(dx, dz), eye.yaw)) < (u === veil.u ? 1.1 : .9); }
+    if (on && l < bd) { bd = l; best = u; } } return best;
 }
+function thinOut(dt) {
+  const u = inTheWay(); if (u && u !== veil.u && veil.k <= 0) veil.u = u; const on = u && u === veil.u; veil.k = clamp(veil.k + (on ? 4.5 : u ? -8 : -2.5) * dt, 0, 1); const V = veil.u; if (V && veil.k > 0) { WH[0] = V.x; WH[1] = V.z; WH[2] = V.kind === 'core' ? 6.4 : 2.9; WH[3] = smooth(veil.k); }
+  for (const q of views.values()) if (q.b && q.b.fxg) q.b.fxg.visible = !(q.u === V && veil.k > .4);
+}
+/* what the shader needs to turn a pixel into a place */
+function lensMath() { const th = Math.tan(cam.fov * Math.PI / 360); WG[0] = th * cam.aspect; WG[1] = th; WG[2] = Post.main.width; WG[3] = Post.main.height; return th; }
 function overCam(dt) {
   const por = HH > W, P = sim.player, v = views.get(P.id), F = camFocus || { x: v ? v.x : P.x, z: v ? v.z : P.z }, k = 1 - Math.exp(-(camFocus ? 3 : 9) * dt); camP.x += (F.x - camP.x) * k; camP.z += (F.z - camP.z) * k; cam.fov = por ? 56 : 43; cam.updateProjectionMatrix(); const gi = v && P.st.giant > 0 ? 1.18 : 1, z = zoom * (v ? (v.cz = lerp(v.cz || 1, gi, dt * 3)) : 1) * (camFocus ? 1.35 : 1) * (1 + (ultK += ((ultT > 0 ? 1 : 0) - ultK) * Math.min(1, dt * 4)) * .3), h = (por ? 12.4 : 9.2) * z, b = (por ? 9.4 : 9.2) * z; cam.position.set(camP.x, h, camP.z + b); cam.lookAt(camP.x, .7, camP.z - (por ? .4 : 1.6)); const s = CALM ? 0 : Math.min(1.1, fx.shake) ** 1.6 * .5; if (s > .001) { const t = clockT * 38; cam.position.x += Math.sin(t * 1.1) * s; cam.position.y += Math.sin(t * 1.7 + 2) * s * .8; cam.rotation.z += Math.sin(t * 1.3) * s * .025; } world.focus(camP.x, camP.z);
 }
@@ -119,8 +131,8 @@ function menuCam(dt) {
   if (por) { cam.position.set(m.x + o * .6, 1.55, m.z + 6.3); cam.lookAt(m.x, lerp(.84, .42, menuK), m.z); } else { const d = flat ? 6.7 : 6.1, hw = Math.tan(cam.fov * Math.PI / 360) * d * W / HH; cam.position.set(m.x + o * .8, 1.75, m.z + d); cam.lookAt(m.x - hw * lerp(flat ? .04 : .16, -.18, menuK), flat ? lerp(.78, 1.15, menuK) : 1.2, m.z); } world.focus(m.x, m.z); // on a short wide screen the feet stand above the bottom row
 }
 function camera(dt) {
-  WF[3] = 0; if (intro && !CALM && introCam()) return; if (state === 'menu' || !sim) return menuCam(dt); homeHaze(dt);
-  if (!shoulder()) overCam(dt); else if (camFocus) endCam(dt); else shoulderCam(dt);
+  WF[3] = WH[3] = 0; if (intro && !CALM && introCam()) return showAll(); if (state === 'menu' || !sim) return menuCam(dt); thinOut(dt);
+  if (!shoulder()) { overCam(dt); lensMath(); } else if (camFocus) endCam(dt); else shoulderCam(dt);
 }
 
 /* ---------- battle intro: sweep in from the enemy's gate, a close-up on each drum hit, then swing in behind the hero ---------- */
@@ -136,7 +148,7 @@ function runIntro(raw) {
   let i = -1; I.hits.forEach((h, k) => { if (I.t >= h) i = k; }); if (i === I.i) return; I.i = i; if (i < 0) return; hitFx = 1; fx.kick(i === 3 ? 1.1 : .5);
   if (i < 3) { const u = I.shots[i]; say(u.D.name, u === sim.player ? 'You' : i === 1 && u === I.shots[0] ? u.D.title : 'Enemy'); return; }
   const P = sim.player; if (!CALM && shoulder()) { eye.land = .85; eye.L = { r: Math.hypot(cam.position.x - P.x, cam.position.z - P.z), y: cam.position.y, a: Math.atan2(cam.position.x - P.x, cam.position.z - P.z) }; }
-  intro = null; $('game').classList.remove('intro'); for (const q of views.values()) if (q.b && q.u.kind === 'core' && q.u.team === P.team) q.u.hazy = 1; fx.impact(P.x, P.z, 4.5, P.D.col, '#ffb04a', { shake: 1.1, rocks: 26 }); if (!shoulder()) fx.pillar(P.x, P.z, 1.6, 12, fx.col(P.D.col, 1.8), fx.col('#ffb04a', 1.2), .9); say('Battle!'); coachStart(); grab();
+  intro = null; $('game').classList.remove('intro'); { const C = sim.structs.find(u => u.kind === 'core' && u.team === P.team); veil.u = C; veil.k = dist(C, P) < 13 ? 1 : 0; } fx.impact(P.x, P.z, 4.5, P.D.col, '#ffb04a', { shake: 1.1, rocks: 26 }); if (!shoulder()) fx.pillar(P.x, P.z, 1.6, 12, fx.col(P.D.col, 1.8), fx.col('#ffb04a', 1.2), .9); say('Battle!'); coachStart(); grab();
 }
 function introCam() { // low, close and pushing in
   const I = intro; if (I.t < 0) { const p = clamp(1 + I.t / LEAD, 0, 1), k = lerp(p, smooth(p), .7); I.way.getPoint(k, cam.position); I.aim.getPoint(k, ev1); cam.position.y = Math.max(cam.position.y, groundH(cam.position.x, cam.position.z) + .6); cam.fov = (HH > W ? 62 : 50) + 6 * Math.sin(p * Math.PI); cam.updateProjectionMatrix(); cam.lookAt(ev1); world.focus(lerp(cam.position.x, ev1.x, .5), lerp(cam.position.z, ev1.z, .5) + 3); return true; }
