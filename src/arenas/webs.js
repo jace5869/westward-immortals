@@ -29,13 +29,13 @@ WEBS.swap = (q, a, b) => { if (!q.includes(a)) { WEBS.warn++; console.warn('webs
 /* teach a kit material this light: lamps get a direction (from the slope of the painted light) and wet stone a sheen */
 WEBS.teach = (m, key, more) => {
   const f = m.onBeforeCompile, k = m.customProgramCacheKey.call(m), two = !LOW, shine = two || key === 'wbG'; m.onBeforeCompile = (s, r) => {
-    f.call(m, s, r); let q = s.fragmentShader; if (!q.includes('float farShadow(vec3 w){')) return; q = WEBS.swap(q, 'float farShadow(vec3 w){', WEBS.glsl + '\nfloat farShadow(vec3 w){'); q = WEBS.swap(q, 'directLight.color*=wiF;', 'directLight.color*=wiF*wbB;'); q = WEBS.swap(q, 'float wiF=farShadow(wiP);', 'float wbB=wbIn(wiP),wiF=wbB>0.?farShadow(wiP):0.;'); q = WEBS.swap(q, 'float wiF=farShadow(wiP+', 'float wbB=wbIn(wiP),wiF=wbB<=0.?0.:farShadow(wiP+');
-    q = WEBS.swap(q, 'irradiance+=wiG.rgb*wiG.rgb*22.*exp(-max(wiP.y-1.,0.)*.42);', `vec3 wbN=inverseTransformDirection(normal,viewMatrix);vec2 wbU=(wiP.xz-glB.xy)*glB.zw,wbE=1.8*glB.zw;
-      vec2 wbD=vec2(0.);if(dot(wiG.rgb,vec3(1.))>.03)wbD=vec2(dot(texture2D(glT,wbU+vec2(wbE.x,0.)).rgb-texture2D(glT,wbU-vec2(wbE.x,0.)).rgb,vec3(1.)),dot(texture2D(glT,wbU+vec2(0.,wbE.y)).rgb-texture2D(glT,wbU-vec2(0.,wbE.y)).rgb,vec3(1.)));
-      vec3 wbL=normalize(vec3(wbD.x,.16*clamp(2.6-wiP.y,-1.5,1.),wbD.y)+vec3(0.,1e-4,0.)),wbG=wiG.rgb*wiG.rgb*22.*exp(-max(wiP.y-2.,0.)*.3)*mix(1.,clamp(dot(wbN,wbL)*1.15+.4,.05,1.6),smoothstep(.02,.16,length(wbD)));
-      irradiance+=wbG+wbGlow(wiP,wbN,.22);`);
-    if (shine) q = WEBS.swap(q, '#include <aomap_fragment>', `{vec3 wN=inverseTransformDirection(normal,viewMatrix),wV=normalize(cameraPosition-wiP),wR=reflect(-wV,wN);float wg=clamp(1.-material.roughness,0.,1.),wF=(.04+.5*pow(1.-max(dot(wN,wV),0.),4.))*wg*(1.+wg);
-      vec3 wS=wbShine(wiP,wR,wg);${two ? 'vec2 wU=(wiP.xz-glB.xy)*glB.zw+wR.xz*2.2*glB.zw;vec3 wT=texture2D(glT,wU).rgb;wS+=wT*wT*3.*smoothstep(.0,.5,wR.y)*exp(-max(wiP.y-2.,0.)*.3);' : ''}reflectedLight.directSpecular+=min(wS*wF*1.7,vec3(1.1));}\n#include <aomap_fragment>`);
+    f.call(m, s, r); let q = s.fragmentShader; if (!q.includes('float farShadow(vec3 w){')) return; q = WEBS.swap(q, 'float farShadow(vec3 w){', WEBS.glsl + '\nfloat farShadow(vec3 w){'); q = WEBS.swap(q, 'directLight.color*=liF_;', 'directLight.color*=liF_*wbB;'); q = WEBS.swap(q, 'float liF_=farShadow(liP_);', 'float wbB=wbIn(liP_),liF_=wbB>0.?farShadow(liP_):0.;'); q = WEBS.swap(q, 'float liF_=farShadow(liP_+', 'float wbB=wbIn(liP_),liF_=wbB<=0.?0.:farShadow(liP_+');
+    q = WEBS.swap(q, 'irradiance+=liG_.rgb*liG_.rgb*22.*exp(-max(liP_.y-1.,0.)*.42);', `vec3 wbN=inverseTransformDirection(normal,viewMatrix);vec2 wbU=(liP_.xz-glB.xy)*glB.zw,wbE=1.8*glB.zw;
+      vec2 wbD=vec2(0.);if(dot(liG_.rgb,vec3(1.))>.03)wbD=vec2(dot(texture2D(glT,wbU+vec2(wbE.x,0.)).rgb-texture2D(glT,wbU-vec2(wbE.x,0.)).rgb,vec3(1.)),dot(texture2D(glT,wbU+vec2(0.,wbE.y)).rgb-texture2D(glT,wbU-vec2(0.,wbE.y)).rgb,vec3(1.)));
+      vec3 wbL=normalize(vec3(wbD.x,.16*clamp(2.6-liP_.y,-1.5,1.),wbD.y)+vec3(0.,1e-4,0.)),wbG=liG_.rgb*liG_.rgb*22.*exp(-max(liP_.y-2.,0.)*.3)*mix(1.,clamp(dot(wbN,wbL)*1.15+.4,.05,1.6),smoothstep(.02,.16,length(wbD)));
+      irradiance+=wbG+wbGlow(liP_,wbN,.22);`);
+    if (shine) q = WEBS.swap(q, '#include <aomap_fragment>', `{vec3 wN=inverseTransformDirection(normal,viewMatrix),wV=normalize(cameraPosition-liP_),wR=reflect(-wV,wN);float wg=clamp(1.-material.roughness,0.,1.),wF=(.04+.5*pow(1.-max(dot(wN,wV),0.),4.))*wg*(1.+wg);
+      vec3 wS=wbShine(liP_,wR,wg);${two ? 'vec2 wU=(liP_.xz-glB.xy)*glB.zw+wR.xz*2.2*glB.zw;vec3 wT=texture2D(glT,wU).rgb;wS+=wT*wT*3.*smoothstep(.0,.5,wR.y)*exp(-max(liP_.y-2.,0.)*.3);' : ''}reflectedLight.directSpecular+=min(wS*wF*1.7,vec3(1.1));}\n#include <aomap_fragment>`);
     s.fragmentShader = more ? more(q, s) : q;
   }; m.customProgramCacheKey = () => k + key; return m;
 };
@@ -280,7 +280,7 @@ WEBS.dams = (w) => {
 /* turquoise water, lit from below, with the palace in it */
 WEBS.spring = (w) => {
   const q = w.water({ y: -.34, box: [-1, -32, 62, 32], holes: 1, deep: '#04505a', shallow: '#4fb8ac', foam: '#efe6d2', clear: 1.1, wave: .55, speed: .7 }), m = q.material, f = m.onBeforeCompile, k = m.customProgramCacheKey(); w.filled = 1; q.userData.dyn = 1;
-  m.onBeforeCompile = (s, r) => { f(s, r); let c = s.fragmentShader; c = WEBS.swap(c, 'float farShadow(vec3 w){', WEBS.glsl + '\nfloat farShadow(vec3 w){'); c = WEBS.swap(c, 'directLight.color*=wiF;', 'directLight.color*=wiF*wbIn(wiP);'); c = WEBS.swap(c, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  m.onBeforeCompile = (s, r) => { f(s, r); let c = s.fragmentShader; c = WEBS.swap(c, 'float farShadow(vec3 w){', WEBS.glsl + '\nfloat farShadow(vec3 w){'); c = WEBS.swap(c, 'directLight.color*=liF_;', 'directLight.color*=liF_*wbIn(liP_);'); c = WEBS.swap(c, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
     {float b1=texture2D(nzT,kP*.031+.2).r,c1=texture2D(nzT,kP*.21+t*.011).r,c2=texture2D(nzT,kP*.18-t*.009+.5).r,ca=pow(max(0.,1.-abs(c1-c2)*2.3),11.),lamp=smoothstep(.36,.68,b1);vec3 em=mix(vec3(.002,.055,.08),vec3(.012,.42,.40),lamp)+ca*vec3(.07,.50,.44)*(.2+lamp)+vec3(.05,.30,.27)*smoothstep(1.1,.0,vD);
     float fr=.03+.97*pow(1.-max(dot(wn,vv),0.),5.);em*=(1.-fr*.85)*(1.-fo*.6);vec3 rr=reflect(-vv,normalize(mix(vec3(0.,1.,0.),wn,.42))),pq=vec3(33.,14.,0.)-gW;float ps=dot(pq,rr),pd=length((pq-rr*ps)*vec3(1.,.62,1.));
     vec3 rf=wbWarm*vec3(1.,.72,.35)*.36*exp(-pd*pd*.035)*step(0.,ps)*(.2+1.7*smoothstep(.42,.72,texture2D(nzT,kP*.31+vec2(t*.015,-t*.02)).r));vec3 bq=wbF-gW;vec3 bn=cross(rr,wbS);float bd=abs(dot(bq,bn))/max(length(bn),.01);rf+=wbDay*.13*exp(-bd*bd*.08);

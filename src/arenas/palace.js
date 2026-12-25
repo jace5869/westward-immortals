@@ -23,7 +23,7 @@ const palaceSea = {
   get glsl() { return `uniform sampler2D caT;uniform vec3 caD;uniform float caS;
   float palC(vec3 p){vec2 q=p.xz-caD.xz*(p.y/max(caD.y,.2));float a=texture2D(caT,q*.165+vec2(caS*.022,caS*.014)).r,b=texture2D(caT,mat2(.79,-.61,.61,.79)*q*.127-vec2(caS*.017,-caS*.023)).r;a=min(a,b);${LOW ? 'float g=.62' : 'float g=texture2D(caT,q*.0135+vec2(caS*.0021,-caS*.0013)).g'};return (.36+a*a*13.)*mix(.3,1.5,smoothstep(.25,.78,g));}`; },
   /* sunlight on any standard material arrives through the waves */
-  wet(s) { Object.assign(s.uniforms, { caT: palaceSea.caT, caD: SH.sunD, caS: SH.t }); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + palaceSea.glsl).replace('directLight.color*=wiF;', 'directLight.color*=wiF*palC(wiP);'); return s; },
+  wet(s) { Object.assign(s.uniforms, { caT: palaceSea.caT, caD: SH.sunD, caS: SH.t }); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + palaceSea.glsl).replace('directLight.color*=liF_;', 'directLight.color*=liF_*palC(liP_);'); return s; },
   /* the scenery material of the kit, under water. o: KIT.mat options + { id, decl, move: vertex code that changes `transformed` and `vNormal`, uni } */
   mat(o = {}) {
     const key = 'pal' + (o.tri ? 't' : '') + (o.sway ? 's' + o.sway : '') + (o.side ? 'd' : '') + (o.id || ''); if (palaceSea.mats[key]) return palaceSea.mats[key];

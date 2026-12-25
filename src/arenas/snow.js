@@ -116,7 +116,7 @@ function snowGround(W) {
     swap('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=snE;');
     // glitter: a few grains in each hand's breadth face the sun just so
     swap('#include <aomap_fragment>', `{vec3 hv=normalize(skD-sV);float gl=0.;${low ? 'for(int i=0;i<1;i++)' : 'for(int i=0;i<2;i++)'}{float sc=i==0?62.:27.;vec2 c=floor(kP*sc)+float(i)*31.;vec3 gn=normalize(vec3((h2(c+7.)-.5)*1.3,1.,(h2(c+19.)-.5)*1.3));vec2 f=fract(kP*sc)-.5;gl+=smoothstep(.99,.9998,dot(gn,hv))*step(.72,h2(c+3.))*smoothstep(.42,.05,length(f))*(i==0?smoothstep(9.,2.5,far_):smoothstep(24.,9.,far_)*smoothstep(4.,9.,far_)*.45);}
-      totalEmissiveRadiance+=(skC*7.*wiF+vec3(.25,.4,.7)*(1.-wiF))*gl*(1.-snI)*(1.-smoothstep(.2,.8,C.r));reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(mix(9.,.8,snI)));}\n#include <aomap_fragment>`);
+      totalEmissiveRadiance+=(skC*7.*liF_+vec3(.25,.4,.7)*(1.-liF_))*gl*(1.-snI)*(1.-smoothstep(.2,.8,C.r));reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(mix(9.,.8,snI)));}\n#include <aomap_fragment>`);
   }; m.customProgramCacheKey = () => 'gndsnow' + low; m.needsUpdate = true;
 }
 /* ice and snow standing up: walls, bergs, shards, icicles, the fall. Vertex colour: red = ice (0 snow), green = shade, blue = how much light comes through.

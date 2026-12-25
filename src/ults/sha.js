@@ -45,7 +45,7 @@ vec3 shP;vec3 shGo(){vec4 c,q;float x=position.x,j=position.y,a=x>.9?-.03:.03,b=
 const SHA_FOAM = `float sN(vec2 p){return texture2D(nzT,p*.125).r;}`;
 /* water that is seen through but still shines: colour fades with alpha, mirror light does not; haze follows */
 const SHA_BLEND = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
-const shaOut = (f) => f.replace('#include <opaque_fragment>', 'outgoingLight=(totalDiffuse+totalEmissiveRadiance)*diffuseColor.a+totalSpecular*shS;\n#include <opaque_fragment>').replace('#include <fog_fragment>', '#ifdef USE_FOG\n{float a=max(gl_FragColor.a,.04);gl_FragColor.rgb=haze(gl_FragColor.rgb/a,vHz)*a;}\n#endif');
+const shaOut = (f) => f.replace('#include <opaque_fragment>', 'outgoingLight=(totalDiffuse+totalEmissiveRadiance)*diffuseColor.a+totalSpecular*shS;\n#include <opaque_fragment>').replace('#include <fog_fragment>', '#ifdef USE_FOG\n{float a=max(gl_FragColor.a,.04);gl_FragColor.rgb=mix(gl_FragColor.rgb/a,vHc.rgb,vHc.a)*a;}\n#endif');
 /* a soft window where the water stands between the lens and the hero, and nothing right at the lens */
 const SHA_WIN = `float shD=length(vViewPosition),shK=smoothstep(.8,3.6,-(-vViewPosition).z);if(hwF.w>0.&&vViewPosition.z<hwF.w)shK*=1.-.86*(1.-smoothstep(.5,1.35,length((gl_FragCoord.xy-hwF.xy)/hwF.z)));`;
 

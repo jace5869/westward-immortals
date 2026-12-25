@@ -16,7 +16,8 @@ const SH = {
 };
 /* haze, one 4x4 block: [colour, density] [sun glow colour, tightness] [sun direction, height falloff] [start, most, floor, 0] */
 const HZ = new Float32Array(16);
-const HAZE_GLSL = `vec4 hazeV(vec3 w){vec3 v=w-cameraPosition;float d=length(v);vec3 r=v/max(d,1e-3);float k=hzM[2].w,a=min(3.,-(cameraPosition.y-hzM[3].z)*k),b=min(3.,-(w.y-hzM[3].z)*k);float m=abs(a-b)<.01?exp(a):(exp(a)-exp(b))/(a-b);float f=(1.-exp(-hzM[0].w*max(0.,d-hzM[3].x)*m))*hzM[3].y;float s=pow(max(dot(r,hzM[2].xyz),0.),hzM[1].w);return vec4(hzM[0].rgb+hzM[1].rgb*s,f);}`; // worked out at the corners of each triangle: rgb = haze colour, a = how much
+const HAZE_GLSL = `vec4 hazeV(vec3 w){vec3 v=w-cameraPosition;float d=length(v);vec3 r=v/max(d,1e-3);float k=hzM[2].w,a=min(3.,-(cameraPosition.y-hzM[3].z)*k),b=min(3.,-(w.y-hzM[3].z)*k);float m=abs(a-b)<.01?exp(a):(exp(a)-exp(b))/(a-b);float f=(1.-exp(-hzM[0].w*max(0.,d-hzM[3].x)*m))*hzM[3].y;float s=pow(max(dot(r,hzM[2].xyz),0.),hzM[1].w);return vec4(hzM[0].rgb+hzM[1].rgb*s,f);}
+vec3 haze(vec3 c,vec3 w){vec4 h=hazeV(w);return mix(c,h.rgb,h.a);}`; // worked out at the corners of each triangle: rgb = haze colour, a = how much
 /* the sky's soft light as six colours (+x +y +z, -x -y -z), measured once per arena: replaces the costly filtered map on everything that is not shiny */
 const AMBP = new Float32Array(9), AMBN = new Float32Array(9);
 const AMB_GLSL = 'uniform mat3 ambP,ambN;vec3 ambCube(vec3 n){vec3 q=n*n;return q.x*(n.x>0.?ambP[0]:ambN[0])+q.y*(n.y>0.?ambP[1]:ambN[1])+q.z*(n.z>0.?ambP[2]:ambN[2]);}\n';

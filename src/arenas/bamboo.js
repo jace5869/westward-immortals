@@ -56,7 +56,7 @@ ARENAS.bamboo = (() => {
         float mo=smoothstep(1.5,.1,bW.y+(m2-.5)*1.9);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.085,.03)*(.5+m3),mo*.85);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.33+.3*m2+bloom*.3+li*.3+mo*.5,.2,1.);')
         .replace('#include <normal_fragment_maps>', '{float q=dn/.02,sl=q*exp(-q*q)*1.1*smoothstep(.035,.008,px);normal=normalize(normal+(viewMatrix*vec4(0.,sl,0.,0.)).xyz);}')
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{vec3 V=normalize(vViewPosition),L=(viewMatrix*vec4(skD,0.)).xyz;float rm=pow(1.-clamp(dot(normal,V),0.,1.),2.6)*smoothstep(-.3,.8,dot(-V,L));reflectedLight.directSpecular+=skC*vec3(.8,1.,.95)*rm*(.25+.75*wiF)*.55;}');
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{vec3 V=normalize(vViewPosition),L=(viewMatrix*vec4(skD,0.)).xyz;float rm=pow(1.-clamp(dot(normal,V),0.,1.),2.6)*smoothstep(-.3,.8,dot(-V,L));reflectedLight.directSpecular+=skC*vec3(.8,1.,.95)*rm*(.25+.75*liF_)*.55;}');
     }; m.customProgramCacheKey = () => 'cane' + (LOW ? 'l' : ''); return opens(m);
   };
   /* leaves: long blades hanging in threes and fours from thin twigs */
