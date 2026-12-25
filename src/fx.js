@@ -67,9 +67,9 @@ class Particles {
 
 const ULTS = {}; // one file per hero in ults/: every effect of that ultimate
 /* helping and hindering: one pair of colours for each kind. link: which way the light travels (1 = giver to friend, -1 = friend to giver, 0 = none); gap = seconds before the same thing is shown again on the same hero */
-const AID = {
-  heal: { c: ['#c8ffd8', '#1fe070'], link: 1, gap: .9 }, shield: { c: ['#fffdf4', '#ffd070'], link: 1, gap: .5 }, haste: { c: ['#ffffff', '#9ff5ff'], link: 1, gap: .8 }, cleanse: { c: ['#ffffff', '#ffe9a8'], link: 0, gap: .5 },
-  guard: { c: ['#ffe2d0', '#ff8a5a'], link: -1, gap: .9 }, slow: { c: ['#e4f4ff', '#2f86ff'], link: 0, gap: .8 }, weaken: { c: ['#ecd0ff', '#8a2aff'], link: 0, gap: .8 },
+const AIDFX = {
+  heal: { c: ['#8dffac', '#10d060'], link: 1, gap: .9 }, shield: { c: ['#fffdf4', '#ffd070'], link: 1, gap: .5 }, haste: { c: ['#ffffff', '#9ff5ff'], link: 1, gap: .8 }, cleanse: { c: ['#ffffff', '#ffe9a8'], link: 0, gap: .5 },
+  guard: { c: ['#ffe2d0', '#ff8a5a'], link: -1, gap: .9 }, slow: { c: ['#bfe2ff', '#1f72ff'], link: 0, gap: .8 }, weaken: { c: ['#dcb0ff', '#7a1aff'], link: 0, gap: .8 },
 };
 class FX {
   constructor(scene, o) {
@@ -158,7 +158,7 @@ class FX {
 
   /* ---------- a friend helped or a foe hindered: e is the 'aid' event, A gives, B receives. True when it was drawn ---------- */
   aid(e, A, B) {
-    const K = AID[e.k]; if (!K || !B) return false; const T = this.aidT ||= {}, id = e.k + B.id; if (FXT.value - (T[id] ?? -9) < K.gap) return false; T[id] = FXT.value; const F = this, [h1, h2] = K.c, c1 = this.col(h1, 2), c2 = this.col(h2, 1.7), far = A && A !== B && K.link && Math.hypot(A.x - B.x, A.z - B.z) > 1;
+    const K = AIDFX[e.k]; if (!K || !B) return false; const T = this.aidT ||= {}, id = e.k + B.id; if (FXT.value - (T[id] ?? -9) < K.gap) return false; T[id] = FXT.value; const F = this, [h1, h2] = K.c, c1 = this.col(h1, 1.6), c2 = this.col(h2, 1.5), far = A && A !== B && K.link && Math.hypot(A.x - B.x, A.z - B.z) > 1;
     if (far) { const a = K.link > 0 ? A : B, b = K.link > 0 ? B : A, hi = 1.4 + Math.min(1.8, Math.hypot(A.x - B.x, A.z - B.z) * .16); let last = 0; // a comet of light from one to the other, following both as they move
       this.run(null, .32, (p) => { const n = this.low ? 9 : 18; for (; last <= p * n; last++) { const t = last / n, q = 1 - t, x = a.x * q + b.x * t, z = a.z * q + b.z * t, y = 1.2 + Math.sin(Math.PI * t) * hi; F.add.spawn(x, y, z, 0, .15, 0, .42, .62, .12, c2, .95, 0, 0, 1); F.add.spawn(x + (Math.random() - .5) * .3, y + (Math.random() - .5) * .3, z + (Math.random() - .5) * .3, 0, .3, 0, .5, .3, .05, c1, 1, 3, 0, 1, 3); } }); }
     const to = K.link < 0 ? A || B : B, land = () => { const { x, z } = to; if (to.dead) return;
