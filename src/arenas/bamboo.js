@@ -155,7 +155,7 @@ ARENAS.bamboo = (() => {
       ground: { base: 'litter', tint: '#6f6648', scale: 1.1, second: 'moss', secondTint: '#33422a', secondK: .46, wear: 'dirt', wearTint: '#6d6a5a', road: 'dirt', roadTint: '#8d8a7a', roadScale: 1.2, pathW: 6.8, joint: .3, jointTint: '#4a5238', slope: 'dirt', slopeTint: '#4c4838', wet: .04, team: .1, bounce: '#3b4a3c', hole: 2.6,
         edge: { margin: 27, h(x, z, d, n, m) { const open = smooth((-z - 60) / 12) * smooth((x + 17) / 9) * smooth((46 - x) / 9), bank = smooth(d / 1.8) * (.12 + n * .5) + smooth((d - 2) / 15) * (.8 + n * 3.6) + (m - .5) * .3 * smooth(d - .4), fall = m * .3 * smooth(d - .4) - smooth((d - 1.5) / 20) * 15; return lerp(bank, fall, open); } } },
       below: { kind: 'none' }, cover: { tex: 'moss', tint: '#4b6130', k: .62, soft: .4 }, grime: { tint: '#26301f', k: .7 }, wind: [.5, .35, .7], far: false, softbox: 3, light: { fill: '#cfe2e4' },
-      rock: ['#28322e', '#6a756c'], deep: [['#27474c', '#7fa0a0'], ['#4a1a2a', '#c06a60']], lamp: '#ffb45a', grade: [[.95, 1.01, 1.04], [1.03, 1.01, .95], 1.02], post: { ev: 1.12, contrast: 1.06, sat: .97, bloom: .5, shafts: .2, ao: 1, vignette: .95 } },
+      rock: ['#28322e', '#6a756c'], deep: [['#27474c', '#7fa0a0'], ['#4a1a2a', '#c06a60']], lamp: '#ffb45a', grade: [[.95, 1.01, 1.04], [1.03, 1.01, .95], 1.02], high: 1.75, post: { ev: 1.12, contrast: 1.06, sat: .97, bloom: .5, shafts: .2, ao: 1, vignette: .95 } },
 
     props() {
       const rnd = this.rnd, low = this.low, B = this.B, [IX, IZ] = ISLE, near = (x, z, L, m = 0) => L.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + m), mirror = (Q) => { for (const q of Q) q.layers.enable(MIRROR); };

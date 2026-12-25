@@ -19,20 +19,22 @@ const Post = {
       gl_FragColor=vec4(mix(clamp(1.-s*.45,0.,1.),1.,smoothstep(70.,140.,z)),z,0.,1.);}`, { t: T(), p: F(new THREE.Vector4()), px: V2() });
       this.ab = mk('uniform sampler2D t;uniform vec2 px;void main(){vec2 c=texture2D(t,u).rg;float s=c.r,w=1.;for(int i=-2;i<=2;i++){if(i==0)continue;vec2 q=texture2D(t,u+px*float(i)*1.4).rg;float k=max(0.,1.-abs(q.g-c.g)*4./(1.+c.g*.12))*(1.-abs(float(i))*.2);s+=q.r*k;w+=k;}gl_FragColor=vec4(s/w,c.g,0.,1.);}', { t: T(), px: V2() });
     }
-    this.fin = mk(`uniform sampler2D t,b1,b2,b3,sT,aT;uniform float hit,grey,sat,ev,ct,vg;uniform vec3 lo,hi,sC,k;uniform vec2 px;
+    this.fin = mk(`uniform sampler2D t,b1,b2,b3,sT,aT;uniform float hit,grey,sat,ev,ct,vg;uniform vec3 lo,hi,sC,k;uniform vec4 hl;uniform vec2 px;
       vec3 film(vec3 x){const mat3 A=mat3(.88,.05,.05,.07,.88,.07,.05,.07,.88);x=A*x;x=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);const mat3 B=mat3(1.145,-.059,-.059,-.083,1.146,-.085,-.056,-.084,1.146);return clamp(B*x,0.,1.);}
       void main(){vec2 d=u-.5;float r=dot(d,d);vec3 c=texture2D(t,u).rgb;if(hit>.01){vec2 o=d*hit*.012;c.r=texture2D(t,u+o).r;c.b=texture2D(t,u-o).b;}
       ${this.deep ? 'float a=texture2D(aT,u).r;float lm=max(c.r,max(c.g,c.b));c*=mix(vec3(1.),mix(vec3(a*a*.35+a*.65)*vec3(1.+(1.-a)*.1,1.,1.-(1.-a)*.02),vec3(1.),smoothstep(.9,2.6,lm)),k.y);' : ''}
       c+=(texture2D(b1,u).rgb*.36+texture2D(b2,u).rgb*.34+texture2D(b3,u).rgb*.3)*k.x;c+=texture2D(sT,u).rgb*sC;
-      c*=ev*(1.-r*.62*vg);float mx=max(c.r,max(c.g,c.b));vec3 f=film(c),hu=c*(clamp((mx*(2.51*mx+.03))/(mx*(2.43*mx+.59)+.14),0.,1.)/max(mx,1e-4));c=mix(f,hu,.3);
+      vec2 he=(u-hl.xy)*vec2(hl.w>0.?hl.w:1.,1.);c*=ev*(1.-r*.62*vg*(hl.w>0.?.55:1.))*hl.z*(1.+(hl.w>0.?.32:0.)*exp(-dot(he,he)*7.));if(hl.w>0.)c*=1.+.75*exp(-dot(c,vec3(.27,.62,.11))*16.);float mx=max(c.r,max(c.g,c.b));vec3 f=film(c),hu=c*(clamp((mx*(2.51*mx+.03))/(mx*(2.43*mx+.59)+.14),0.,1.)/max(mx,1e-4));c=mix(f,hu,.3);
       float l=dot(c,vec3(.27,.62,.11));float s=sat*(1.-.28*smoothstep(.55,1.,(max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))));c=max(mix(vec3(l),c,s),0.);c=mix(c*lo,c*hi,smoothstep(.04,.6,l));c=mix(c,vec3(l)*vec3(.7,.75,.85),grey);
-      c=mix(c*12.92,1.055*pow(max(c,vec3(.0031)),vec3(1./2.4))-.055,step(.0031,c));c=clamp((c-.46)*ct+.46,0.,1.);float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(c+(g-.5)/200.,1.);}`, { t: T(), b1: T(), b2: T(), b3: T(), sT: T(), aT: T(), sC: F(new THREE.Vector3()), k: F(new THREE.Vector3(1, 1, 0)), px: V2(), hit: F(0), asp: F(1), grey: F(0), sat: F(1), ev: F(1), ct: F(1), vg: F(1), lo: F(new THREE.Vector3(1, 1, 1)), hi: F(new THREE.Vector3(1, 1, 1)) });
+      c=mix(c*12.92,1.055*pow(max(c,vec3(.0031)),vec3(1./2.4))-.055,step(.0031,c));c=clamp((c-.46)*ct+.46,0.,1.);float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(c+(g-.5)/200.,1.);}`, { t: T(), b1: T(), b2: T(), b3: T(), sT: T(), aT: T(), sC: F(new THREE.Vector3()), k: F(new THREE.Vector3(1, 1, 0)), px: V2(), hit: F(0), hl: F(new THREE.Vector4(.5, .5, 1, 0)), asp: F(1), grey: F(0), sat: F(1), ev: F(1), ct: F(1), vg: F(1), lo: F(new THREE.Vector3(1, 1, 1)), hi: F(new THREE.Vector3(1, 1, 1)) });
   },
   size(w, h) {
     this.w = w; this.h = h; this.main.setSize(w, h); const S = (r, k) => r.setSize(Math.max(1, w >> k), Math.max(1, h >> k)); S(this.b[0], 2); S(this.b[1], 2); S(this.b[2], 3); S(this.b[3], 3); S(this.b[4], 4); S(this.b[5], 4); S(this.s8[0], 3); S(this.s8[1], 3); if (this.deep) { S(this.a[0], 1); S(this.a[1], 1); }
   },
   pass(m, src, dst, px, py) { m.uniforms.t.value = src.isTexture ? src : src.texture; if (m.uniforms.px) m.uniforms.px.value.set(px, py); this.q.material = m; gl.setRenderTarget(dst); gl.render(this.s, this.cam); },
   /* the arena's own settings */
+  /* the high camera sees no sky, only ground: k lifts the whole picture (look.high, per arena), and a soft light goes with the hero */
+  high(x, y, k) { const v = this.fin.uniforms.hl.value; if (k) v.set(x, y, k, this.w / this.h); else v.set(.5, .5, 1, 0); },
   look(K) { const p = K.post || {}, g = K.grade || [[1, 1, 1], [1, 1, 1], 1], U = this.fin.uniforms; this.set = Object.assign({ ev: K.post ? 1 : .98, contrast: K.post ? 1 : 1.03, bloom: .8, shafts: .45, ao: 1, vignette: .8 }, p); U.lo.value.set(...g[0]); U.hi.value.set(...g[1]); U.sat.value = p.sat ?? 1 + (g[2] - 1) * .25; U.ev.value = this.set.ev; U.ct.value = this.set.contrast; U.vg.value = this.set.vignette; },
   render(sc, c) {
     const B = this.b, U = this.fin.uniforms, S = this.set, au = gl.shadowMap.autoUpdate, slow = typeof pri !== 'undefined' ? pri : 0; gl.setRenderTarget(this.main); gl.render(sc, c); const nu = gl.shadowMap.needsUpdate; gl.shadowMap.autoUpdate = false;

@@ -258,7 +258,7 @@ Object.assign(TANG, {
       al=smoothstep(.44,.66,d+.10*(1.-r))*smoothstep(1.,.55,r)*smoothstep(0.,.07,e)*.92;float li=exp(-max(0.,e)*7.)*hh;c=mix(fg*(.30+.55*d),sc*(.35+.9*d),.25+.3*smoothstep(.5,.8,d));c+=vec3(1.,.60,.24)*li*(.5+1.1*d);`, { hh: { value: 0 }, fg: { value: fog }, sc: { value: sun } }, { pre: 'uniform float hh;uniform vec3 fg,sc;' });
     const o = F.mesh(g, m, x, 14.6, z, [30, .9, 30]); o.renderOrder = 3;
     const ray = this.fx(`float f=pow(abs(dot(normalize(vN),normalize(vV))),1.3),n=fbm(vec2(vUv.x*32.+uT*.5,vUv.y*.7)),n3=fbm(vec2(vUv.x*88.-uT*.4,vUv.y*.5+3.));gl=(.10+.95*smoothstep(.40,.72,n*.7+n3*.4))*f*smoothstep(0.,.35,vUv.y)*smoothstep(1.,.82,vUv.y);c=vec3(1.,.66,.30);`, {}), q = F.mesh(tubeG(1, 1.15, 1), ray, x, .1, z, [6.4, 15.5, 6.4]); q.renderOrder = 4;
-    F.run(o, d, p => { const t = p * d; m.uniforms.a.value = smooth(t / .5) * (1 - smooth((t - d + .7) / .7)); m.uniforms.hh.value = smooth((t - .35) / .5); }); F.run(q, d, p => { const t = p * d; ray.uniforms.a.value = .24 * smooth((t - .4) / .4) * (1 - smooth((t - d + 1) / .8)); });
+    F.run(o, d, p => { const t = p * d; m.uniforms.a.value = smooth(t / .5) * (1 - smooth((t - d + .7) / .7)) * (shoulder() ? 1 : .07); /* the high camera looks down through them */ m.uniforms.hh.value = smooth((t - .35) / .5); }); F.run(q, d, p => { const t = p * d; ray.uniforms.a.value = .24 * smooth((t - .4) / .4) * (1 - smooth((t - d + 1) / .8)); });
   },
   /* while the menu is open: cast the bell, draw the pictures and compile the shaders, so the first cast does not stutter. One of each stays, or Three would throw the programs away after every cast */
   warm() {

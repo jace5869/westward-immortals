@@ -1,0 +1,2 @@
+/* The arena picker: node tools/cap.js tools/scene-menu.js '{"w":390,"h":844,"touch":1}' */
+module.exports = async (p, o) => { await p.evaluate(() => { sheet('match'); }); await p.waitForTimeout(600); await p.evaluate(() => { draw(); step(1 / 60); quiet(); }); await p.screenshot({ path: `shots/menu_${o.w}.jpg`, type: 'jpeg', quality: 90 }); await p.evaluate(() => { const n = document.querySelector('#sheet .in'); n.scrollTop = 260; }); await p.waitForTimeout(200); await p.screenshot({ path: `shots/menu_${o.w}b.jpg`, type: 'jpeg', quality: 90 }); };

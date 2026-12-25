@@ -275,7 +275,7 @@ ARENAS.palace = {
     clouds: { cover: .1, amount: 0, lit: '#ffffff', shade: '#8fb8c0' }, band: .6, haze: { color: '#063354', sun: '#15788c', sunK: .34, density: .0162, start: 22, fall: .012, floor: 0, max: .97, tight: 3.2 },
     ground: { paint: false, base: 'sand', tint: palaceC.sand, second: 'moss', secondTint: '#40564f', secondK: .2, wear: 'sand', wearTint: '#78848a', road: 'slabs', roadTint: '#5a6a70', roadScale: 1.15, roadRough: .9, joint: .8, jointTint: '#69757a', fuzz: .35, slope: 'rock', slopeTint: '#567078', slopeScale: 1.2, wet: 0, team: .1, special: null, bounce: '#35606a', edge: { kind: 'own', margin: 40, h: (x, z, d, n, m) => palaceSea.land(x, z, d, n, m) } },
     below: { kind: 'none' }, cover: { tex: 'moss', tint: '#3f7f68', k: .3, soft: .4 }, grime: { tint: '#2f5a4c', k: .45 }, wind: [.5, .35, .55], far: false,
-    rock: ['#1f4a5c', '#5f8f94'], lamp: '#ffe2b8', grade: [[.92, 1, 1.07], [1.04, 1.01, .96], 1], post: { ev: .98, contrast: 1.1, sat: 1.1, bloom: .8, shafts: .7, ao: 1, vignette: .9 } },
+    rock: ['#1f4a5c', '#5f8f94'], lamp: '#ffe2b8', grade: [[.92, 1, 1.07], [1.04, 1.01, .96], 1], high: 1.05, roof: [0, 0, 15.5], post: { ev: .98, contrast: 1.1, sat: 1.1, bloom: .8, shafts: .7, ao: 1, vignette: .9 } },
   /* the ground and the hall stand at once; the rest arrives one piece a frame, so that no single frame waits long */
   props() {
     palaceSea.light(); const under = f => { const kit = KIT.mat; KIT.mat = palaceSea.mat; try { palaceBuild[f].call(this, this.low, this.rnd); } finally { KIT.mat = kit; } }, later = ['fence', 'dragon', 'guards', 'treasury', 'reef', 'kelp', 'wreck', 'horizon', 'swimmers', 'drifters']; for (const f of ['water', 'floor', 'hall']) under(f);

@@ -269,7 +269,7 @@ ARENAS.snow = {
     haze: { color: '#7f9ccb', sun: '#ffa050', sunK: .6, density: .0034, start: 14, fall: .012, floor: 0, max: .9, tight: 5 },
     ground: { base: 'snow', tint: '#bccadd', second: 'snow', secondTint: '#abbcd5', secondK: .35, secondScale: 2.3, wear: 'snow', wearTint: '#8c9ebb', wearScale: .7, road: 'slabs', roadTint: '#6f7993', joint: 1, jointTint: '#c0cce4', slope: 'snow', slopeTint: '#b6c5da', slopeScale: 1.6, wet: 0, team: .1, paint: false, bounce: '#8093b8', edge: { kind: 'rise', h: snowLand } },
     below: { kind: 'none' }, cover: { tex: 'snow', tint: '#bdcae2', k: .97, soft: .5 }, grime: { tint: '#7c8ab0', k: .3 }, wind: [.9, .45, 1.6], far: false, rock: ['#39435e', '#8894b4'], deep: [['#7f9ec6', '#f4faff'], ['#58468a', '#ffc4d8']], lamp: '#ffb45a', light: { fill: '#e6e4ff' },
-    grade: [[.97, 1, 1.04], [1.04, 1, .96], 1], post: { ev: 1.05, contrast: 1.07, sat: 1.06, bloom: .8, shafts: .7, ao: 1, vignette: .85 },
+    grade: [[.97, 1, 1.04], [1.04, 1, .96], 1], high: 1.0, post: { ev: 1.05, contrast: 1.07, sat: 1.06, bloom: .8, shafts: .7, ao: 1, vignette: .85 },
   },
   props() {
     const rnd = this.rnd, low = this.low, ice = snowIceM(), F = snowFall, tri = KIT.mat({ tri: 1 }), wild = KIT.mat({ tri: 1, raw: 1 }), add = (g, m, o = {}) => { const q = new THREE.Mesh(g, m); q.castShadow = o.shadow !== false; q.receiveShadow = true; if (o.pos) q.position.set(...o.pos); if (o.turn) q.rotation.y = o.turn; if (o.order) q.renderOrder = o.order; this.G.add(q); return q; }; (wild.defines ||= {}).WI_SOLID = ''; // far rock never has to thin out before the camera, and is cheaper so

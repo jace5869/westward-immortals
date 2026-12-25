@@ -369,7 +369,7 @@ ARENAS.webs = {
   look: {
     fog: ['#14323a', 30, 150], sky: ['#0b1a1e', '#0f282d', '#143c41'], sunDir: [.5, .34, -.8], sunC: '#a8d4d8', disc: 0, discK: 0, stars: 0, cloud: ['#20343a', 0], clouds: { cover: 0, amount: 0 }, sun: ['#eef5f2', 3.4], at: [.45, .8, -.397], hemi: ['#86a8b0', '#315a54', .62], light: { fill: '#cfe0dc' }, softbox: 2.2,
     haze: { color: '#12303a', sun: '#6fb0b4', sunK: .3, density: .0098, start: 12, fall: .01, floor: 0, max: .92, tight: 5 }, below: { kind: 'none' }, grime: { tint: '#26352c', k: .4 }, wind: [.3, .2, .5], far: false, rock: ['#1c2a2a', '#6f675a'], lamp: '#ffb060',
-    post: { ev: 1.2, contrast: 1.06, sat: 1.05, bloom: .85, shafts: 0, ao: 1, vignette: 1 }, grade: [[.95, 1.01, 1.05], [1.03, 1, .97], 1],
+    high: 1.8, post: { ev: 1.2, contrast: 1.06, sat: 1.05, bloom: .85, shafts: 0, ao: 1, vignette: 1 }, grade: [[.95, 1.01, 1.05], [1.03, 1, .97], 1],
     ground: { base: 'plaster', tint: '#77726a', scale: 1.7, second: 'rock', secondTint: '#665f54', secondK: .4, wear: 'dirt', wearTint: '#524e47', road: 'slabs', roadTint: '#59564f', roadScale: 1.5, roadRough: 1, joint: .5, jointTint: '#4a5148', slope: 'plaster', slopeTint: '#8e8878', slopeScale: 1.2, wet: .16, team: .06, hole: 2.4, pathW: 7.4, bounce: '#2f5a58', edge: { kind: 'flat', margin: 25, reach: 23, h: (x, z, d, n, m) => WEBS.land(x, z, d, n, m) } },
   },
   /* scenery: runs once with this = World */

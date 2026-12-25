@@ -182,7 +182,7 @@ ARENAS.desert = {
     haze: { color: '#dcbda8', sun: '#ff9a44', sunK: .55, density: .0021, start: 14, fall: .03, floor: 0, max: .93, tight: 5 },
     ground: { base: 'snow', tint: '#dba862', scale: 2.2, second: 'snow', secondTint: '#c8904e', secondK: 0, wear: 'crack', wearTint: '#a9683e', wearScale: 1.2, road: 'slabs', roadTint: '#a98058', joint: 1, jointTint: '#c99c5c', slope: 'snow', slopeTint: '#dba862', slopeScale: 2.2, wet: 0, team: .1, bounce: '#a8764a', paint: false, edge: { h: (x, z, d) => desertRim(x, z, d).y, margin: 32 } },
     below: { kind: 'none' }, cover: { tex: 'snow', tint: '#dcae6c', k: .8, soft: .3 }, grime: { tint: '#7a5a3c', k: .5 }, wind: [1, .15, 1.5], far: false,
-    fillK: .8, rock: ['#7c3f26', '#c88452'], lamp: '#ffb45a', grade: [[.91, .98, 1.13], [1.04, 1, .94], 1], post: { ev: .98, contrast: 1.1, sat: 1.08, bloom: .7, shafts: .5, ao: 1, vignette: .8 },
+    fillK: .8, rock: ['#7c3f26', '#c88452'], lamp: '#ffb45a', grade: [[.91, .98, 1.13], [1.04, 1, .94], 1], high: 1.0, post: { ev: .98, contrast: 1.1, sat: 1.08, bloom: .7, shafts: .5, ao: 1, vignette: .8 },
   },
   props() {
     const jobs = [], late = (make, use) => jobs.push([make, use]), work = ms => { const t = performance.now(); while (jobs.length && performance.now() - t < ms) { const [make, use] = jobs[0]; if (typeof make === 'function') { jobs.shift(); use(make()); } else { const r = make.next(); if (r.done) { jobs.shift(); use(r.value); } } } }; // heavy shapes are made a slice at a time

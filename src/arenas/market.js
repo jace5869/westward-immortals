@@ -348,7 +348,7 @@ ARENAS.market = {
     clouds: { cover: .4, tall: .8, scale: 1.3, seed: 6, amount: .55, lit: '#6a78b8', shade: '#141c46', drift: .0004 }, fog: ['#1a2358', 30, 190], haze: { color: '#1b2558', sun: '#8a80b0', sunK: .3, density: .0075, start: 14, fall: .02, max: .8, tight: 8 },
     ground: { base: 'cobble', tint: '#434956', second: 'pave', secondTint: '#3a3f4c', secondK: .22, wear: 'litter', wearTint: '#7c2a1e', road: 'slabs', roadTint: '#535865', roadScale: 1.2, roadRough: .8, joint: 1, jointTint: '#4b4e58', fuzz: .5, wet: .34, team: .12, slopeTint: '#4a4a52', bounce: '#5a3420', hole: 24, paint: false, edge: { h: (x, z) => MKT.land(x, z), margin: 38, reach: 37 } },
     below: { kind: 'none' }, far: false, rock: ['#1c1a2a', '#6a5650'], lamp: '#ff9e48', grime: { tint: '#1c1a20', k: .45 }, wind: [.7, .4, .8], light: { fill: '#ffe4c4' }, softbox: 2,
-    post: { ev: 1.12, contrast: 1.06, sat: 1.06, bloom: .8, shafts: .12, ao: 1, vignette: .9 }, grade: [[.95, .98, 1.09], [1.04, 1, .95], 1],
+    high: 1.4, post: { ev: 1.12, contrast: 1.06, sat: 1.06, bloom: .8, shafts: .12, ao: 1, vignette: .9 }, grade: [[.95, .98, 1.09], [1.04, 1, .95], 1],
   },
   props() {
     const W = this, low = W.low, L = low ? 1 : 2, rnd = W.rnd, kit = KIT.mat(), PI = Math.PI, H9 = PI / 2, sway = KIT.mat({ sway: .05 }), glass = MKT.mirrorM(0), pool = MKT.mirrorM(MKT.WATER), folk = [[], [], [], [], []], cats = [], signs = [], steam = W.steam = [], lamps = [], cords = new Geo(), J = (a, b, t) => a + (b - a) * t;

@@ -185,7 +185,7 @@ ARENAS.hell = {
     at: [-16, 34, -19], sun: ['#c4d6e4', 3.1], hemi: ['#75889a', '#40322c', .82], haze: { color: '#26313a', sun: '#8fa6b4', sunK: .42, tight: 5, density: .0105, start: 14, fall: .024, floor: -1, max: .94 },
     ground: { base: 'pave', tint: '#3a3b40', scale: 1.1, second: 'crack', secondTint: '#2b2b30', secondK: 0, wear: 'dirt', wearTint: '#2c211e', road: 'slabs', roadTint: '#5b5a56', roadScale: 1.05, roadRough: 1.1, baseRough: 2.4, slope: 'rock', slopeTint: '#38383b', joint: .35, jointTint: '#1f1c1b', wet: .1, team: .12, fuzz: .3, bounce: '#3a3a3a', paint: false, edge: { h: () => -3.9, margin: 5, reach: 1.9 } },
     cover: { tex: 'snow', tint: '#7f7c76', k: .32, soft: .35 }, grime: { tint: '#141417', k: .45 }, wind: [.4, .25, .7], below: { kind: 'none' }, far: false, rock: ['#17181b', '#55565a'], lamp: '#ffb060', fire: ['#ffd9a0', '#ff8a3a', '#ff9a4a', '#d8481a'],
-    post: { ev: 1.18, contrast: 1.08, sat: .96, bloom: .95, shafts: .7, ao: 1, vignette: 1.05 }, grade: [[.95, 1, 1.06], [1.04, 1, .95], 1],
+    high: 1.35, post: { ev: 1.18, contrast: 1.08, sat: .96, bloom: .95, shafts: .7, ao: 1, vignette: 1.05 }, grade: [[.95, 1, 1.06], [1.04, 1, .95], 1],
   },
   props() {
     const low = this.low, rnd = this.rnd, Y0 = HELL_BASE, bone = '#a9a294', bone2 = '#7f7a70', red = '#5e1f18', bronze = '#6a5232', pic = hellPictures(low), flames = [], K = KIT.mat(), T = KIT.mat({ tri: 1 });

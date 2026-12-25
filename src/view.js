@@ -2,8 +2,9 @@
    VIEW — the camera behind the hero's shoulder, what thins out in
    front of it, aiming through it, and the hands that steer it.
    ============================================================ */
-const OPT = Object.assign({ cam: 'shoulder', look: 1, aim: 1, calm: null }, store.get('opt', {}));
-const shoulder = () => OPT.cam !== 'over';
+const OPT = Object.assign({ cam: 'high', far: 1, look: 1, aim: 1, calm: null }, store.get('opt', {}));
+if (!OPT.v) { OPT.v = 2; OPT.cam = 'high'; } // from 25 Dec on everyone starts with the high camera
+const shoulder = () => OPT.cam === 'shoulder';
 const MOTION = matchMedia('(prefers-reduced-motion:reduce)');
 function setCalm() { CALM = OPT.calm ?? MOTION.matches; document.documentElement.classList.toggle('calm', CALM); }
 setCalm(); MOTION.addEventListener?.('change', setCalm);
@@ -13,20 +14,26 @@ function setOpt(k, v) { OPT[k] = v; store.set('opt', OPT); if (k === 'calm') set
    lens. It lives in Three's clipping chunk, so every built-in material has it, whoever made it. WF and WG are in fx.js. */
 {
   const n = cam.near, f = cam.far, C = THREE.ShaderChunk, on = '#if !defined(DEPTH_PACKING)&&!defined(DISTANCE)&&!defined(WI_SOLID)\n';
-  C.clipping_planes_pars_fragment += `\n${on}uniform vec4 wiF,wiG,wiH;\n#endif\n`;
+  C.clipping_planes_pars_fragment += `\n${on}uniform vec4 wiF,wiG,wiH,wiR;\n#endif\n`;
   C.clipping_planes_fragment = `${on}{float wd=${(n * f).toFixed(4)}/(${f.toFixed(4)}-gl_FragCoord.z*${(f - n).toFixed(4)}),wa=smoothstep(.45,2.1,wd);
     if(wiF.w>0.&&wd<wiF.w){vec2 q=(gl_FragCoord.xy-wiF.xy)/wiF.z;float b=1.-smoothstep(.5,1.,length(q*vec2(1.15,.8)));b*=smoothstep(0.,.8,wiF.w-wd);
       vec2 r=(gl_FragCoord.xy/wiG.zw*2.-1.)*wiG.xy;float y=cameraPosition.y+dot(viewMatrix[1].xyz,vec3(r*wd,-wd));wa*=1.-.94*b*smoothstep(.25,.8,y);}
+    #ifdef WI_SCN
+    if(wiR.w>0.){vec3 v=vec3((gl_FragCoord.xy/wiG.zw*2.-1.)*wiG.xy*wd,-wd),d=vec3(dot(viewMatrix[0].xyz,v),dot(viewMatrix[1].xyz,v),dot(viewMatrix[2].xyz,v));float y=cameraPosition.y+d.y;if(y>2.){vec2 g=cameraPosition.xz+d.xz*cameraPosition.y/max(.01,-d.y);wa*=1.-wiR.w*smoothstep(2.1,3.2,y)*(1.-smoothstep(wiR.z*.66,wiR.z,min(distance(g,wiR.xy),distance(cameraPosition.xz+d.xz,wiR.xy)*1.2)));}}
+    #endif
     #ifdef WI_BLD
-    if(wiH.w>0.){vec3 v=vec3((gl_FragCoord.xy/wiG.zw*2.-1.)*wiG.xy*wd,-wd),p=cameraPosition+vec3(dot(viewMatrix[0].xyz,v),dot(viewMatrix[1].xyz,v),dot(viewMatrix[2].xyz,v));if(distance(p.xz,wiH.xy)<wiH.z)wa*=1.-wiH.w*(wiF.w>0.&&wd<wiF.w?1.:smoothstep(.2,.75,p.y));}
+    if(wiH.w>0.){vec3 v=vec3((gl_FragCoord.xy/wiG.zw*2.-1.)*wiG.xy*wd,-wd),p=cameraPosition+vec3(dot(viewMatrix[0].xyz,v),dot(viewMatrix[1].xyz,v),dot(viewMatrix[2].xyz,v));if(distance(p.xz,wiH.xy)<wiH.z)wa*=1.-wiH.w*(wiF.w>0.&&wd<wiF.w?1.:wiR.w>0.?smoothstep(.95,1.25,p.y):smoothstep(.2,.75,p.y));}
     #endif
     if(wa<.995&&wa<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}\n#endif\n` + C.clipping_planes_fragment;
-  for (const k of ['basic', 'lambert', 'phong', 'toon', 'standard', 'physical', 'matcap']) Object.assign(THREE.ShaderLib[k].uniforms, { wiF: { value: WF }, wiG: { value: WG }, wiH: { value: WH } });
+  for (const k of ['basic', 'lambert', 'phong', 'toon', 'standard', 'physical', 'matcap']) Object.assign(THREE.ShaderLib[k].uniforms, { wiF: { value: WF }, wiG: { value: WG }, wiH: { value: WH }, wiR: { value: WR } });
 }
 /* after an arena loads: the ground and the far scenery never need the window, and phones draw them faster without it */
-function viewMap() {
-  mini.id = null; const small = new Set(), big = new Set(); world.G.traverse(o => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const far = !o.isInstancedMesh && g.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 30; for (const m of [].concat(o.material)) if (m && !m.isShaderMaterial) (far ? big : small).add(m); });
-  for (const m of big) if (!small.has(m) && !m.userData.keep) (m.defines ||= {}).WI_SOLID = ''; // a material shared with near things keeps the window
+let viewN = 0; // pieces seen so far: some arenas add more during the first seconds
+function viewMap() { mini.id = null; viewLate(); }
+function viewLate() {
+  viewN = world.G.children.length; const small = new Set(), big = new Set(), high = new Set(); world.G.traverse(o => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); const far = !o.isInstancedMesh && g.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 30; for (const m of [].concat(o.material)) if (m && !m.isShaderMaterial) { (far ? big : small).add(m); if (!far || g.boundingBox.max.y > 4.5) high.add(m); } });
+  for (const m of big) if (!small.has(m) && !m.userData.keep && !high.has(m)) (m.defines ||= {}).WI_SOLID = ''; // a material shared with near things keeps the window
+  for (const m of high) if (!(m.defines && ('WI_SOLID' in m.defines || 'WI_SCN' in m.defines))) { (m.defines ||= {}).WI_SCN = ''; m.needsUpdate = true; } // scenery opens up round the hero under the high camera; fighters never do
 }
 
 
@@ -37,7 +44,7 @@ const headTo = (a, b) => { const w = steer(a.x, a.z, b.x, b.z); return Math.atan
 const LENS = { wide: { fov: 54, d: 6.5, side: 1.2, up: .3, rise: .5 }, tall: { fov: 62, d: 7.6, side: .95, up: .35, rise: 1.3 } }, PITCH = .19, LEAD = 2.8;
 /* yaw, pitch: where the player looks. idle: seconds since a hand turned it. p, f: the steady lens position and direction that aiming uses.
    lock: the foe being fought. hot: the foe under the reticle. U: the ultimate being shown. land: seconds left of the swing in behind the hero. */
-const eye = { yaw: Math.PI, pitch: PITCH, idle: 9, spd: 0, y: 0, g: 1, close: 0, ult: 0, lift: 0, down: 0, pull: 1, fov: 54, step: 0, p: V3(0, 3, 50), f: V3(0, 0, -1), t: 12, lock: null, hot: null, keep: 0, U: null, land: 0, L: null, lx: 0, lz: 0, side: 1.2, held: 0, drift: 0 };
+const eye = { yaw: Math.PI, pitch: PITCH, idle: 9, reach: [30, 14, 34], dome: 9, uz: 0, spd: 0, y: 0, g: 1, close: 0, ult: 0, lift: 0, down: 0, pull: 1, fov: 54, step: 0, p: V3(0, 3, 50), f: V3(0, 0, -1), t: 12, lock: null, hot: null, keep: 0, U: null, land: 0, L: null, lx: 0, lz: 0, side: 1.2, held: 0, drift: 0 };
 const ev1 = V3(), ev2 = V3(), ev3 = V3(), ev4 = V3();
 const isTeam = (u) => u.kind === 'tower' || u.kind === 'core', isBig = (u) => u.kind === 'hero' || u.kind === 'boss';
 const tallOf = (u) => u.kind === 'hero' || u.kind === 'pet' ? 2.2 * (u.scale || 1) : u.kind === 'tower' ? 4.6 : u.kind === 'core' ? 9 : u.kind === 'boss' ? BOSSES[u.boss]?.h || 4.6 : u.big ? 2 : 1.2;
@@ -52,7 +59,7 @@ function lookBy(dx, dy, k) { eye.yaw -= dx * k * OPT.look; eye.pitch = clamp(eye
 
 /* too far away or behind the lens: not worth drawing */
 function offCam(x, z) {
-  if (intro || camFocus) return false; if (!shoulder()) return Math.abs(z - camP.z + 3) > 20 || Math.abs(x - camP.x) > 32;
+  if (intro || camFocus) return false; if (!shoulder()) { const r = eye.reach; return z - camP.z > r[1] || camP.z - z > r[0] || Math.abs(x - camP.x) > r[2]; }
   const s = Math.sin(eye.yaw), c = Math.cos(eye.yaw), dx = x - cam.position.x, dz = z - cam.position.z, f = dx * s + dz * c;
   return f < -2.5 || f > (LOW ? 46 : 78) || Math.abs(dz * s - dx * c) > Math.max(0, f) * Math.tan(cam.fov * Math.PI / 360) * W / HH + 5;
 }
@@ -111,8 +118,8 @@ const veil = { u: null, k: 0 };
 function showAll() { for (const q of views.values()) if (q.b && q.b.fxg) q.b.fxg.visible = true; }
 function inTheWay() { // your own pagoda when it hides the field; any building the line from the hero to the lens runs through
   if (camFocus || intro) return null; const P = sim.player, S = shoulder(), c = cam.position; let best = null, bd = 1e9; for (const u of sim.structs) {
-    if (u.dead) continue; const home = u.kind === 'core' && u.team === P.team, dx = u.x - camP.x, dz = u.z - camP.z, l = Math.hypot(dx, dz); let on = false; if (!S) on = home && l < 14; else if (l < 14) {
-      const r = u.kind === 'core' ? 4 : 1.8, ex = c.x - camP.x, ez = c.z - camP.z, k = clamp((dx * ex + dz * ez) / (ex * ex + ez * ez || 1), 0, 1); on = Math.hypot(dx - ex * k, dz - ez * k) < r + (u === veil.u ? .9 : .4) || home && Math.abs(angDiff(Math.atan2(dx, dz), eye.yaw)) < (u === veil.u ? 1.1 : .9); }
+    if (u.dead) continue; const home = u.kind === 'core' && u.team === P.team, dx = u.x - camP.x, dz = u.z - camP.z, l = Math.hypot(dx, dz); let on = !S && home && l < 14; if (!on && l < 16) {
+      const r = u.kind === 'core' ? 4 : 1.8, ex = c.x - camP.x, ez = c.z - camP.z, k = clamp((dx * ex + dz * ez) / (ex * ex + ez * ez || 1), 0, 1); on = Math.hypot(dx - ex * k, dz - ez * k) < r + (u === veil.u ? .9 : .4) || S && home && Math.abs(angDiff(Math.atan2(dx, dz), eye.yaw)) < (u === veil.u ? 1.1 : .9); }
     if (on && l < bd) { bd = l; best = u; } } return best;
 }
 function thinOut(dt) {
@@ -121,8 +128,18 @@ function thinOut(dt) {
 }
 /* what the shader needs to turn a pixel into a place */
 function lensMath() { const th = Math.tan(cam.fov * Math.PI / 360); WG[0] = th * cam.aspect; WG[1] = th; WG[2] = Post.main.width; WG[3] = Post.main.height; return th; }
+/* the high camera: steep, pulled back, always facing the enemy's side, with the hero a little below the middle. OPT.far = the player's distance setting, zoom = the mouse wheel */
+const HIGH = { wide: { fov: 38, d: 20.5, pitch: .93, ahead: 1.1 }, tall: { fov: 52, d: 27.5, pitch: 1, ahead: .6 } };
 function overCam(dt) {
-  const por = HH > W, P = sim.player, v = views.get(P.id), F = camFocus || { x: v ? v.x : P.x, z: v ? v.z : P.z }, k = 1 - Math.exp(-(camFocus ? 3 : 9) * dt); camP.x += (F.x - camP.x) * k; camP.z += (F.z - camP.z) * k; cam.fov = por ? 56 : 43; cam.updateProjectionMatrix(); const gi = v && P.st.giant > 0 ? 1.18 : 1, z = zoom * (v ? (v.cz = lerp(v.cz || 1, gi, dt * 3)) : 1) * (camFocus ? 1.35 : 1) * (1 + (ultK += ((ultT > 0 ? 1 : 0) - ultK) * Math.min(1, dt * 4)) * .3), h = (por ? 12.4 : 9.2) * z, b = (por ? 9.4 : 9.2) * z; cam.position.set(camP.x, h, camP.z + b); cam.lookAt(camP.x, .7, camP.z - (por ? .4 : 1.6)); const s = CALM ? 0 : Math.min(1.1, fx.shake) ** 1.6 * .5; if (s > .001) { const t = clockT * 38; cam.position.x += Math.sin(t * 1.1) * s; cam.position.y += Math.sin(t * 1.7 + 2) * s * .8; cam.rotation.z += Math.sin(t * 1.3) * s * .025; } world.focus(camP.x, camP.z);
+  const por = HH > W, L = por ? HIGH.tall : HIGH.wide, P = sim.player, v = views.get(P.id), F = { x: v ? v.x : P.x, z: v ? v.z : P.z }, k = 1 - Math.exp(-9 * dt); if (Math.hypot(F.x - camP.x, F.z - camP.z) > 15) camP.set(F.x, 0, F.z); camP.x += (F.x - camP.x) * k; camP.z += (F.z - camP.z) * k;
+  const gi = v && P.st.giant > 0 ? 1.12 : 1, big = v ? (v.cz = lerp(v.cz || 1, gi, dt * 3)) : 1; if (ultT <= 0) eye.U = null; else if (eye.U) eye.uz = 2 + clamp((F.z - eye.U.z) * .3, -2, 2); ultK += ((ultT > 0 ? eye.U ? 1 : .25 : 0) - ultK) * Math.min(1, dt * (ultT > 0 ? 4 : 2.2)); if (eye.land > 0) eye.land -= dt; const come = eye.land > 0 ? 1 - .42 * smooth(eye.land / .85) : 1;
+  const D = L.d * OPT.far * zoom * big * (1 + ultK * .26) * come, pit = (L.pitch - ultK * .15) * (come < 1 ? lerp(.7, 1, (come - .58) / .42) : 1), h = D * Math.sin(pit), b = D * Math.cos(pit), ty = .8; cam.fov = L.fov; cam.updateProjectionMatrix(); const ahead = L.ahead + ultK * eye.uz; cam.position.set(camP.x, ty + h, camP.z - ahead + b); cam.lookAt(camP.x, ty, camP.z - ahead);
+  const s = CALM ? 0 : Math.min(1.1, fx.shake) ** 1.6 * .5; if (s > .001) { const t = clockT * 38; cam.position.x += Math.sin(t * 1.1) * s; cam.position.y += Math.sin(t * 1.7 + 2) * s * .8; cam.rotation.z += Math.sin(t * 1.3) * s * .02; } cam.updateMatrixWorld();
+  const th = lensMath(), top = pit - L.fov * Math.PI / 360, low = pit + L.fov * Math.PI / 360; eye.reach[0] = (h + ty) / Math.tan(Math.max(.2, top)) - b + ahead + 3; eye.reach[1] = b - ahead - (h + ty) / Math.tan(low) + 4; eye.reach[2] = th * cam.aspect * Math.hypot(h, eye.reach[0] + b) + 3; // how far the picture reaches up, down and sideways
+  // whatever hides the ground near the hero opens up from two metres above it; inside a hall the whole roof does
+  const Z = world.K.roof, inn = Z ? 1 - smooth((Math.hypot(F.x - Z[0], F.z - Z[1]) - Z[2]) / 4) : 0; eye.dome += (lerp(por ? 8.5 : 9.5, 30, inn) - eye.dome) * Math.min(1, dt * 3); WR[0] = F.x; WR[1] = F.z - .8; WR[2] = eye.dome; WR[3] = 1;
+  ev3.set(F.x, .9, F.z).project(cam); Post.high(ev3.x * .5 + .5, ev3.y * .5 + .5, world.K.high || 1);
+  world.focus(camP.x, camP.z - 2);
 }
 /* the last blow: stand back from the falling pagoda and drift round it */
 function endCam(dt) { const F = camFocus, L = MAP.lanes[0], e = F.z < 0 ? L[L.length - 14] : L[13]; F.a ??= Math.atan2(e[0] - F.x, e[1] - F.z) - .28; F.t = (F.t || 0) + dt; const a = F.a + (CALM ? .2 : F.t * .09), R = HH > W ? 24 : 15.5, x = F.x + Math.sin(a) * R, z = F.z + Math.cos(a) * R; cam.fov = 48; cam.updateProjectionMatrix(); cam.position.set(x, Math.max(4.6, groundH(x, z) + 1.5), z); const s = CALM ? 0 : Math.min(1.1, fx.shake) ** 1.6 * .35, t = clockT * 38; cam.position.x += Math.sin(t * 1.1) * s; cam.position.y += Math.sin(t * 1.7 + 2) * s; cam.lookAt(F.x, 4.6, F.z); camP.set(F.x, 0, F.z); world.focus(F.x, F.z + 3); }
@@ -131,8 +148,8 @@ function menuCam(dt) {
   if (por) { cam.position.set(m.x + o * .6, 1.55, m.z + 6.3); cam.lookAt(m.x, lerp(.84, .42, menuK), m.z); } else { const d = flat ? 6.7 : 6.1, hw = Math.tan(cam.fov * Math.PI / 360) * d * W / HH; cam.position.set(m.x + o * .8, 1.75, m.z + d); cam.lookAt(m.x - hw * lerp(flat ? .04 : .16, -.18, menuK), flat ? lerp(.78, 1.15, menuK) : 1.2, m.z); } world.focus(m.x, m.z); // on a short wide screen the feet stand above the bottom row
 }
 function camera(dt) {
-  WF[3] = WH[3] = 0; if (intro && !CALM && introCam()) return showAll(); if (state === 'menu' || !sim) return menuCam(dt); thinOut(dt);
-  if (!shoulder()) { overCam(dt); lensMath(); } else if (camFocus) endCam(dt); else shoulderCam(dt);
+  WF[3] = WH[3] = WR[3] = 0; Post.high(); if (intro && !CALM && introCam()) return showAll(); if (state === 'menu' || !sim) return menuCam(dt); if (world.G.children.length !== viewN) viewLate(); thinOut(dt);
+  if (camFocus) endCam(dt); else if (!shoulder()) overCam(dt); else shoulderCam(dt);
 }
 
 /* ---------- battle intro: sweep in from the enemy's gate, a close-up on each drum hit, then swing in behind the hero ---------- */
@@ -147,7 +164,7 @@ function runIntro(raw) {
   const I = intro; if (!I.hits) { I.t += raw; if (I.t < 0) return; I.t = 0; I.hits = Snd.sting(1); } else I.t = Snd.stingAt != null && Snd.ctx.state === 'running' ? Snd.ctx.currentTime - Snd.stingAt : I.t + raw;
   let i = -1; I.hits.forEach((h, k) => { if (I.t >= h) i = k; }); if (i === I.i) return; I.i = i; if (i < 0) return; hitFx = 1; fx.kick(i === 3 ? 1.1 : .5);
   if (i < 3) { const u = I.shots[i]; say(u.D.name, u === sim.player ? 'You' : i === 1 && u === I.shots[0] ? u.D.title : 'Enemy'); return; }
-  const P = sim.player; if (!CALM && shoulder()) { eye.land = .85; eye.L = { r: Math.hypot(cam.position.x - P.x, cam.position.z - P.z), y: cam.position.y, a: Math.atan2(cam.position.x - P.x, cam.position.z - P.z) }; }
+  const P = sim.player; if (!CALM) { eye.land = .85; eye.L = { r: Math.hypot(cam.position.x - P.x, cam.position.z - P.z), y: cam.position.y, a: Math.atan2(cam.position.x - P.x, cam.position.z - P.z) }; }
   intro = null; $('game').classList.remove('intro'); { const C = sim.structs.find(u => u.kind === 'core' && u.team === P.team); veil.u = C; veil.k = dist(C, P) < 13 ? 1 : 0; } fx.impact(P.x, P.z, 4.5, P.D.col, '#ffb04a', { shake: 1.1, rocks: 26 }); if (!shoulder()) fx.pillar(P.x, P.z, 1.6, 12, fx.col(P.D.col, 1.8), fx.col('#ffb04a', 1.2), .9); say('Battle!'); coachStart(); grab();
 }
 function introCam() { // low, close and pushing in
@@ -231,7 +248,7 @@ addEventListener('pointermove', e => {
 document.addEventListener('pointerleave', () => { if (!inp.locked) inp.steer = false; }); document.addEventListener('mouseleave', () => { if (!inp.locked) inp.steer = false; });
 /* a quick tap on a foe makes it the target for a while */
 function tapFoe(x, y) { let b = null, bs = 60; for (const e of sim.units) { if (e.dead || e.sleep || e.team === sim.player.team || sim.unseen(e) || !sim.attackable(e) || dist(e, sim.player) > 20) continue; const s = proj(e.x, tallOf(e) * .55, e.z); if (!s) continue; const d = Math.hypot(s[0] - x, s[1] - y); if (d < bs) { bs = d; b = e; } } if (b) { eye.lock = b; eye.keep = 6; Snd.play('ui', .5); } }
-const up = e => { if (e.pointerType === 'mouse') { if (e.button === 0) inp.atk = false; if (e.button === 2) inp.rmb = false; } const k = inp.look; if (k && k.id === e.pointerId) { inp.look = null; if (sim && state === 'play' && e.type === 'pointerup' && performance.now() - k.t < 260 && Math.hypot(e.clientX - k.x0, e.clientY - k.y0) < 12) tapFoe(e.clientX, e.clientY); } if (inp.stick && inp.stick.id === e.pointerId) { inp.stick = null; $('stick').style.display = 'none'; } }; addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('wheel', e => { if (state === 'play') zoom = clamp(zoom * (e.deltaY > 0 ? 1.07 : .93), .72, 1.35); }, { passive: true });
+const up = e => { if (e.pointerType === 'mouse') { if (e.button === 0) inp.atk = false; if (e.button === 2) inp.rmb = false; } const k = inp.look; if (k && k.id === e.pointerId) { inp.look = null; if (sim && state === 'play' && e.type === 'pointerup' && performance.now() - k.t < 260 && Math.hypot(e.clientX - k.x0, e.clientY - k.y0) < 12) tapFoe(e.clientX, e.clientY); } if (inp.stick && inp.stick.id === e.pointerId) { inp.stick = null; $('stick').style.display = 'none'; } }; addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('wheel', e => { if (state === 'play') zoom = clamp(zoom * (e.deltaY > 0 ? 1.07 : .93), .6, 1.5); }, { passive: true });
 const letGo = new Set(); function dropInput() { want = null; inp.keys = {}; inp.atk = inp.tatk = inp.dodge = inp.rmb = false; inp.aim = inp.stick = inp.look = inp.go = null; $('stick').style.display = 'none'; document.querySelectorAll('#abs .hold').forEach(b => b.classList.remove('hold')); for (const f of letGo) f(); }
 /* an ability button: tap to aim by itself, or drag. Up on the screen is always ahead of the camera. */
 function bindAbility(b, i) { let st = null; letGo.add(() => { st = null; b.classList.remove('hold'); }); b.onpointerdown = e => { if (paused || !sim) return; e.preventDefault(); e.stopPropagation(); Snd.start(); if (e.pointerType === 'mouse') { press(i); return; } setTouch(true); b.setPointerCapture(e.pointerId); st = { x: e.clientX, y: e.clientY }; b.classList.add('hold'); }; b.onpointermove = e => { if (!st) return; const dx = e.clientX - st.x, dy = e.clientY - st.y, l = Math.hypot(dx, dy); inp.aim = l > 14 ? { i, a: Math.atan2(dx, -dy), k: clamp((l - 10) / 70, .15, 1) } : null; }; b.onpointerup = () => { if (!st) return; st = null; b.classList.remove('hold'); const a = inp.aim; inp.aim = null; press(i, a && a.i === i ? a : null); }; b.onpointercancel = () => { st = null; inp.aim = null; b.classList.remove('hold'); }; }

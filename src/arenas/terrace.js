@@ -5,7 +5,7 @@ ARENAS.terrace = {
     haze: { color: '#dfb88f', sun: '#ff9a4c', sunK: .5, density: .0056, start: 14, fall: .035, floor: -6, max: .94, tight: 5 },
     ground: { base: 'grass', tint: '#5f6e33', second: 'moss', secondTint: '#6d7434', secondK: .5, wear: 'dirt', wearTint: '#8a6f4e', road: 'slabs', roadTint: '#ab9b83', joint: .75, jointTint: '#5c6a30', slope: 'rock', slopeTint: '#8a7966', wet: 0, team: .14, bounce: '#6f6038', edge: { kind: 'cliff', verge: 3.2, drop: 34, lip: .5, steep: 6, gap: 22 } },
     below: { kind: 'sea', y: -15, amp: 9, lit: '#ffdcb4', shade: '#8f8fb0' }, cover: { tex: 'moss', tint: '#66702f', k: .34, soft: .4 }, grime: { tint: '#4a4a2a', k: .5 }, wind: [.8, .5, 1], far: false,
-    rock: ['#5a5042', '#8d8068'], deep: [['#8f8fb0', '#ffdcb4'], ['#8c4d4d', '#ffa880']], lamp: '#ffae5a', grade: [[.97, .99, 1.05], [1.03, 1, .96], 1], post: { ev: 1.02, contrast: 1.05, sat: 1.04, bloom: .75, shafts: .6, ao: 1, vignette: .8 } },
+    rock: ['#5a5042', '#8d8068'], deep: [['#8f8fb0', '#ffdcb4'], ['#8c4d4d', '#ffa880']], lamp: '#ffae5a', grade: [[.97, .99, 1.05], [1.03, 1, .96], 1], high: 1.05, post: { ev: 1.02, contrast: 1.05, sat: 1.04, bloom: .75, shafts: .6, ao: 1, vignette: .8 } },
   props() {
     const rnd = this.rnd, low = this.low, E = MAP.end, stone = '#c2b69e', tri = KIT.mat({ tri: 1 }), away = (x, z, d) => ends.some(p => Math.hypot(p[0] - x, p[1] - z) < d);
     // two ways off the mountain: a stone bridge to the pilgrims' pavilion, a rope bridge from the crane's eyrie to the bell pagoda

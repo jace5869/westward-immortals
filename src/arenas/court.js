@@ -7,7 +7,7 @@ ARENAS.court = {
     ground: { base: 'pave', tint: '#cbc4b6', second: 'marble', secondTint: '#ece9e2', secondK: 0, wear: 'metal', wearTint: '#d9a53e', wearScale: 1.4, road: 'pave', roadTint: '#4d8c79', roadScale: .62, joint: 1, jointTint: '#c99a3c', slope: 'brick', slopeTint: '#cfc8ba', slopeScale: 1.5, team: .1, bounce: '#e8e6e0', fuzz: .1, pathW: 8.4,
       edge: { h: (x, z, d) => d < .95 ? 0 : -Math.min(11, (d - .95) * 16), reach: 2.4, margin: 6 } },
     below: { kind: 'sea', y: -6.5, amp: 5, lit: '#ffffff', shade: '#a3b8dc' }, grime: { tint: '#b8a888', k: .12 }, wind: [.8, .4, .9], far: false,
-    rock: ['#9aa4b4', '#e6e4de'], deep: [['#a9c0e2', '#ffffff'], ['#c88aa0', '#ffe0c0']], lamp: '#ffd76a', grade: [[.97, .99, 1.04], [1.02, 1, .97], 1], post: { ev: .98, contrast: 1.08, sat: 1.05, bloom: .7, shafts: .35, ao: 1, vignette: .6 } },
+    rock: ['#9aa4b4', '#e6e4de'], deep: [['#a9c0e2', '#ffffff'], ['#c88aa0', '#ffe0c0']], lamp: '#ffd76a', grade: [[.97, .99, 1.04], [1.02, 1, .97], 1], high: 0.92, post: { ev: .98, contrast: 1.08, sat: 1.05, bloom: .7, shafts: .35, ao: 1, vignette: .6 } },
   props() {
     const rnd = this.rnd, low = this.low, E = MAP.end, jade = '#d9d3c6', gold = '#e2ad42', tri = KIT.mat({ tri: 1 });
     // gold inlaid along the avenue and round every court
