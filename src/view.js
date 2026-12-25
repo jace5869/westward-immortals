@@ -111,6 +111,13 @@ function camera(dt) {
   if (!shoulder()) overCam(dt); else if (camFocus) endCam(dt); else shoulderCam(dt);
 }
 
+/* ---------- the arena boss: BOSSES.<id>.build gives the model, the match gives the unit ---------- */
+function bossView(v, u) { const D = BOSSES[u.boss] || Object.values(BOSSES)[0]; v.bm = D ? D.build(LOW) : { root: new THREE.Group(), mats: [], update() { } }; v.bm.root.position.set(u.x, 0, u.z); scene.add(v.bm.root); }
+function bossStep(v, dt, al) {
+  const u = v.u, b = v.bm, r = b.root; v.x = lerp(u.px ?? u.x, u.x, al); v.z = lerp(u.pz ?? u.z, u.z, al); v.dir += angDiff(u.dir, v.dir) * Math.min(1, dt * 9); v.dt = u.dead ? (v.dt || 0) + dt : 0; v.flash = Math.max(0, v.flash - dt * 2.4); r.position.set(v.x, u.dead ? 0 : u.y || 0, v.z); r.rotation.y = v.dir; r.visible = !offCam(v.x, v.z) && v.dt < 2; if (!r.visible) return;
+  for (const m of b.mats || []) { const U = m.userData && m.userData.U; if (U && U.uFlash) { U.uFlash.value = Math.min(.26, v.flash); U.uDis.value = clamp((v.dt - .6) / 1.3, 0, 1); } } b.update(dt, u);
+}
+
 /* ---------- battle intro: sweep in from the enemy's gate, a close-up on each drum hit, then swing in behind the hero ---------- */
 let intro = null;
 function startIntro() {
@@ -151,7 +158,7 @@ function pickLock(dt) {
   const P = sim.player; eye.keep -= dt; if (P.dead) { eye.lock = eye.hot = null; return; } const reach = (P.D.range + (P.D.lunge || 0)) * (P.st.giant > 0 ? 1.5 : 1);
   if (!inp.touch && inp.mouse && shoulder()) { const q = eye.hot = sight().u; if (q) { eye.lock = q; eye.keep = .3; } else if (eye.keep < 0 || eye.lock && eye.lock.dead) eye.lock = null; return; }
   if (eye.keep > 0 && eye.lock && !eye.lock.dead && dist(eye.lock, P) < 20) return; const yaw = shoulder() && !sim.o.auto ? eye.yaw : null, R = Math.max(11, reach + 2.5); let b = null, bs = 1e9;
-  for (const e of sim.units) { if (e.dead || e.team === P.team || sim.unseen(e) || !sim.attackable(e)) continue; const d = dist(e, P) - e.r; if (d > R) continue; const a = yaw == null ? 0 : Math.abs(angDiff(bearing(P, e), yaw)); if (a > 1.3 && d > 3) continue; const s = d + a * 5 + (isBig(e) ? -4 : isTeam(e) ? 1 : 1.5) - (e === eye.lock ? 2.5 : 0); if (s < bs) { bs = s; b = e; } }
+  for (const e of sim.units) { if (e.dead || e.team === P.team || sim.unseen(e) || !sim.attackable(e)) continue; const d = dist(e, P) - e.r; if (d > R) continue; if (e.kind === 'boss' && e.team > 1 && e.hp >= e.max && d > reach) continue; const a = yaw == null ? 0 : Math.abs(angDiff(bearing(P, e), yaw)); if (a > 1.3 && d > 3) continue; const s = d + a * 5 + (isBig(e) ? -4 : isTeam(e) ? 1 : 1.5) - (e === eye.lock ? 2.5 : 0); if (s < bs) { bs = s; b = e; } }
   eye.lock = b;
 }
 /* where ability i goes: A = a drag from its button { a: angle on screen, k: 0..1 of its range }. The guide on the ground and the cast both ask here. */
