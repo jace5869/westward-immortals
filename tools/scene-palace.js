@@ -6,7 +6,7 @@ module.exports = async (p, o) => {
   const r = await p.evaluate(async ([m, o]) => {
     quiet(); sel.map = m; sel.hero = o.hero || 'wukong'; sel.mode = o.fight ? 3 : 0; sel.diff = 1; state = 'menu'; clearMatch(); if (o.js) (0, eval)(o.js); const t = performance.now(); loadMap(m); const ms = performance.now() - t; await startMatch(); Snd.on = false; intro = null; $('game').classList.remove('intro');
     if (o.fight) { sim.o.auto = true; for (let k = 0; k < o.fight * 30 && !sim.over; k++) step(1 / 30); } else for (let k = 0; k < 12; k++) step(1 / 30);
-    for (let i = 0; i < 80 && (KIT.tex.q.length || world.cloudK < 12 || world.stale); i++) world.tick(); for (const q of ['game', 'cut', 'load']) $(q).style.display = 'none'; hud.style.display = 'none'; { const c = Object.values(world.towers).find(T => T.u.kind === 'core' && T.u.team === 0); if (c && !o.core) c.G.visible = false; } overlay = () => { }; you.visible = false;
+    for (let i = 0; i < 120 && (world.jobs?.length || KIT.tex.q.length || world.cloudK < 12 || world.stale); i++) world.tick(); for (const q of ['game', 'cut', 'load']) $(q).style.display = 'none'; hud.style.display = 'none'; { const c = Object.values(world.towers).find(T => T.u.kind === 'core' && T.u.team === 0); if (c && !o.core) c.G.visible = false; } overlay = () => { }; you.visible = false;
     if (o.t) { world.t = o.t; } if (o.bare) { for (const v of views.values()) { v.update = () => { }; if (v.root) v.root.visible = false; if (v.rig) v.rig.root.visible = false; } for (const T of Object.values(world.towers)) T.G.visible = false; } return ms;
   }, [m, o]); console.log(m, 'build', r.toFixed(0), 'ms');
   const go = async (n, kind, a) => {
