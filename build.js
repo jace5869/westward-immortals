@@ -3,7 +3,7 @@
 // node build.js unpack   -> writes music/ and models/ as ordinary .mp3, .glb, .json and .png files
 const fs = require('fs'), path = require('path'); process.chdir(__dirname);
 const dir = d => fs.readdirSync('src/' + d).filter(f => f.endsWith('.js')).sort().map(f => d + '/' + f.slice(0, -3)); // whole folders
-const order = ['sim', 'sculpt', 'faces', 'heroes', 'anim', 'models', 'world', ...dir('arenas'), 'fx', ...dir('ults'), 'audio', 'music', 'main'], mode = process.argv[2] || 'playable';
+const order = ['sim', 'sculpt', 'faces', 'heroes', 'anim', 'models', 'world', ...dir('kit'), 'post', ...dir('arenas'), 'fx', ...dir('ults'), 'audio', 'music', 'main'], mode = process.argv[2] || 'playable';
 const read = f => fs.readFileSync(f, 'utf8');
 if (mode === 'unpack') {
   const PACK = {}; for (const f of ['assets.js', 'assets-closeups.js']) if (fs.existsSync(f)) new Function('PACK', read(f).replace(/^window\.PACK[^\n]*\n/, ''))(PACK);

@@ -1,0 +1,110 @@
+/* ============================================================
+   KIT / GROUND — land built from walkD(x, z), the distance to the edge of
+   the walkable ground. Flat at y = 0 inside; outside it becomes a cliff, a
+   shore, hills or a plaza. Surfaces are layered by painted masks, relief,
+   noise and slope.
+   ============================================================ */
+/* one painted channel, 0..1, in world coordinates */
+class Mask {
+  constructor(w, ch) { this.w = w; this.ch = ch; }
+  each(x0, z0, x1, z1, f) { const M = this.w.CT, n = M.nx, m = M.nz, a = Math.max(0, Math.floor((x0 - M.x) / M.w * n)), b = Math.min(n - 1, Math.ceil((x1 - M.x) / M.w * n)), c = Math.max(0, Math.floor((z0 - M.z) / M.h * m)), d = Math.min(m - 1, Math.ceil((z1 - M.z) / M.h * m)); for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { const q = (i + j * n) * 4 + this.ch; M.d[q] = clamp(f(M.x + (i + .5) / n * M.w, M.z + (j + .5) / m * M.h, M.d[q] / 255), 0, 1) * 255; } M.dirty = 1; return this; }
+  /* a road or trail: points [[x, z], ...], full width w, soft edge in metres, strength k (negative rubs out) */
+  line(P, w, soft = .8, k = 1) { const r = w / 2, g = r + soft; for (let s = 0; s < P.length - 1; s++) { const [ax, az] = P[s], [bx, bz] = P[s + 1], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1e-6; this.each(Math.min(ax, bx) - g, Math.min(az, bz) - g, Math.max(ax, bx) + g, Math.max(az, bz) + g, (x, z, v) => { const t = clamp(((x - ax) * dx + (z - az) * dz) / L, 0, 1), e = Math.hypot(x - ax - dx * t, z - az - dz * t), a = 1 - smooth((e - r + soft * .5) / soft); return k < 0 ? Math.min(v, 1 - a * -k) : Math.max(v, a * k); }); } return this; }
+  disc(x, z, r, soft = .8, k = 1) { return this.line([[x, z], [x + .001, z]], r * 2, soft, k); }
+  ring(x, z, r, w, soft = .4, k = 1) { const g = r + w; return this.each(x - g, z - g, x + g, z + g, (X, Z, v) => { const a = 1 - smooth((Math.abs(Math.hypot(X - x, Z - z) - r) - w / 2 + soft * .5) / soft); return k < 0 ? Math.min(v, 1 + a * k) : Math.max(v, a * k); }); }
+  box(x, z, w, h, soft = .5, k = 1) { return this.each(x - w / 2 - soft, z - h / 2 - soft, x + w / 2 + soft, z + h / 2 + soft, (X, Z, v) => { const a = 1 - smooth((Math.max(Math.abs(X - x) - w / 2, Math.abs(Z - z) - h / 2) + soft * .5) / soft); return k < 0 ? Math.min(v, 1 + a * k) : Math.max(v, a * k); }); }
+  /* anything else: f(x, z, d = distance to the walkable edge, v = what is there now) => 0..1 */
+  fn(f) { const M = this.w.CT; return this.each(M.x, M.z, M.x + M.w, M.z + M.h, (x, z, v) => f(x, z, walkD(x, z), v)); }
+  at(x, z) { const M = this.w.CT, i = clamp((x - M.x) / M.w * M.nx | 0, 0, M.nx - 1), j = clamp((z - M.z) / M.h * M.nz | 0, 0, M.nz - 1); return M.d[(i + j * M.nx) * 4 + this.ch] / 255; }
+}
+/* land beyond the walkable edge. look.ground.edge = { kind: 'cliff' | 'shore' | 'rise' | 'flat', verge, drop, h(x, z, d, n, m) } */
+const EDGE = {
+  old: (d, n, m) => { let h = smooth((d - .4) / 3) * (.5 + n * 1.7) + m * .3 * smooth(d - .4); const e = d - 7 - n * 6; if (e > 0) h -= Math.pow(e, 1.7) * (.8 + m); return h; },
+  cliff: (d, n, m, E) => { const v = (E.verge ?? 3) * (.55 + n * .9); let h = smooth((d - .5) / 2.5) * (E.lip ?? .5) * (n * 1.4 - .2) + m * .16 * smooth(d - .6); const e = d - v; if (e > 0) { const s = E.steep ?? 5, t = e * s, L = 5.5, k = t / L; h -= (Math.floor(k) + smooth((k % 1) * 1.7)) * L * .8 + t * .2 + n * 1.5 * smooth(e); } return Math.max(h, -(E.drop ?? 40)); },
+  shore: (d, n, m, E) => { const v = E.verge ?? 1.2; return -smooth((d - v - n * 1.6) / (E.span ?? 7)) * (E.drop ?? 3.2) + (m - .5) * .22 * smooth(d - .5); },
+  rise: (d, n, m, E) => { const v = (E.verge ?? 1.5) * (.6 + n * .8), e = Math.max(0, d - v); return smooth(e / (E.span ?? 16)) * (E.up ?? 9) * (.35 + n * 1.1) + smooth(e / 3) * m * .7 + (E.drift ?? 0) * smooth((d - .3) / 2) * n; },
+  flat: () => 0,
+};
+function edgeDist(x, z) { return Math.max(Math.abs(x) - halfWidth(clamp(z, -MAP.end, MAP.end)), Math.abs(z) - MAP.end - 1); }
+function groundH(x, z) { const d = walkD(x, z); if (d < .4) return 0; const K = ARENAS[MAP.id].look, G = K.ground, E = G && G.edge || {}, n = noise3(x * .16, 1, z * .16), m = noise3(x * .5, 4, z * .5); return E.h ? E.h(x, z, d, n, m) : EDGE[E.kind || (G ? 'cliff' : 'old')](d, n, m, E); }
+/* what an arena without its own ground recipe gets, read from its old colours */
+const oldGround = (K) => {
+  const t = K.turf, G = H(K.grass[0]), v = K.slab.map((c, i) => Math.pow(c / 255 * K.slabTint[i], 2.2) * 1.25), g = K.grass[1].map(H).reduce((a, b) => a.map((q, i) => q + b[i] / K.grass[1].length), [0, 0, 0]);
+  return { base: t === 'sand' ? 'sand' : t === 'snow' ? 'snow' : t === 'stone' ? 'crack' : 'grass', tint: g.map((q, i) => (q + G[i]) / 2 * (t === 'snow' ? 1.15 : 1)), second: t === 'snow' ? 'snow' : t === 'sand' ? 'dirt' : t ? 'dirt' : 'moss', secondTint: t ? G.map(q => q * .9) : g.map(q => q * .8), secondK: t === 'snow' ? 0 : .38, wear: t === 'snow' ? 'snow' : 'dirt', wearTint: K.rock[1], road: 'slabs', roadTint: v, slope: 'rock', slopeTint: K.rock[1], joint: t ? 0 : .5, rough: K.rough, special: K.ice ? 'ice' : MAP.gim === 'current' ? 'current' : null, caus: K.caus, line: K.line * .55, team: .35 };
+};
+Object.assign(World.prototype, {
+  /* the box around the walkable ground, and the places the rules use */
+  bounds() { const B = this.B = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (let z = -170; z <= 170; z += 2) for (let x = -170; x <= 170; x += 2) if (walkD(x, z) < 0) { B.x0 = Math.min(B.x0, x - 2); B.x1 = Math.max(B.x1, x + 2); B.z0 = Math.min(B.z0, z - 2); B.z1 = Math.max(B.z1, z + 2); } const n = v => typeof v === 'number', S = this.spotsKept = []; if (n(MAP.core)) for (const s of [-1, 1]) S.push([0, s * MAP.core, 8.6]); if (n(MAP.peach)) for (const s of [-1, 1]) S.push([s * MAP.peach, 0, 3.2]); for (const L of [MAP.brush, MAP.pads]) if (Array.isArray(L)) for (const b of L) S.push([b.x, b.z, b.r + 1]); if (Array.isArray(MAP.towers)) for (const t of MAP.towers) if (n(t)) S.push([0, t, 3], [0, -t, 3]); },
+  ground() {
+    const K = this.K, B = this.B, R = this.GR = Object.assign({ base: 'grass', tint: '#7a9450', second: 'moss', secondTint: '#6f8a48', secondK: .35, wear: 'dirt', wearTint: '#8a7658', road: 'slabs', roadTint: '#b8ab95', slope: 'rock', slopeTint: '#8d8375', joint: .5, wet: 0, team: .18, special: null }, K.ground || oldGround(K)), E = R.edge || {}, span = E.margin ?? ({ flat: 34, rise: 44, shore: 30 }[E.kind] || 24);
+    { const w = B.x1 - B.x0 + 24, h = B.z1 - B.z0 + 24, q = this.low ? 3.2 : 5.2; this.CT = { x: B.x0 - 12, z: B.z0 - 12, w, h, nx: Math.min(this.low ? 384 : 768, w * q | 0), nz: Math.min(this.low ? 512 : 1024, h * q | 0) }; this.CT.d = new Uint8Array(this.CT.nx * this.CT.nz * 4); this.road = new Mask(this, 0); this.wear = new Mask(this, 1); this.wet = new Mask(this, 2); this.spec = new Mask(this, 3); }
+    if (R.paint !== false) this.roads(); if (!K.ground) this.oldSpecial();
+    // the mesh: 1 m cells, only where there is land
+    const st = this.low ? 1.35 : .9, x0 = B.x0 - span, z0 = B.z0 - span, nx = Math.ceil((B.x1 - B.x0 + span * 2) / st), nz = Math.ceil((B.z1 - B.z0 + span * 2) / st), id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), P = [], D = [], I = [], hd = new Float32Array(id.length); for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) hd[i + j * (nx + 1)] = walkD(x0 + i * st, z0 + j * st); const lim = E.reach ?? (span - 1), vid = (i, j) => { const q = i + j * (nx + 1); if (id[q] < 0) { const x = x0 + i * st, z = z0 + j * st, d = hd[q]; id[q] = P.length / 3; P.push(x, groundH(x, z), z); D.push(d); } return id[q]; };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const q = i + j * (nx + 1); if (Math.min(hd[q], hd[q + 1], hd[q + nx + 1], hd[q + nx + 2]) > lim) continue; const a = vid(i, j), b = vid(i + 1, j), c = vid(i, j + 1), d = vid(i + 1, j + 1); (i + j) & 1 ? I.push(a, c, b, b, c, d) : I.push(a, c, d, a, d, b); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('gd', new THREE.Float32BufferAttribute(D, 1)); g.setIndex(P.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(I), 1) : new THREE.BufferAttribute(new Uint16Array(I), 1)); g.computeVertexNormals();
+    this.floor = new THREE.Mesh(g, this.groundM(R)); this.floor.receiveShadow = true; this.G.add(this.floor); if (E.kind === 'cliff' || E.kind === 'rise') this.floor.castShadow = true; KIT.tex.first([R.base, R.second, R.wear, R.road, R.slope]);
+  },
+  /* the default roads: the lane, the court round each core, the way to the shrines */
+  roads() { const R = this.road, n = v => typeof v === 'number', P = MAP.lanes || MAP.roads; if (Array.isArray(P)) { for (const L of P) { const Q = (L.pts || L.points || L).map(p => Array.isArray(p) ? p : [p.x, p.z]); R.line(Q, L.w || 8, 1.2); } } else if (n(MAP.end)) R.line([[0, -MAP.end - 3], [0, MAP.end + 3]], 8.6, 1.3); for (const [x, z, r] of this.spotsKept) R.disc(x, z, r === 3.2 ? 3 : r, 1.2); if (!P && n(MAP.peach)) R.line([[-MAP.peach, 0], [MAP.peach, 0]], 4, 1.2); this.wear.fn((x, z, d, v) => Math.max(v, this.road.at(x, z) > .02 ? .6 : 0, .55 * (1 - smooth(Math.abs(d + .2) / .9)))); },
+  oldSpecial() { if (this.K.ice) this.spec.fn((x, z, d) => d < 0 ? smooth((9.9 - Math.abs(z)) / 1.2) : 0); if (MAP.gim === 'current') this.spec.fn((x, z) => smooth((Math.abs(x) - 5.2) / 1) * smooth((9.6 - Math.abs(x)) / 1) * smooth((39 - Math.abs(z)) / 5)); },
+  groundM(R) {
+    const low = this.low, K = this.K, v3 = h => ({ value: new THREE.Vector3(...(typeof h === 'string' ? H(h) : h)) }), T = n => KIT.TEX[n] || KIT.TEX.dirt, sc = (n, k) => 1 / (T(n)[1] * (k || 1)), m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.FrontSide }); m.envMapIntensity = 1;
+    const U = this.gU = { ctl: { value: null }, cB: { value: new THREE.Vector4(this.CT.x, this.CT.z, 1 / this.CT.w, 1 / this.CT.h) }, gL: { value: new THREE.Vector4(T(R.base)[0], T(R.second)[0], T(R.wear)[0], T(R.road)[0]) }, gS: { value: new THREE.Vector4(sc(R.base, R.scale), sc(R.second, R.secondScale), sc(R.wear, R.wearScale), sc(R.road, R.roadScale)) }, gR: { value: new THREE.Vector4(T(R.slope)[0], sc(R.slope, R.slopeScale), R.secondK, R.joint) }, c0: v3(R.tint), c1: v3(R.secondTint), c2: v3(R.wearTint), c3: v3(R.roadTint), c4: v3(R.slopeTint), c5: v3(R.jointTint || R.secondTint), gK: { value: new THREE.Vector4(R.wet, R.team, R.line || 0, R.caus || 0) }, gQ: { value: new THREE.Vector4(R.roadRough ?? 1, R.baseRough ?? 1, R.fuzz ?? 1, R.snowline ?? 0) }, gM: v3(R.magma || '#ff6a1a'), surge: { value: 0 }, t: SH.t, nzT: NZ, mA: SH.mA, mN: SH.mN };
+    m.onBeforeCompile = s => {
+      LIT(s); Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float gd;varying float vD;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvD=gd;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray mA,mN;uniform sampler2D ctl;uniform vec4 cB,gL,gS,gR,gK,gQ;uniform vec3 c0,c1,c2,c3,c4,c5,gM;uniform float surge,t;varying float vD;${NOISE_GLSL}
+        vec4 gA,gN;vec3 gG;float gPud,gSp,gWet;vec2 kP,kX,kY;
+        #define TX(T,l,s) textureGrad(T,vec3(kP*s,l),kX*s,kY*s)
+        void lay(float w,float l,float s,vec3 c,float hk){if(w<.01)return;vec4 a=TX(mA,l,s),n=TX(mN,l,s);float k=smoothstep(-.2,.2,(w-.5)*1.3+(a.a-gA.a)*hk);if(k<.004)return;gA=vec4(mix(gA.rgb,c*a.rgb*a.rgb*2.,k),mix(gA.a,a.a,k));gN=mix(gN,n,k);}`)
+      .replace('#include <map_fragment>', `vec3 gW=${WP};kP=gW.xz;kX=dFdx(kP);kY=dFdy(kP);vec3 gV=inverseTransformDirection(normalize(vNormal),viewMatrix);vec4 C=texture2D(ctl,(kP-cB.xy)*cB.zw);float n1=texture2D(nzT,kP*.093).r,n2=texture2D(nzT,kP*.41).r,n3=texture2D(nzT,kP*.019+.3).r;float far_=length(vViewPosition);
+      vec4 a0=TX(mA,gL.x,gS.x);gA=vec4(c0*a0.rgb*a0.rgb*2.,a0.a);gN=TX(mN,gL.x,gS.x);gN.b*=gQ.y;gA.rgb*=mix(1.,.62+.76*n1,.75);
+      float w1=smoothstep(.62-gR.z*.5,.78-gR.z*.5,n1*.62+n3*.4+(n2-.5)*.3);lay(w1*step(.001,gR.z),gL.y,gS.y,c1*(.7+.6*n2),.35);
+      float w2=clamp(C.g+(n2-.5)*.9*step(.02,C.g),0.,1.);lay(w2,gL.z,gS.z,c2*(.72+.56*n1),.4);
+      float rd=C.r+(n2-.5)*.42*step(.01,C.r)*step(C.r,.99);{float w=clamp((rd-.5)*2.4+.5,0.,1.);if(w>.01){vec4 a=TX(mA,gL.w,gS.w),n=TX(mN,gL.w,gS.w);float k=smoothstep(-.16,.16,(w-.5)*1.3+(a.a-gA.a)*.4);vec3 c=c3*a.rgb*a.rgb*2.*(.74+.52*n1);float jo=gR.w*smoothstep(.62,.18,a.a+(n2-.5)*.5)*smoothstep(.3,.62,n1*.6+n3*.5+.05);c=mix(c,c5*(.35+.7*n2),jo);n.b=mix(n.b*gQ.x,.95,jo);gA=vec4(mix(gA.rgb,c,k),mix(gA.a,a.a,k));gN=mix(gN,n,k);}}
+      gG=vec3(0.);float sl=1.-gV.y;if(sl>.06){float w=smoothstep(.16,.42,sl+(n2-.5)*.22);vec3 tw=pow(abs(gV),vec3(4.));tw/=tw.x+tw.y+tw.z;float q=gR.y;vec4 r0=texture(mA,vec3(gW.zy*q,gR.x)),r2=texture(mA,vec3(gW.xy*q,gR.x)),r1=texture(mA,vec3(gW.xz*q,gR.x)),m0=texture(mN,vec3(gW.zy*q,gR.x)),m2=texture(mN,vec3(gW.xy*q,gR.x));vec4 a=r0*tw.x+r1*tw.y+r2*tw.z;w=smoothstep(-.2,.2,(w-.5)*1.3+(a.a-gA.a)*.4);gA.rgb=mix(gA.rgb,c4*a.rgb*a.rgb*2.*(.7+.6*n1),w);vec2 e=m0.xy*2.-1.,f=m2.xy*2.-1.;gG=(vec3(0.,e.y,e.x)*tw.x+vec3(f,0.)*tw.z)*w;gN=mix(gN,vec4(.5,.5,mix(m0.b,m2.b,tw.z),mix(m0.a,m2.a,tw.z)),w);}
+      gSp=C.a;gWet=clamp(gK.x+C.b,0.,1.);gPud=smoothstep(.5,.62,C.b*1.15+gK.x*.5+(n2-.5)*.5-gA.a*.42+(n1-.5)*.3)*step(.02,C.b+gK.x);gA.rgb*=mix(1.,.56,gWet*.75+gPud*.25);float iz=0.;
+      ${R.special === 'ice' ? `iz=smoothstep(.35,.65,gSp+(n2-.5)*.35);if(iz>.01){vec2 z=kP*.42;vec2 i=floor(z),f=fract(z);float d1=9.,d2=9.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){vec2 o=vec2(float(x),float(y)),s2=vec2(h2(i+o),h2(i+o+31.));float d=length(o+s2-f+(n2-.5)*.35);if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d;}float cr=smoothstep(.06,.0,d2-d1);vec2 pr=normalize(vViewPosition).xy;float dp=fbm(kP*.7+3.),dq=fbm(kP*1.7+pr*1.4);vec3 ic=mix(vec3(.03,.13,.22),vec3(.16,.42,.55),smoothstep(.3,.75,dp));ic=mix(ic,vec3(.75,.86,.92),cr*.7+smoothstep(.62,.85,dq)*.35);float sn=smoothstep(.6,.72,n1+(n2-.5)*.3);ic=mix(ic,c0,sn*.8);gA.rgb=mix(gA.rgb,ic,iz);gN=mix(gN,vec4(.5+(dp-.5)*.05,.5,mix(.07+cr*.4,.9,sn),1.),iz);}` : ''}
+      diffuseColor.rgb*=gA.rgb;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(gW.z<0.?vec3(1.12,.86,.8):vec3(.92,1.,1.04)),gK.y*smoothstep(2.,30.,abs(gW.z)));`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(mix(mix(gN.b,gN.b*.5,gWet),.045,gPud),.045,1.);')
+      .replace('#include <normal_fragment_maps>', `{vec2 q=(gN.xy*2.-1.)*(1.-gPud)*${low ? '1.' : '1.15'};float fl=smoothstep(60.,18.,far_)*.7+.3;normal=normalize(normal+(viewMatrix*vec4(vec3(q.x,0.,q.y)*fl+gG*1.2,0.)).xyz);}`)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{float ao=mix(.35,1.,smoothstep(.1,.64,gN.a))*mix(.25,1.,wiG.a);reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao*ao;reflectedLight.directDiffuse*=mix(.72,1.,ao);}')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      ${R.line ? `{vec2 q=vec2(abs(gW.x),abs(gW.z));float ed=abs(q.x-3.65);float glow=smoothstep(.06,.0,ed)*step(.5,C.r)*step(q.y,40.);vec3 tc=gW.z>0.?vec3(.12,.85,.75):vec3(1.,.2,.12);float pulse=.35+.65*smoothstep(.75,1.,sin(gW.z*.35*sign(gW.z)+t*2.));totalEmissiveRadiance+=tc*glow*pulse*(.4+surge)*gK.z;}` : ''}
+      ${R.caus ? `{float a=fbm(kP*.5+t*.05),b=fbm(kP*.55-t*.045+a*.6);totalEmissiveRadiance+=diffuseColor.rgb*vec3(.6,1.,1.)*pow(max(0.,1.-abs(a-b)*2.6),9.)*.9*gK.w;}` : ''}
+      ${R.special === 'magma' ? 'float hot=smoothstep(.34,.08,gA.a+(n2-.5)*.16)*smoothstep(.2,.7,gSp+(n1-.5)*.4);totalEmissiveRadiance+=gM*hot*(2.2+1.4*sin(t*.9+n1*20.))*mix(.5,1.6,hot);' : ''}
+      ${R.special === 'current' ? 'float fw=fbm(vec2(gW.x*1.5,gW.z*.16-t*1.3*sign(gW.x)));totalEmissiveRadiance+=vec3(.12,.6,.68)*gSp*(smoothstep(.52,.66,fw)*.75+.04);' : ''}`);
+    }; m.customProgramCacheKey = () => 'gnd' + (R.special || '') + !!R.line + !!R.caus + low; return m;
+  },
+  groundSend() { const C = this.CT; if (!C.tex) { C.tex = new THREE.DataTexture(C.d, C.nx, C.nz); C.tex.magFilter = THREE.LinearFilter; C.tex.minFilter = THREE.LinearMipmapLinearFilter; C.tex.generateMipmaps = true; this.gU.ctl.value = C.tex; } C.tex.needsUpdate = true; C.dirty = 0; },
+
+  /* ---- places ---- */
+  /* loops that follow the edge of the walkable ground, `off` metres outside it (negative: inside), a point every `step` metres */
+  contour(off = 0, step = 1) {
+    const B = this.B, g = 1, p = Math.max(0, off) + 3, x0 = B.x0 - p, z0 = B.z0 - p, nx = Math.ceil((B.x1 - B.x0 + p * 2) / g) + 1, nz = Math.ceil((B.z1 - B.z0 + p * 2) / g) + 1, V = new Float32Array(nx * nz), A = new Map(), Q = new Map(); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) V[i + j * nx] = walkD(x0 + i * g, z0 + j * g) - off;
+    const cut = (i, j, v) => { const a = i + j * nx, b = v ? a + nx : a + 1, k = a * 2 + v; if (V[a] < 0 === V[b] < 0) return -1; if (!Q.has(k)) { const t = V[a] / (V[a] - V[b]); Q.set(k, [x0 + (i + (v ? 0 : t)) * g, z0 + (j + (v ? t : 0)) * g]); } return k; }, link = (a, b) => { (A.get(a) || A.set(a, []).get(a)).push(b); (A.get(b) || A.set(b, []).get(b)).push(a); };
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const e = [cut(i, j, 0), cut(i + 1, j, 1), cut(i, j + 1, 0), cut(i, j, 1)].filter(k => k >= 0); if (e.length === 2) link(e[0], e[1]); else if (e.length === 4) { link(e[0], e[1]); link(e[2], e[3]); } }
+    const out = [], seen = new Set(); for (const k0 of A.keys()) { if (seen.has(k0)) continue; const L = []; let k = k0, prev = -1; while (k >= 0 && !seen.has(k)) { seen.add(k); L.push(Q.get(k)); const n = A.get(k).find(q => q !== prev && !seen.has(q)); prev = k; k = n ?? -1; } if (L.length < 6) continue;
+      for (let r = 0; r < 2; r++) { const S = L.map(p => p.slice()); for (let i = 0; i < L.length; i++) for (const c of [0, 1]) L[i][c] = (S[(i + L.length - 1) % L.length][c] + 2 * S[i][c] + S[(i + 1) % L.length][c]) / 4; }
+      let len = 0; const acc = [0]; for (let i = 1; i <= L.length; i++) acc.push(len += Math.hypot(L[i % L.length][0] - L[i - 1][0], L[i % L.length][1] - L[i - 1][1])); const n = Math.max(3, Math.round(len / step)), R = []; for (let i = 0, s = 0; i < n; i++) { const t = i / n * len; while (acc[s + 1] < t) s++; const f = (t - acc[s]) / (acc[s + 1] - acc[s] || 1), a = L[s], b = L[(s + 1) % L.length]; R.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); } out.push(R); }
+    return out;
+  },
+  /* which way is in, at a point near the edge: a turn about y that faces the arena */
+  inward(x, z) { const e = .6, gx = walkD(x + e, z) - walkD(x - e, z), gz = walkD(x, z + e) - walkD(x, z - e); return Math.atan2(-gx, -gz); },
+  /* places along the edge, facing in: [x, y, z, turn, 1]. o: { from, skip(x, z) } */
+  along(step, off, o = {}) { const L = []; for (const c of this.contour(off, step)) c.forEach(([x, z], i) => { if (o.skip && o.skip(x, z) || i < (o.from || 0)) return; L.push([x, Math.min(0, groundH(x, z)) - .05, z, this.inward(x, z), 1]); }); return L; },
+  /* n scattered places d0..d1 metres outside the edge */
+  spots(n, d0, d1, gap = 3, o = {}) { const L = [], B = this.B, rnd = this.rnd; let k = 0; while (L.length < n && k++ < 24000) { const x = lerp(B.x0 - d1, B.x1 + d1, rnd()), z = lerp(B.z0 - d1, B.z1 + d1, rnd()), d = walkD(x, z); if (d < d0 || d > d1 || o.skip && o.skip(x, z, d)) continue; if (L.some(p => Math.hypot(p[0] - x, p[2] - z) < gap)) continue; const y = groundH(x, z); if (y < (o.minY ?? -4)) continue; L.push([x, y - .1, z, rnd() * 6, .8 + rnd() * .55]); } return L; },
+  /* n small places just inside the edge, off the road and clear of shrines, cores and pads */
+  inner(n, gap = 2.2, deep = 2.6) { const L = [], B = this.B, rnd = this.rnd; let k = 0; while (L.length < n && k++ < 24000) { const x = lerp(B.x0, B.x1, rnd()), z = lerp(B.z0, B.z1, rnd()), d = walkD(x, z); if (d > -.6 || d < -.6 - deep || this.road.at(x, z) > .15 || this.kept(x, z, .8) || L.some(p => Math.hypot(p[0] - x, p[2] - z) < gap)) continue; L.push([x, -.05, z, rnd() * 6, .8 + rnd() * .5]); } return L; },
+  kept(x, z, m = 0) { return this.spotsKept.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + m); },
+  sides(step, d, o = 0) { if (this.K.ground) return this.along(step, d); const L = []; for (const s of [-1, 1]) for (let z = -52 + o; z <= 52; z += step) { if (Math.abs(z) < 5) continue; const x = s * (halfWidth(z) + d); L.push([x, Math.min(0, groundH(x, z)) - .05, z, -s * Math.PI / 2, 1]); } return L; },
+  /* put many copies of one thing down. L = [[x, y, z, turn, scale, tiltX, tiltZ], ...]. Cut into blocks so off-screen ones cost nothing.
+     o: { shadow, tint(i, p), shade: radius of the dark patch at its foot, dyn: it moves } */
+  put(g, m, L, o = {}) {
+    if (!L.length) return []; const S = o.cell || 26, cells = {}, d = new THREE.Object3D(), c = new THREE.Color(), kit = m.userData.keep; L.forEach((p, i) => (cells[Math.floor(p[0] / (S * 1.6)) + ',' + Math.floor(p[2] / S)] ||= []).push([p, i])); const R = [];
+    for (const k in cells) { const A = cells[k], one = A.length === 1 && !o.tint, I = one ? new THREE.Mesh(g, m) : new THREE.InstancedMesh(g, m, A.length); A.forEach(([p, n], i) => { const q = one ? I : d; q.position.set(p[0], p[1], p[2]); q.rotation.set(p[5] || 0, p[3] || 0, p[6] || 0, 'YXZ'); Array.isArray(p[4]) ? q.scale.set(...p[4]) : q.scale.setScalar(p[4] || 1); if (one) return; d.updateMatrix(); I.setMatrixAt(i, d.matrix); if (o.tint) { c.set(o.tint(n, p)); if (kit) c.setRGB(Math.sqrt(c.r), Math.sqrt(c.g), Math.sqrt(c.b)); I.setColorAt(i, c); } }); I.castShadow = o.shadow !== false; I.receiveShadow = true; if (o.dyn) I.userData.dyn = 1; if (!one) I.computeBoundingSphere(); this.G.add(I); R.push(I); }
+    if (o.shade) for (const p of L) this.shade(p[0], p[2], o.shade * (Array.isArray(p[4]) ? p[4][0] : p[4] || 1), o.shadeK ?? .6); return R;
+  },
+  inst(g, m, L, shadow, tint) { return this.put(g, m, L, { shadow: !!shadow, tint }); },
+});
