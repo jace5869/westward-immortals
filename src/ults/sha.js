@@ -44,7 +44,7 @@ vec3 shP;vec3 shGo(){vec4 c,q;float x=position.x,j=position.y,a=x>.9?-.03:.03,b=
 `;
 const SHA_FOAM = `float sN(vec2 p){return texture2D(nzT,p*.125).r;}`;
 /* water that is seen through but still shines: colour fades with alpha, mirror light does not; haze follows */
-const SHA_BLEND = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
+const SHA_BLEND = { transparent: true, ...VEIL };
 const shaOut = (f) => f.replace('#include <opaque_fragment>', 'outgoingLight=(totalDiffuse+totalEmissiveRadiance)*diffuseColor.a+totalSpecular*shS;\n#include <opaque_fragment>').replace('#include <fog_fragment>', '#ifdef USE_FOG\n{float a=max(gl_FragColor.a,.04);gl_FragColor.rgb=mix(gl_FragColor.rgb/a,vHc.rgb,vHc.a)*a;}\n#endif');
 /* a soft window where the water stands between the lens and the hero, and nothing right at the lens */
 const SHA_WIN = `float shD=length(vViewPosition),shK=smoothstep(.8,3.6,-(-vViewPosition).z);if(hwF.w>0.&&vViewPosition.z<hwF.w)shK*=1.-.86*(1.-smoothstep(.5,1.35,length((gl_FragCoord.xy-hwF.xy)/hwF.z)));`;
@@ -152,7 +152,7 @@ class ShaRiver {
     // the giant he once was
     this.rig = new Rig('sha', heroMaterial({ rim: '#7fe6ff', rimS: 1.7 })); this.rig.noInk = true; this.rig.root.scale.setScalar(3.75); this.rig.mesh.castShadow = false; G.add(this.rig.root); keep(this.rig.mesh.material); this.gk = SHA_GIANT.map(q => q); this.gk.id = 'shaG';
     // the hush: the world goes a little dark and green, the river does not
-    this.hush = add(geo('shaHush', () => new THREE.PlaneGeometry(2, 2)), new THREE.ShaderMaterial({ uniforms: { k: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=position.xy;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 u;uniform float k;void main(){float r=dot(u,u);gl_FragColor=vec4(mix(vec3(1.),vec3(.34,.50,.52),k*(.55+.45*smoothstep(.1,1.5,r))),1.);}', depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor }), 1);
+    this.hush = add(geo('shaHush', () => new THREE.PlaneGeometry(2, 2)), new THREE.ShaderMaterial({ uniforms: { k: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=position.xy;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 u;uniform float k;void main(){float r=dot(u,u);gl_FragColor=vec4(mix(vec3(1.),vec3(.34,.50,.52),k*(.55+.45*smoothstep(.1,1.5,r))),1.);}', depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), 1);
     this.tri = () => [wg, pg, this.skulls.geometry, this.stones.geometry, this.rig.mesh.geometry].map(g => g.index.count / 3); this.dummy(); if (warm) { G.position.y = -60; G.scale.setScalar(.001); F.scene.add(G); F.run(null, .2, p => { if (p >= 1 && !this.on) F.scene.remove(G); }); } // drawn for a moment far under the floor, so that the first cast does not stutter
   }
   dummy() { const o = this.o; o.position.set(0, -50, 0); o.scale.setScalar(.001); o.updateMatrix(); for (const M of [this.skulls, this.stones]) { for (let i = 0; i < M.count; i++) M.setMatrixAt(i, o.matrix); M.instanceMatrix.needsUpdate = true; } }

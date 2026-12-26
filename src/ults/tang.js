@@ -166,7 +166,7 @@ Object.assign(TANG, {
 
   /* ---- light and air: small shaders of their own ---- */
   fx(frag, U, o = {}) { return new THREE.ShaderMaterial({ vertexShader: o.vs || EV, fragmentShader: `varying vec2 vUv;varying vec3 vN,vV,vP;uniform float uT,p,a;${NOISE_GLSL}${o.pre || ''}void main(){vec3 c=vec3(0.);float al=0.,gl=0.;${frag}
-      al=clamp(al,0.,1.)*a*smoothstep(.6,3.4,vV.z);gl*=a*smoothstep(.6,3.4,vV.z);if(al+gl<.004)discard;gl_FragColor=vec4(c*max(al,gl),al);}`, uniforms: Object.assign({ nzT: NZ, uT: FXT, p: { value: 0 }, a: { value: 1 } }, U), transparent: true, depthWrite: false, depthTest: o.depth !== false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }); }, // al covers what is behind, gl only adds light
+      al=clamp(al,0.,1.)*a*smoothstep(.6,3.4,vV.z);gl*=a*smoothstep(.6,3.4,vV.z);if(al+gl<.004)discard;gl_FragColor=vec4(c*max(al,gl),al);}`, uniforms: Object.assign({ nzT: NZ, uT: FXT, p: { value: 0 }, a: { value: 1 } }, U), transparent: true, depthWrite: false, depthTest: o.depth !== false, side: THREE.DoubleSide, ...VEIL }); }, // al covers what is behind, gl only adds light
   /* the picture so far, copied once a frame, for air that bends what stands behind it */
   copy() {
     const T = Post.main; if (LOW || !gl.capabilities.isWebGL2 || gl.getRenderTarget() !== T) return null; let R = this.rt; const fr = gl.info.render.frame; if (this.copied === fr && R) return R.texture; this.copied = fr; if (!R || R.width !== T.width || R.height !== T.height) { R?.dispose(); R = this.rt = new THREE.WebGLRenderTarget(T.width, T.height, { type: THREE.HalfFloatType, depthBuffer: false }); }

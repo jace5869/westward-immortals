@@ -383,7 +383,7 @@ class Sim {
     if (o.tug && src) { e.kx = ((o.kx ?? src.x) - e.x) * o.tug * 5 * ten; e.kz = ((o.kz ?? src.z) - e.z) * o.tug * 5 * ten; } // drawn part of the way to a point
     if (o.burn) e.dots.push({ src, dps: o.burn, t: o.burnT || 3, tick: 0 });
   }
-  hit(src, e, o) { const a = o.dmg ? this.hurt(src, e, o.dmg, o) : 0; if (!e.dead) this.status(src, e, o); this.emit('hit', { x: e.x, z: e.z, to: e.id, look: o.look || (src && src.hid), big: o.big }); return a; }
+  hit(src, e, o) { const a = o.dmg ? this.hurt(src, e, o.dmg, o) : 0; if (!e.dead) this.status(src, e, o); this.emit('hit', { x: e.x, z: e.z, to: e.id, by: src ? src.id : null, look: o.look || (src && src.hid), big: o.big }); return a; }
   circle(u, x, z, r, o, ok) { let n = 0; for (const e of this.foes(u)) if (hyp(e.x - x, e.z - z) < r + e.r && (!ok || ok(e))) { this.hit(u, e, o); n++; } return n; }
   cone(u, d, range, half, o) { let n = 0; for (const e of this.foes(u)) { const D = dist(u, e); if (D < range + e.r && (D < 1.2 + e.r || Math.abs(angDiff(Math.atan2(e.x - u.x, e.z - u.z), d)) < half + e.r / Math.max(1, D))) { this.hit(u, e, o); n++; } } return n; }
   line(u, d, len, w, o) { const sx = Math.sin(d), sz = Math.cos(d); let n = 0; for (const e of this.foes(u)) { const dx = e.x - u.x, dz = e.z - u.z, a = dx * sx + dz * sz, b = Math.abs(dx * sz - dz * sx); if (a > -.6 && a < len + e.r && b < w / 2 + e.r) { this.hit(u, e, typeof o === 'function' ? o(e, a) : o); n++; } } return n; }

@@ -41,6 +41,8 @@ Claude, Codex, Gemini and the owner all work in this repo, so:
 | Scenery | `arenas/<arena>.js`, with the building kit in `kit/` (`docs/KIT.md`, `docs/ARENA-ART.md`) |
 | Light, materials, picture effects | `world.js`, `kit/a-light.js`, `kit/b-mats.js`, `post.js` |
 | How Iron Fan, the Bone Spirit and Sha fight | `ways.js` (rules), `fx3.js` (looks) |
+| Smooth play: shaders kept and warmed up, abilities rehearsed before a match | `keep.js` |
+| Phone versions of the heroes (`*-light.glb`) | made by `tools/lighter/make.mjs`, never edited by hand |
 | Second versions of abilities, charms, sets, runs | `arts.js` (rules), `fx2.js` (looks); hero levels and what they unlock: `grow.js` |
 | Heroes | `heroes.js` (built from code), `models.js` (loads the GLB models), `anim.js`, `faces.js`, `sculpt.js` |
 | Outfits and trophies | `wear.js`, `wardrobe.js` |

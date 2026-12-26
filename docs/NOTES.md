@@ -65,3 +65,12 @@ Start with `AGENTS.md`. This file is the detail behind it.
 - Strength, computer against computer, 3v3: every hero between 40% and 65% on Normal and Hard (320 matches).
 
 - 25 Dec, late: the six soldier models from `codex/troops` are in. The Bone Spirit's skeletons (`skel`) are sculpted in the game, so `troopModel` never looks for a download for them.
+
+## Looks, sound and speed (26 December)
+- **Fighters stay readable.** The picture's alpha says who stands where: ground 1, sky up to 1.25, heroes .36, troops .6 (`uMark`). Every effect is drawn with `...VEIL` (src/post.js), which multiplies its light by that note. New effects should use `VEIL` too. A new arena's sky must write alpha 1 to 1.25: check with `node tools/cap.js tools/marks.js '{"w":480,"h":270}'`.
+- **Dust and smoke** are lit puffs. Their colour comes from the arena's sun and sky (`PUFF`, set in `World.settle`).
+- **Labels**: plates fade under the fixed panels (`underPanel`), damage numbers stand in a column beside the body, pins sit on the edge of the screen.
+- **Sound**: `node tools/cap.js tools/sound-gaps.js` plays matches and lists every event that makes no sound. `whose()` brings the player's own blows forward.
+- **Speed**: `src/keep.js` keeps one material per shader program so nothing is compiled twice, and plays each hero's abilities once behind the loading screen. Compare before and after with `tools/budget.js` and `tools/compiles.js`.
+- **Light heroes**: after changing a hero's GLB, run `node tools/lighter/make.mjs` (needs `meshoptimizer`) and commit both files.
+- **Whole matches**: `tools/play-through.js` plays every arena to the end and prints errors.
