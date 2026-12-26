@@ -1,0 +1,6 @@
+.godot/
+/test/parity.*.*
+/test/ev.*
+/test/rules_exact.gd
+/build/
+*.tmp
