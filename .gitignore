@@ -11,3 +11,7 @@ __pycache__/
 /score/*.sf3
 /score/out
 *.log
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/src/main/assets/
