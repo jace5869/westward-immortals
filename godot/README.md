@@ -9,9 +9,10 @@ On its way to replace the current app: all ten arenas and their bosses, whole ma
 | Materials only one arena or boss has (water, lava, ice, silk) | the running web game | `tools/gl2gd.js` translates them | `shaders/arena/` |
 | Fighters, bosses and every movement | the running web game | `tools/export-rigs.js` (`"boss":"flame"` for a boss), `build_rigs.gd` | `models/*.res` |
 | Glowing effect programs | `src/fx.js` MODES | `tools/export-fx.js` | `shaders/fx/` |
+| Abilities: every shape, spark, stone, flash and sound of them | the running web game, filmed | `tools/export-fx-films.js`, `film-shaders.js`, `build_films.gd` | `films/*.res`, `shaders/film/` |
 | Sounds | `tools/sound.sh bench` | `tools/sounds.py` | `sound/` |
 
-Written for Godot: `match.gd` (one match: thread, camera, events), `views.gd` (who looks how), `fx.gd` (light, sparks, dust, stones), `arts.gd` (abilities),
+Written for Godot: `match.gd` (one match: thread, camera, events), `views.gd` (who looks how), `fx.gd` (light, sparks, dust, stones), `arts.gd` (abilities) with `film_play.gd` (shows a film), `ways.gd` (shields, guarding skulls, stolen bones, one hero helping another),
 `hud.gd` (screen, touch, keys, controller), `life.gd` (what lives in an arena), `film.gd` (the web game's colours), `snd.gd`, `main.gd`.
 
 ## Things to know
@@ -32,7 +33,7 @@ godot --path godot -s test/play.gd -- out=/tmp/p at=20,60 w=1280 h=590        # 
 ```
 
 ## The app
-`tools/android-setup.sh` once, then `tools/apk.sh` → `build/westward-godot.apk`. It installs beside the current app (blue icon), shows up on Android TV, and wants a controller there.
+`tools/android-setup.sh` once, then `tools/apk.sh` → `build/westward-godot.apk`. With `xvfb-run` and a Vulkan driver (lavapipe will do) it also builds the graphics programs in advance, which a phone would otherwise do before the first match; that takes about 10 GB of memory. It installs beside the current app (blue icon), shows up on Android TV, and wants a controller there.
 The key in `icons/test.keystore` is public on purpose: it is for tests only.
 
 ## A new or changed arena
@@ -44,5 +45,18 @@ godot --path godot -s test/shot.gd -- flame -4 6 /tmp/x.jpg  # a picture from th
 ```
 `game/life.gd` holds what moves in an arena: the air, passers-by, the sandstorm, webs, powder kegs, souls. It is written by hand after `src/arenas/*.js`.
 
+## A new or changed ability
+The web game stays the place where an ability is made. This films it there and plays it back in Godot:
+```
+node build.js && node tools/cap.js godot/tools/export-fx-films.js '{"touch":1,"w":844,"h":390,"map":"court","only":["wheel","ult_tang"]}'   # without "only": all, about four minutes
+node godot/tools/film-shaders.js                              # translates their materials
+godot --path godot -s test/arena_shaders.gd -- all film       # do they compile?
+godot --headless --path godot -s tools/build_films.gd -- wheel ult_tang
+godot --path godot -s test/ability.gd -- wheel /tmp/x 0.1,0.3 # pictures of it, 0.1 and 0.3 s in
+```
+- A new name needs a line in `EV`, `ZONES` or `PROJS` of the exporter, and its hero in `data/films.json` (what is loaded before a match).
+- An ultimate's film starts with the wind-up, waits for the rules, and strikes when they say so (`Arts.strike`).
+- A film is told in its own space (`film_m` lays it into the arena); light, haze, shadows and the ground come from the arena it is played in.
+
 ## Not here yet
-The other seven heroes' abilities (plain shapes in their colours for now), outfits, sets, mastery, the opening scene, settings, the shoulder camera.
+Outfits, sets, mastery, the opening scene, settings, the shoulder camera.
