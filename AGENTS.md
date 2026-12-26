@@ -7,6 +7,8 @@ A browser arena game (League of Legends / Smite style) set in *Journey to the We
 node build.js            # makes playable.html: open it in a browser, works offline
 npm test                 # builds, then checks the rules (about 20 seconds). Must pass before you hand anything in
 node build.js hosted     # makes dist/: the version that goes online
+node build.js desktop    # makes desktop/Westward Immortals.html: one file with everything inside, for a computer
+npm run build:android    # makes the Android app (needs the Android SDK, see android/README.md)
 ```
 Only the picture tools need `npm install` (Playwright). The game itself has no dependencies to install.
 
@@ -17,7 +19,7 @@ Claude, Codex, Gemini and the owner all work in this repo, so:
 3. One job per pull request. Never push to `main` and never rewrite its history: the owner merges.
 4. In the pull request say what changed, how you checked it (numbers, pictures), and what is still weak. Say plainly if something did not work.
 5. Do not reformat, rename or tidy files you were not asked to change. Lines here are long and hold several functions, so make small exact edits or merging will hurt.
-6. This repo is public. Never commit keys, passwords, personal details or files somebody else owns.
+6. This repo is public. Never commit keys, passwords, personal details or files somebody else owns. (`android/app/test.keystore` is the one exception: a test key that is public on purpose.)
 7. The live game is updated from `main` only, after the owner has said yes. Do not publish it elsewhere.
 
 ## What the owner wants

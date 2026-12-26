@@ -7,6 +7,8 @@
   "scripts": {
     "build": "node build.js",
     "build:hosted": "node build.js hosted",
+    "build:desktop": "node build.js desktop",
+    "build:android": "node build.js android && cd android && ./gradlew assembleRelease",
     "test": "node test/run.js",
     "test:balance": "node tools/winrate-all-arenas-3v3.js 1",
     "smoke": "bash tools/smoke.sh"

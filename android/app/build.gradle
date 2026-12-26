@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+
+// written by `node build.js android`, together with the game itself
+def v = new Properties(); file('version.properties').withInputStream { v.load(it) }
+
+android {
+    namespace 'io.github.jace5869.westward'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'io.github.jace5869.westward'
+        minSdk 26
+        targetSdk 36
+        versionCode v.getProperty('code').toInteger()
+        versionName v.getProperty('name')
+    }
+    signingConfigs {
+        // The shared TEST key: everybody's builds carry the same signature, so a new one installs over the old one and keeps the progress.
+        // It protects nothing and is public on purpose. A Play Store release must be signed with a private key that never enters this repo.
+        test { storeFile file('test.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' }
+    }
+    buildTypes { release { signingConfig signingConfigs.test; minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false }
+}
