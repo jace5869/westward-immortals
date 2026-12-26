@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -31,6 +32,8 @@ public class GameActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";          // reserved by Android for files inside an app: nothing is fetched from the internet
     private static final String PAGE = "https://" + HOST + "/assets/www/index.html?low"; // "low" = the phone settings and the light heroes, on tablets too
     private static final int PICK = 1;
+    private static int stops;       // how often the browser engine has just stopped, across restarts of this screen
+    private static long lastStop;
     private WebView web;
     private ValueCallback<Uri[]> picked;
 
@@ -42,7 +45,7 @@ public class GameActivity extends Activity {
         getWindow().setAttributes(p);
 
         PackageInfo engine = WebView.getCurrentWebViewPackage();
-        if (engine == null || major(engine.versionName) < 100) { tooOld(); return; }
+        if (engine == null || major(engine.versionName) < 100) { message("Please update \u201cAndroid System WebView\u201d in the Play Store, then open the game again."); return; }
 
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(0x3a, 0x12, 0x10));
@@ -62,7 +65,12 @@ public class GameActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return file(r.getUrl()); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }
-            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; } // the phone took back the memory: start again instead of closing
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { // the phone took back the memory: start again instead of closing. Not for ever, though
+                long now = SystemClock.elapsedRealtime(); stops = now - lastStop < 180_000 ? stops + 1 : 1; lastStop = now;
+                web = null; setContentView(new View(GameActivity.this)); v.destroy();
+                if (stops < 3) recreate(); else message("The part of Android that draws this game keeps stopping. Please update \u201cAndroid System WebView\u201d and \u201cChrome\u201d in the Play Store, restart the phone and try again.");
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient() { // "Use my own track" and "Load a .glb"
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams what) {
@@ -92,9 +100,9 @@ public class GameActivity extends Activity {
 
     private static int major(String v) { try { return Integer.parseInt(v.split("\\.")[0]); } catch (RuntimeException e) { return 999; } }
 
-    private void tooOld() {
-        new AlertDialog.Builder(this).setTitle(R.string.app_name).setCancelable(false)
-                .setMessage("Please update \u201cAndroid System WebView\u201d in the Play Store, then open the game again.")
+    private void message(String text) {
+        if (isFinishing()) return;
+        new AlertDialog.Builder(this).setTitle(R.string.app_name).setCancelable(false).setMessage(text)
                 .setPositiveButton("Close", (d, w) -> finish()).show();
     }
 
