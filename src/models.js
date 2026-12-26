@@ -67,7 +67,7 @@ function brocade(base) {
   m.onBeforeCompile = (s) => {
     LIT(s); s.uniforms.nzT = NZ; s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre;varying vec4 vMre;varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec4(mre.xy,4.*mre.z,mre.w);vBind=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      ${LOW ? '' : 'uniform sampler2D nzT;'}varying vec4 vMre;varying vec3 vBind;uniform vec3 uRim,uTint,uSunD,uSunC,uThr;uniform float uRimS,uFlash,uTintA,uDis;
+      ${LOW ? '' : 'uniform sampler2D nzT;'}varying vec4 vMre;varying vec3 vBind;uniform vec3 uRim,uTint,uSunD,uSunC,uThr;uniform float uRimS,uFlash,uTintA,uDis,uMark;
       float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       float nn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}
       float holes(){return ${LOW ? 'hh(floor(vBind*25.))' : 'nn(vBind*9.)*.75+nn(vBind*30.)*.25'};}`)
@@ -78,7 +78,8 @@ function brocade(base) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMre.z;')
       .replace('#include <opaque_fragment>', `${RIM}
       if(uDis>0.)outgoingLight+=uTint*smoothstep(.1,0.,holes()-uDis)*2.;
-      #include <opaque_fragment>`);
+      #include <opaque_fragment>
+      gl_FragColor.a=uMark;`);
   }; m.customProgramCacheKey = () => 'brocade' + (LOW ? 'l' : ''); base.dispose(); return m;
 }
 /* A troop uses the same packed GLB layout as the heroes, with one colour atlas per side.
@@ -137,7 +138,7 @@ const TroopPack = {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre; varying vec3 vMre, vBind;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec3(mre.xy,4.*mre.z); vBind=position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vMre,vBind; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uDis;
+        varying vec3 vMre,vBind; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uDis,uMark;
         float holes(){vec3 p=fract(floor(vBind*32.)*.3183099+.1)*17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}`)
         .replace('#include <lights_physical_pars_fragment>', () => TOON(THREE.ShaderChunk.lights_physical_pars_fragment))
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -148,7 +149,8 @@ const TroopPack = {
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMre.z;')
         .replace('#include <opaque_fragment>', `${RIM}
           if(uDis>0.)outgoingLight+=uTint*(1.-smoothstep(0.,.1,holes()-uDis))*2.;
-          #include <opaque_fragment>`);
+          #include <opaque_fragment>
+          gl_FragColor.a=uMark;`);
     };
     m.customProgramCacheKey = () => 'troop';
     m.needsUpdate = true;

@@ -197,7 +197,7 @@ BOSSES.hell = (() => {
   }
   function flameMat() {
     const U = { uT: { value: 0 }, uP: { value: new THREE.Vector3(1, 1, 0) }, uFade: { value: 1 }, uFlash: { value: 0 }, uDis: { value: 0 } };
-    const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...VEIL,
       vertexShader: `attribute vec3 aB,aD; uniform float uT; uniform vec3 uP; varying vec2 vU; varying vec3 vD; varying float vR,vP;
         void main(){ float pw=aD.x<.5?uP.x:aD.x<1.5?uP.y:uP.z; vec3 p=aB+(position-aB)*(aD.z>.5?.82+.18*min(pw,2.):.45+.55*pw);
           if(aD.z<.5){ float t=uv.y; p.x+=sin(uT*5.2+t*6.+aD.y*9.)*.022*t*(.6+.4*pw); p.z+=cos(uT*4.1+t*5.+aD.y*5.)*.016*t; p.y+=sin(uT*7.+aD.y*3.)*.012*t; }

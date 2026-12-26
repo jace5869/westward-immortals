@@ -295,7 +295,7 @@ const palaceBuild = {
         float o=smoothstep(.07,.46,y),w=e*e*9.;vec3 T=mix(top,vec3(.9,.42,.3),surge*.6);c=mix(hz,mid,smoothstep(.0,.42,y)*.85);c=mix(c,T,smoothstep(.34,1.,y)*.6);
         c*=mix(1.,.66+.6*w,o);c+=sc*(w*(.05+1.1*pow(s,8.))+.1*g*pow(s,3.))*o;
         float q=max(dot(normalize(v+vec3(a-.4,0.,b-.4)*.18),sd),0.);c+=sc*o*(pow(s,6.)*.22+pow(q,34.)*.6+pow(q,220.)*4.*ds);}
-      gl_FragColor=vec4(c,.02);}`; m.needsUpdate = true;
+      gl_FragColor=vec4(c,1.245);}`; m.needsUpdate = true;
     const n = low ? 4 : 13, g = new THREE.InstancedBufferGeometry(), I = new Float32Array(n * 4), J = new Float32Array(n * 2); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const L = [[-28, 27], [27, -24], [-6, 33], [20, 17], [-22, -20], [8, 24], [-24, 5], [24, 32], [10, -33], [-17, 41], [43, 5], [-44, 10], [-9, -46]]; for (let i = 0; i < n; i++) { const [x, z] = L[i]; I.set([x, z, .7 + rnd() * 1.1, rnd() * 20], i * 4); J.set([.45 + rnd() * .5, (rnd() - .5) * .16], i * 2); }
     g.setAttribute('iA', new THREE.InstancedBufferAttribute(I, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(J, 2)); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(V3(), 1e4);
