@@ -1,8 +1,10 @@
 // node build.js          -> playable.html   (double-click it: works offline, reads assets.js and assets-closeups.js beside it)
+// node build.js desktop  -> desktop/       (one single .html with everything inside, to keep on a computer)
+// node build.js android  -> android/app/src/main/assets/www (the same game for the Android app, see android/README.md)
 // node build.js hosted   -> dist/           (the live version: Three.js and fonts from a CDN, assets fetched from music/ and models/)
 const fs = require('fs'), path = require('path'); process.chdir(__dirname);
 const dir = d => fs.readdirSync('src/' + d).filter(f => f.endsWith('.js')).sort().map(f => d + '/' + f.slice(0, -3)); // whole folders
-const order = ['sim', 'ways', 'arts', ...dir('maps'), 'sculpt', 'faces', 'heroes', 'anim', 'models', 'world', ...dir('kit'), 'post', ...dir('arenas'), 'fx', 'fx2', 'fx3', ...dir('ults'), ...dir('bosses'), 'wear', 'grow', 'audio', 'music', 'cards', 'main', 'view', 'hud', 'wardrobe'], mode = process.argv[2] || 'playable';
+const order = ['sim', 'ways', 'arts', ...dir('maps'), 'sculpt', 'faces', 'heroes', 'anim', 'models', 'world', ...dir('kit'), 'post', ...dir('arenas'), 'fx', 'fx2', 'fx3', ...dir('ults'), ...dir('bosses'), 'keep', 'wear', 'grow', 'audio', 'music', 'cards', 'main', 'view', 'hud', 'wardrobe'], mode = process.argv[2] || 'playable';
 const read = f => fs.readFileSync(f, 'utf8');
 // the offline game cannot fetch files from disk, so assets/ is packed as text into two scripts beside it (made again when a file in assets/ is newer)
 const files = () => ['music', 'models'].flatMap(d => fs.readdirSync('assets/' + d).filter(f => !f.startsWith('.')).sort().map(f => d + '/' + f)), key = f => f.replace('.glb', '.json'), b64 = f => fs.readFileSync('assets/' + f).toString('base64');
@@ -25,8 +27,15 @@ const libs = mode === 'hosted'
   : '<script>' + read('lib/three.min.js').replace(/<\/script/gi, '<\\/script') + '</script>\n<script src="assets.js"></script>\n<script src="assets-closeups.js"></script>\n<script>' + shim + '</script>';
 if (mode !== 'hosted') h = h.replace(/<link href="https:\/\/fonts[^>]*>/, () => '<style>' + read('lib/fonts.css') + '</style>');
 h = h.replace('<!--LIBS-->', () => libs).replace('<!--SCRIPTS-->', () => '<script>\n"use strict";\n' + code + '\n</script>');
-if (mode !== 'hosted') { pack(); fs.writeFileSync('playable.html', h); console.log('playable.html', (h.length / 1024 | 0) + ' KB'); }
-else { // the live version: dist/ holds everything a web host needs. Models are GLB files wrapped as { glb: base64 } JSON, because some hosts refuse .glb
+if (mode === 'playable') { pack(); fs.writeFileSync('playable.html', h); console.log('playable.html', (h.length / 1024 | 0) + ' KB'); }
+else if (mode === 'desktop') { // everything in one file: the packed assets go inside the page
+  pack(); const inline = f => '<script>' + read(f) + '</script>', out = 'desktop/Westward Immortals.html'; h = h.replace('<script src="assets.js"></script>', () => inline('assets.js')).replace('<script src="assets-closeups.js"></script>', () => inline('assets-closeups.js'));
+  fs.mkdirSync('desktop', { recursive: true }); fs.writeFileSync(out, h); console.log(out, (h.length / 1048576).toFixed(1) + ' MB');
+} else if (mode === 'android') { // the app always plays with the phone settings, so only the light heroes go in. Models stay plain .glb
+  const www = 'android/app/src/main/assets/www', want = f => !/^models\/(?!troop)\w+(-close)?\.glb$/.test(f), L = files().filter(want); fs.rmSync(www, { recursive: true, force: true }); for (const d of ['music', 'models']) fs.mkdirSync(www + '/' + d, { recursive: true });
+  for (const f of L) fs.copyFileSync('assets/' + f, www + '/' + f); h = h.replace(/<script src="assets[^>]*><\/script>\n/g, '').replace('<script>' + shim + '</script>', () => '<script>window.WI_APP = 1;</script>'); fs.writeFileSync(www + '/index.html', h);
+  const name = /const VERSION = '([^']+)'/.exec(code)[1], minutes = Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 6e4); fs.writeFileSync('android/app/version.properties', `code=${minutes}\nname=1.0 (${name})\n`); console.log(www, L.length + 1, 'files, version', name);
+} else { // the live version: dist/ holds everything a web host needs. Models are GLB files wrapped as { glb: base64 } JSON, because some hosts refuse .glb
   fs.rmSync('dist', { recursive: true, force: true }); for (const d of ['music', 'models']) fs.mkdirSync('dist/' + d, { recursive: true });
   for (const f of files()) f.endsWith('.glb') ? fs.writeFileSync('dist/' + key(f), JSON.stringify({ glb: b64(f) })) : fs.copyFileSync('assets/' + f, 'dist/' + f);
   fs.writeFileSync('dist/index.html', h); console.log('dist/index.html', (h.length / 1024 | 0) + ' KB, plus', files().length, 'files');

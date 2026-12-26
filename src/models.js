@@ -48,11 +48,15 @@ const Pack = {
   p: {}, tex: null,
   textures() { if (!this.tex) { const L = new THREE.TextureLoader(), g = (n, srgb) => { const t = L.load('models/' + n + '.png'); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = LOW ? 2 : 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }; this.tex = { map: g('damask', 1), relief: g('relief'), orm: g('orm') }; } return this.tex; },
   async read(file) {
-    const r = await fetch('models/' + file + '.json'); if (!r.ok) throw new Error('missing'); const b = atob((await r.json()).glb), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); /* a .glb wrapped in JSON: some hosts will not serve .glb to a page */ const buf = u.buffer, n = new DataView(buf).getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), X = J.extras.westward, at = J.meshes[0].primitives[0].attributes, view = (i, T, s, norm) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView]; return new THREE.BufferAttribute(new T(buf, 28 + n + v.byteOffset, a.count * s), s, norm); };
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', view(at.POSITION, Float32Array, 3)); g.setAttribute('normal', view(at.NORMAL, Int8Array, 4, true)); g.setAttribute('uv', view(at.TEXCOORD_0, Uint16Array, 2, true)); g.setAttribute('color', view(at.COLOR_0, Uint8Array, 4, true)); g.setAttribute('mre', view(at._MRE, Uint8Array, 4, true)); g.setAttribute('skinIndex', view(at.JOINTS_0, Uint8Array, 4)); g.setAttribute('skinWeight', view(at.WEIGHTS_0, Uint8Array, 4, true)); g.setIndex(view(J.meshes[0].primitives[0].indices, Uint16Array, 1)); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.6; return { g, X };
+    const app = window.WI_APP, r = await fetch('models/' + file + (app ? '.glb' : '.json')); if (!r.ok) throw new Error('missing'); let buf; if (app) buf = await r.arrayBuffer(); else { const b = atob((await r.json()).glb), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); buf = u.buffer; } /* on the web a .glb is wrapped in JSON: some hosts will not serve .glb to a page */ const n = new DataView(buf).getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), X = J.extras.westward, at = J.meshes[0].primitives[0].attributes, view = (i, T, s, norm) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView]; return new THREE.BufferAttribute(new T(buf, 28 + n + v.byteOffset, a.count * s), s, norm); };
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', view(at.POSITION, Float32Array, 3)); g.setAttribute('normal', view(at.NORMAL, Int8Array, 4, true)); g.setAttribute('uv', view(at.TEXCOORD_0, Uint16Array, 2, true)); g.setAttribute('color', view(at.COLOR_0, Uint8Array, 4, true)); g.setAttribute('mre', view(at._MRE, Uint8Array, 4, true)); g.setAttribute('skinIndex', view(at.JOINTS_0, Uint8Array, 4)); g.setAttribute('skinWeight', view(at.WEIGHTS_0, Uint8Array, 4, true)); g.setIndex(view(J.meshes[0].primitives[0].indices, Uint16Array, 1)); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.6; if (X.shadow != null) g.userData.dark = view(X.shadow, Uint16Array, 1); return { g, X };
   },
+  /* the coarse twin of a hero's mesh: the same vertices with far fewer triangles, only ever used to draw the shadow */
+  twin(g) { if (!g.userData.dark) return null; let t = g.userData.twin; if (!t) { t = g.userData.twin = new THREE.BufferGeometry(); for (const k of ['position', 'skinIndex', 'skinWeight', 'normal', 'uv']) t.setAttribute(k, g.attributes[k]); t.setIndex(g.userData.dark); t.boundingSphere = g.boundingSphere; } return t; },
+  /* shadows are drawn just before the picture: every hero wears the twin for that moment */
+  shadows(gl) { const S = gl.shadowMap, go = S.render, on = []; S.render = (...a) => { for (const v of views.values()) { const m = v.rig && v.rig.mesh, t = m && Pack.twin(m.geometry); if (t) { on.push(m, m.geometry); m.geometry = t; } } go.apply(S, a); for (let i = 0; i < on.length; i += 2) on[i].geometry = on[i + 1]; on.length = 0; }; },
   /* make sure these heroes are ready; a hero that fails to load falls back to the built-in sculpt */
-  need(ids) { return Promise.all(ids.filter(h => HEROES[h]).map(h => this.p[h] || (this.p[h] = this.again(h).then(({ g, X }) => { this.textures(); SCULPT_CACHE[h] = { geo: g, spec: X.spec, def: { style: X.style, ink: 0 }, verts: g.attributes.position.count, pack: 1 }; }).catch(() => { this.bad = 1; this.p[h] = null; getSculpt(h); })))); },
+  need(ids) { return Promise.all(ids.filter(h => HEROES[h]).map(h => this.p[h] || (this.p[h] = this.again(LOW ? h + '-light' : h).then(({ g, X }) => { this.textures(); SCULPT_CACHE[h] = { geo: g, spec: X.spec, def: { style: X.style, ink: 0 }, verts: g.attributes.position.count, pack: 1 }; }).catch(() => { this.bad = 1; this.p[h] = null; getSculpt(h); })))); },
   async again(h) { for (let i = 0; ; i++) try { return await this.read(h); } catch (e) { if (i > 3) throw e; await new Promise(r => setTimeout(r, 500 * 2 ** i)); } }, // a phone connection can drop a file: ask again before giving up
   tally() { const n = HERO_IDS.filter(h => SCULPT_CACHE[h] && SCULPT_CACHE[h].pack).length; return n === 8 ? 'Codex heroes: all 8 loaded.' : this.bad ? `Codex heroes: ${n} of 8 loaded. The rest didn't download. Close the game and open it again.` : `Codex heroes: ${n} of 8 loaded so far.`; },
   async close(id) { const S = SCULPT_CACHE[id]; if (LOW || !S || !S.pack) return null; if (!S.close) S.close = this.read(id + '-close').then(q => q.g).catch(() => null); return S.close; },
@@ -63,7 +67,7 @@ function brocade(base) {
   m.onBeforeCompile = (s) => {
     LIT(s); s.uniforms.nzT = NZ; s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre;varying vec4 vMre;varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec4(mre.xy,4.*mre.z,mre.w);vBind=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      ${LOW ? '' : 'uniform sampler2D nzT;'}varying vec4 vMre;varying vec3 vBind;uniform vec3 uRim,uTint,uSunD,uSunC,uThr;uniform float uRimS,uFlash,uTintA,uDis;
+      ${LOW ? '' : 'uniform sampler2D nzT;'}varying vec4 vMre;varying vec3 vBind;uniform vec3 uRim,uTint,uSunD,uSunC,uThr;uniform float uRimS,uFlash,uTintA,uDis,uMark;
       float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       float nn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}
       float holes(){return ${LOW ? 'hh(floor(vBind*25.))' : 'nn(vBind*9.)*.75+nn(vBind*30.)*.25'};}`)
@@ -74,7 +78,8 @@ function brocade(base) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMre.z;')
       .replace('#include <opaque_fragment>', `${RIM}
       if(uDis>0.)outgoingLight+=uTint*smoothstep(.1,0.,holes()-uDis)*2.;
-      #include <opaque_fragment>`);
+      #include <opaque_fragment>
+      gl_FragColor.a=uMark;`);
   }; m.customProgramCacheKey = () => 'brocade' + (LOW ? 'l' : ''); base.dispose(); return m;
 }
 /* A troop uses the same packed GLB layout as the heroes, with one colour atlas per side.
@@ -133,7 +138,7 @@ const TroopPack = {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre; varying vec3 vMre, vBind;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec3(mre.xy,4.*mre.z); vBind=position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vMre,vBind; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uDis;
+        varying vec3 vMre,vBind; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uDis,uMark;
         float holes(){vec3 p=fract(floor(vBind*32.)*.3183099+.1)*17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}`)
         .replace('#include <lights_physical_pars_fragment>', () => TOON(THREE.ShaderChunk.lights_physical_pars_fragment))
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -144,7 +149,8 @@ const TroopPack = {
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMre.z;')
         .replace('#include <opaque_fragment>', `${RIM}
           if(uDis>0.)outgoingLight+=uTint*(1.-smoothstep(0.,.1,holes()-uDis))*2.;
-          #include <opaque_fragment>`);
+          #include <opaque_fragment>
+          gl_FragColor.a=uMark;`);
     };
     m.customProgramCacheKey = () => 'troop';
     m.needsUpdate = true;
