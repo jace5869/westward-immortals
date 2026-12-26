@@ -26,16 +26,17 @@ const Keep = {
   /* Before a match, behind the loading screen, everyone in it uses each of their abilities once, unseen and unheard. Whatever that
      builds, models or programs, is then there when it is needed. s = the match about to start */
   async rehearse(s, tell) {
-    const H = s.units.filter(u => u.kind === 'hero'), id = (u, i) => u.hid + i + (u.D.ab[i].alt ? 'b' : ''), todo = H.map(u => [3, 0, 1, 2].filter(i => { const k = id(u, i); if (this.did.has(k)) return false; this.did.add(k); return true; })); if (!todo.some(q => q.length)) return;
+    const H = s.units.filter(u => u.kind === 'hero'), id = (u, i) => u.hid + i + (u.D.ab[i].alt ? 'b' : ''), todo = H.map(u => [0, 1, 2, 3].filter(i => !this.did.has(id(u, i)))), used = []; if (!todo.some(q => q.length)) return;
     const T = [0, 1].map(t => H.filter(u => u.team === t)), R = new Sim({ hero: s.player.hid, mode: Math.max(1, T[0].length), diff: 0, map: s.o.map, seed: 7, picks: T.map(L => L.map(u => u.hid)), kits: T.map(L => L.map(u => u.D.ab.map(a => a.alt ? 1 : 0))) }), on = Snd.on, t0 = performance.now(), late = () => performance.now() - t0 > 4500;
     R.think = () => { }; R.waveT = 1e9; Snd.on = false; sim = R; fx.team = 0; eyeHome(); const A = R.units.filter(u => u.kind === 'hero'), P = R.player, d = P.dir, S = Math.sin(d), C = Math.cos(d), n = [0, 0], base = new Set(scene.children), step1 = dt => { for (const v of views.values()) v.update(dt, 1); fx.projs(R.projs, dt); fx.zones(R.zones, dt); fx.update(dt, cam, HH * PR); };
     for (const u of A) { const k = n[u.team]++, a = [0, -2.4, 2.4][k] || 0, f = u.team ? 5 : 0; if (u !== P) { u.x = P.x + S * f + C * a; u.z = P.z + C * f - S * a; u.dir = u.team ? d + Math.PI : d; } u.lvl = 9; R.restat(u); u.hp = u.max *= 50; u.look = {}; views.set(u.id, viewOf(u)); } for (let i = 0; i < 8; i++) camera(.2);
     try {
-      let k = 0; const N = 190; for (; k < N && !late(); k++) {
-        for (const [q, u] of A.entries()) { const L = todo[q]; u.st.inv = 9; u.hp = u.max; u.res = 100; u.cmd.ax = Math.sin(u.dir); u.cmd.az = Math.cos(u.dir); u.cmd.ad = 5; u.cmd.atk = k > 120; if (L && L.length && (L[0] === 3 ? k === 2 + q * 4 : k > 118 && !u.casting && (k + q * 3) % 16 === 0)) { u.cds = [0, 0, 0, 0]; const i = L.shift(); R.cast(u, i); } }
+      let k = 0; const N = 124; for (; k < N && !late(); k++) {
+        for (const [q, u] of A.entries()) { const L = todo[q]; u.st.inv = 9; u.hp = u.max; u.res = 100; u.cmd.ax = Math.sin(u.dir); u.cmd.az = Math.cos(u.dir); u.cmd.ad = 5; u.cmd.atk = k > 40; if (L && L.length && !u.casting && (L[0] === 3 ? k >= 26 + q * 3 : (k + q) % 7 === 0)) { u.cds = [0, 0, 0, 0]; const i = L.shift(); R.cast(u, i); used.push([k + (i === 3 ? 64 : 22), id(u, i)]); } }
         R.step(1 / 60); R.step(1 / 60); for (const e of R.ev.splice(0)) if (e.type === 'fx') { const v = views.get(e.u); fx.play(e, v && v.rig); } else if (/^(swing|drain|shoot|hit|zone|dodge)$/.test(e.type)) handle(e); step1(1 / 30);
         if (k % 4 === 3) { this.build(scene.children.filter(o => !base.has(o))); tell(k / N); if (k % 12 === 11) await tick(); }
       }
+      for (const [at, q] of used) if (k >= N || k >= at) this.did.add(q); // on a slow phone the time runs out first: what was not shown in full is rehearsed again before the next match
     } catch (e) { console.warn('rehearsal', e); }
     try { for (let i = 0; i < 60 && (fx.L.length || fx.later.length); i++) step1(.3); } catch (e) { console.warn('rehearsal end', e); }
     this.last = { ms: performance.now() - t0 | 0, programs: gl.info.programs.length }; clearMatch(); fx.shake = 0; slowT = hitFx = dmgFlash = 0; Snd.on = on; await this.ready(2500);
