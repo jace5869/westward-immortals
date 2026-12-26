@@ -65,7 +65,7 @@ function paint(S, geo, look, hide, forge) {
     for (let c = 0; c < 3; c++) C2[i * 4 + c] = clamp(l[c] / sum, 0, 1) * 255; M2[i * 4] = clamp(met / sum, 0, 1) * 255; M2[i * 4 + 1] = clamp(ro / sum, 0, 1) * 255; M2[i * 4 + 2] = clamp(gl / sum, 0, 1) * 255; M2[i * 4 + 3] = clamp(th / sum, 0, 1) * 255;
   }
   const o = new THREE.BufferGeometry(); for (const n in a) o.setAttribute(n, n === 'color' ? new THREE.BufferAttribute(C2, 4, true) : n === 'mre' ? new THREE.BufferAttribute(M2, 4, true) : a[n]); let I = geo.index;
-  if (gone) { const s = I.array, k = []; for (let i = 0; i < s.length; i += 3) if (!(gone[s[i]] && gone[s[i + 1]] && gone[s[i + 2]])) k.push(s[i], s[i + 1], s[i + 2]); I = new THREE.BufferAttribute(new Uint16Array(k), 1); } o.setIndex(I); o.boundingSphere = geo.boundingSphere; return o;
+  if (gone) { const s = I.array, k = []; for (let i = 0; i < s.length; i += 3) if (!(gone[s[i]] && gone[s[i + 1]] && gone[s[i + 2]])) k.push(s[i], s[i + 1], s[i + 2]); I = new THREE.BufferAttribute(new Uint16Array(k), 1); } if (geo.userData.dark) o.userData.dark = gone ? new THREE.BufferAttribute(geo.userData.dark.array.filter((_, i, s) => { i -= i % 3; return !(gone[s[i]] && gone[s[i + 1]] && gone[s[i + 2]]); }), 1) : geo.userData.dark; o.setIndex(I); o.boundingSphere = geo.boundingSphere; return o;
 }
 /* what makes room when something is worn on the head. x y z are measured from the head bone, in head sizes */
 const BARE = {

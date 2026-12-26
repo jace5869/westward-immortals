@@ -258,6 +258,8 @@ class Structure {
   }
   static glow() { if (!Structure._g) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.25, 'rgba(255,255,255,.45)'); q.addColorStop(.6, 'rgba(255,255,255,.1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); Structure._g = new THREE.CanvasTexture(c); } return Structure._g; }
   mesh(S, node) { const geo = new THREE.BufferGeometry(); for (const n in S.geo.attributes) geo.setAttribute(n, S.geo.attributes[n]); geo.boundingSphere = S.geo.boundingSphere; const set = { S, geo, node, live: S.parts.map(() => true) }; this.index(set); const m = set.m = new THREE.Mesh(geo, this.mat); m.castShadow = m.receiveShadow = true; node.add(m); this.sets.push(set); return m; }
+  /* the match is over: its own lists of triangles go, the shared model stays */
+  free() { for (const s of this.sets) s.geo.dispose(); this.G.traverse(q => { if (q.isMesh && q !== this.core && !this.sets.some(s => s.geo === q.geometry) && q.geometry.index && q.geometry.drawRange.count !== Infinity) q.geometry.dispose(); }); this.core?.geometry.dispose(); this.mat.dispose(); }
   index(set) { const S = set.S; let n = 0; S.parts.forEach((p, i) => { if (set.live[i]) n += p.i1 - p.i0; }); const I = new Uint32Array(n); let w = 0; S.parts.forEach((p, i) => { if (set.live[i]) { I.set(S.I.subarray(p.i0, p.i1), w); w += p.i1 - p.i0; } }); set.geo.setIndex(new THREE.BufferAttribute(I, 1)); if (set.m) set.m.visible = n > 0; }
   /* turn one part into a loose piece */
   drop(set, i, o = {}) {
