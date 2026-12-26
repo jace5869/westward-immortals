@@ -24,5 +24,6 @@ func _init():
 		if j.has("dark"): R.dark = make(j, by(j.dark).to_int32_array(), true)
 		var im := Image.create_from_data(j.bones.size() * 3, R.frames, false, Image.FORMAT_RGBAF, by(j.pose)); im.convert(Image.FORMAT_RGBAH); R.pose = ImageTexture.create_from_image(im)
 		if j.get("face"): Image.load_from_file("res://import/rig_%s_face.png" % id).save_png("res://models/%s_face.png" % id)
+		if j.get("pic"): Image.load_from_file("res://import/rig_%s_paint.png" % id).save_png("res://models/%s_paint.png" % id)
 		print(id, " ", error_string(ResourceSaver.save(R, "res://models/%s.res" % id, ResourceSaver.FLAG_COMPRESS)), " ", FileAccess.get_file_as_bytes("res://models/%s.res" % id).size() / 1024, " KB")
 	quit()
