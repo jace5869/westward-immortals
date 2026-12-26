@@ -35,3 +35,11 @@ float far_shadow(vec3 w) {
 vec4 lamp_at(vec3 w) { vec4 l = texture(lamp_t, (w.xz - lamp_box.xy) * lamp_box.zw); return vec4(l.rgb * l.rgb * (22.0 / (1.0 + max(w.y - 1.0, 0.0) * (0.5 + 0.12 * w.y))) * IPI, l.a); }
 vec3 soft_light(vec3 n) { return mix(hemi_b, hemi_a, n.y * 0.5 + 0.5) + fill_col * max(dot(n, fill_dir), 0.0); }
 vec3 bump(vec3 e, vec3 N, vec2 uv, vec2 k) { vec3 q0 = dFdx(e), q1 = dFdy(e); vec2 s0 = dFdx(uv), s1 = dFdy(uv); vec3 a = cross(q1, N), b = cross(N, q0), T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float d = max(dot(T, T), dot(B, B)), s = d == 0.0 ? 0.0 : inversesqrt(d); return normalize((T * k.x + B * k.y) * s + N * sqrt(max(0.05, 1.0 - dot(k, k)))); }
+
+// scenery between the lens and the hero opens up round the hero (open_at: where, how wide, how much)
+global uniform vec4 open_at;
+bool gone(vec3 w, vec2 px, vec3 cam) {
+	if (w.y < 2.0) { return false; }
+	vec2 d = w.xz - cam.xz, g = cam.xz + d * cam.y / max(0.01, cam.y - w.y); float a = 1.0 - open_at.w * smoothstep(2.1, 3.2, w.y) * (1.0 - smoothstep(open_at.z * 0.66, open_at.z, min(distance(g, open_at.xy), distance(w.xz, open_at.xy) * 1.2)));
+	return a < 0.995 && a <= fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
+}

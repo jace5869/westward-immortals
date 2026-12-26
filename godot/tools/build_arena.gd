@@ -18,7 +18,8 @@ func tex(map, id) -> ImageTexture:
 func raw(q: Dictionary) -> ImageTexture:
 	var i := Image.create_from_data(int(q.w), int(q.h), false, Image.FORMAT_RGBA8, bytes(q.bin)); i.generate_mipmaps(); return ImageTexture.create_from_image(i)
 func mesh(e: Dictionary) -> ArrayMesh:
-	var A := []; A.resize(Mesh.ARRAY_MAX); var n := int(e.n); A[Mesh.ARRAY_VERTEX] = v3(f32(e.pos)); A[Mesh.ARRAY_NORMAL] = v3(f32(e.nor)); var fl := 0
+	var A := []; A.resize(Mesh.ARRAY_MAX); var n := int(e.n); A[Mesh.ARRAY_VERTEX] = v3(f32(e.pos)); var fl := 0
+	if e.has("nor"): A[Mesh.ARRAY_NORMAL] = v3(f32(e.nor))
 	if e.has("kk"):
 		var kk := f32(e.kk); var u := PackedVector2Array(); u.resize(n)
 		for i in n: u[i] = Vector2(kk[i], 0)
@@ -38,10 +39,21 @@ func mesh(e: Dictionary) -> ArrayMesh:
 	else: I = PackedInt32Array(range(n))
 	for i in range(0, I.size() - 2, 3): var t := I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t # Godot looks at triangles the other way round
 	A[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, fl); return m
+## how high a piece reaches in the arena, over all its copies
+func top(e: Dictionary, M: ArrayMesh) -> float:
+	var y := -99.0; var b := M.get_aabb()
+	if e.has("inst"):
+		var t := f32(e.inst)
+		for i in int(e.count): y = maxf(y, (xf(t, i) * b).end.y)
+	else: y = (xf(f32(e.mat)) * b).end.y
+	return y
 func add(root: Node3D, e: Dictionary, map: String):
 	var M := mesh(e); var m: Material
 	match e.kind:
-		"kit": m = mat("kit" + ("t" if e.tri else "") + ("d" if e.side else ""), "kit_rock" if e.tri else ("kit_two" if e.side else "kit"))
+		"kit":
+			var tall := "_open" if top(e, M) > 3.0 else ""
+			m = mat("kit" + ("t" if e.tri else "") + ("d" if e.side else "") + tall, ("kit_rock" if e.tri else ("kit_two" if e.side else "kit")) + tall)
+		"below": m = mat("below", "below", {"a0": Vector3(e.a0[0], e.a0[1], e.a0[2]), "b0": Vector3(e.b0[0], e.b0[1], e.b0[2]), "amp": e.amp, "sky_dir": Vector3(e.sk[0], e.sk[1], e.sk[2])})
 		"ground": m = mats["ground"]
 		"leaf": m = mat("leaf" + e.tex, "leaf", {"tex": tex(map, e.tex)})
 		"grass": m = mat("grass%s%s" % [e.h, str(e.g)], "grass", {"g0": Vector3(e.g[0][0], e.g[0][1], e.g[0][2]), "g1": Vector3(e.g[1][0], e.g[1][1], e.g[1][2]), "g2": Vector3(e.g[2][0], e.g[2][1], e.g[2][2]), "tall": e.h})
