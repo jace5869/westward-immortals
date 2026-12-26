@@ -30,5 +30,5 @@ void fragment() {
 	base = mix(base, base * (wp.z < 0.0 ? vec3(1.12, 0.86, 0.8) : vec3(0.92, 1.0, 1.04)), gK.y * smoothstep(2.0, 30.0, abs(wp.z)));
 	if (gn || sl > 0.06) { vec2 q = (gN.xy * 2.0 - 1.0) * (1.0 - pud); float fl = smoothstep(60.0, 18.0, -VERTEX.z) * 0.7 + 0.3; NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(vec3(q.x, 0.0, q.y) * fl + gG * 1.2, 0.0)).xyz); }
 	vec4 lm = lamp_at(wp); float ao = mix(0.35, 1.0, smoothstep(0.1, 0.64, gN.a)) * mix(0.25, 1.0, lm.a), sh = far_shadow(wp + gV * 0.05);
-	ALBEDO = base * sh * mix(0.72, 1.0, ao); ROUGHNESS = clamp(mix(mix(gN.b, gN.b * 0.5, wet), 0.045, pud), 0.045, 1.0); SPECULAR = ROUGHNESS < 0.74 ? 0.5 * sh : 0.0; EMISSION = base * (soft_light(gV) * ao + lm.rgb); FOG = hz;
+	ALBEDO = base * sh * mix(0.72, 1.0, ao); ROUGHNESS = clamp(mix(mix(gN.b, gN.b * 0.5, wet), 0.045, pud), 0.045, 1.0); SPECULAR = ROUGHNESS < 0.74 ? 0.5 * sh : 0.0; EMISSION = base * (soft_light(gV) + lm.rgb) * ao; FOG = hz;
 }

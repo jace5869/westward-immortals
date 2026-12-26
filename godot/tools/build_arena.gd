@@ -15,6 +15,8 @@ func mat(key: String, shader: String, p := {}) -> ShaderMaterial:
 	mats[key] = m; return m
 func tex(map, id) -> ImageTexture:
 	var i := Image.load_from_file("res://import/%s_%s.png" % [map, id]); i.generate_mipmaps(); return ImageTexture.create_from_image(i)
+func raw(q: Dictionary) -> ImageTexture:
+	var i := Image.create_from_data(int(q.w), int(q.h), false, Image.FORMAT_RGBA8, bytes(q.bin)); i.generate_mipmaps(); return ImageTexture.create_from_image(i)
 func mesh(e: Dictionary) -> ArrayMesh:
 	var A := []; A.resize(Mesh.ARRAY_MAX); var n := int(e.n); A[Mesh.ARRAY_VERTEX] = v3(f32(e.pos)); A[Mesh.ARRAY_NORMAL] = v3(f32(e.nor)); var fl := 0
 	if e.has("kk"):
@@ -64,7 +66,7 @@ func add(root: Node3D, e: Dictionary, map: String):
 	root.add_child(N); N.owner = root
 func _init():
 	for map in OS.get_cmdline_user_args():
-		B = FileAccess.get_file_as_bytes("res://import/%s.bin" % map); var j = JSON.parse_string(FileAccess.get_file_as_string("res://import/%s.json" % map)); mats = {}; var g := {"ctl": tex(map, j.ctl)}
+		B = FileAccess.get_file_as_bytes("res://import/%s.bin" % map); var j = JSON.parse_string(FileAccess.get_file_as_string("res://import/%s.json" % map)); mats = {}; var g := {"ctl": raw(j.ctl)}
 		for k in j.ground:
 			var v = j.ground[k]; g[k] = v if not v is Array else (Vector4(v[0], v[1], v[2], v[3]) if v.size() == 4 else Vector3(v[0], v[1], v[2]))
 		mat("ground", "ground", g); var root := Node3D.new(); root.name = map
