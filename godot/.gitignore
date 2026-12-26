@@ -4,3 +4,4 @@
 /test/rules_exact.gd
 /build/
 *.tmp
+/import/
