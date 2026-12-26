@@ -5,9 +5,10 @@ func _initialize():
 	for a in OS.get_cmdline_user_args(): var kv := a.split("="); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	if args.has("w"): root.content_scale_size = Vector2i(0, 0); root.size = Vector2i(int(args.w), int(args.h)); DisplayServer.window_set_size(root.size)
 	main = load("res://game/main.tscn").instantiate(); root.add_child(main); await process_frame
-	if args.has("title"): await shot("title"); quit(); return
+	if args.has("title"): await shot("title"); if args.has("maps"): main.maps(); await shot("maps")
+	if args.has("title"): quit(); return
 	if args.has("touch"): await fingers(); quit(); return
-	main.args = {"auto": "1"} if not args.has("still") else {}; main.sel = {"hero": args.get("hero", "wukong"), "mode": int(args.get("mode", "3")), "diff": int(args.get("diff", "1"))}; main.start(); var M = main.M; main.hud.touch = not args.has("keys"); M.o.auto = not args.has("still"); var at := Array(args.get("at", "20").split(",")).map(func(x): return float(x)); t0 = Time.get_ticks_msec()
+	main.args = {"auto": "1"} if not args.has("still") else {}; main.sel = {"map": main.sel.map, "hero": args.get("hero", "wukong"), "mode": int(args.get("mode", "3")), "diff": int(args.get("diff", "1"))}; main.start(); var M = main.M; main.hud.touch = not args.has("keys"); M.o.auto = not args.has("still"); var at := Array(args.get("at", "20").split(",")).map(func(x): return float(x)); t0 = Time.get_ticks_msec()
 	if args.has("pad"): await controller(); M.finish(); quit(); return
 	while at.size() > 0 and is_instance_valid(main.M) and main.M:
 		if not args.has("slow") and M.s.t < at[0] - 1.5: M.finish(); M.steps(30); pass

@@ -1,18 +1,18 @@
 # Westward Immortals in Godot (test)
 
-A proof, not the game yet: Sun Wukong's abilities, one arena (Cloud Terrace), whole matches with troops, computer heroes and the crane, as an Android app that can be
-compared with the current one on the same phone. The web game in `src/` stays the original. **Nothing here is written twice by hand if a tool can carry it over.**
+On its way to replace the current app: all ten arenas and their bosses, whole matches with troops and computer heroes, as an Android app. The web game in `src/` stays the original. **Nothing here is written twice by hand if a tool can carry it over.**
 
 | What | Comes from | Tool | Ends up in |
 |---|---|---|---|
 | Match rules | `src/sim.js`, `arts.js`, `support` | `node godot/tools/js2gd.js` | `game/rules.gd` (do not edit) |
-| Arena, its shadows and light | the running web game | `tools/export-arena.js`, `build_arena.gd` | `arenas/` |
-| Fighters and every movement | the running web game | `tools/export-rigs.js`, `build_rigs.gd` | `models/*.res` |
+| Arenas, their shadows and light, the things in them | the running web game | `tools/export-arena.js`, `build_arena.gd` | `arenas/` |
+| Materials only one arena or boss has (water, lava, ice, silk) | the running web game | `tools/gl2gd.js` translates them | `shaders/arena/` |
+| Fighters, bosses and every movement | the running web game | `tools/export-rigs.js` (`"boss":"flame"` for a boss), `build_rigs.gd` | `models/*.res` |
 | Glowing effect programs | `src/fx.js` MODES | `tools/export-fx.js` | `shaders/fx/` |
 | Sounds | `tools/sound.sh bench` | `tools/sounds.py` | `sound/` |
 
 Written for Godot: `match.gd` (one match: thread, camera, events), `views.gd` (who looks how), `fx.gd` (light, sparks, dust, stones), `arts.gd` (abilities),
-`hud.gd` (screen, touch, keys, controller), `film.gd` (the web game's colours), `snd.gd`, `main.gd`.
+`hud.gd` (screen, touch, keys, controller), `life.gd` (what lives in an arena), `film.gd` (the web game's colours), `snd.gd`, `main.gd`.
 
 ## Things to know
 - **The rules run on their own thread.** They may only be read or changed in `Match._process`, before the next job starts. `_draw()` paints a copy.
@@ -35,5 +35,14 @@ godot --path godot -s test/play.gd -- out=/tmp/p at=20,60 w=1280 h=590        # 
 `tools/android-setup.sh` once, then `tools/apk.sh` → `build/westward-godot.apk`. It installs beside the current app (blue icon), shows up on Android TV, and wants a controller there.
 The key in `icons/test.keystore` is public on purpose: it is for tests only.
 
+## A new or changed arena
+```
+node build.js && node tools/cap.js godot/tools/export-arena.js '{"touch":1,"w":390,"h":844,"map":"flame"}'      # Cloud Terrace also writes the guardians and the peach that all arenas share
+godot --path godot -s tools/build_arena.gd -- flame
+godot --path godot -s test/arena_shaders.gd -- flame_      # do its materials compile?
+godot --path godot -s test/shot.gd -- flame -4 6 /tmp/x.jpg  # a picture from the game's camera
+```
+`game/life.gd` holds what moves in an arena: the air, passers-by, the sandstorm, webs, powder kegs, souls. It is written by hand after `src/arenas/*.js`.
+
 ## Not here yet
-The other seven heroes' abilities (plain shapes in their colours for now), nine arenas, outfits, sets, mastery, the opening scene, settings, the shoulder camera.
+The other seven heroes' abilities (plain shapes in their colours for now), outfits, sets, mastery, the opening scene, settings, the shoulder camera.

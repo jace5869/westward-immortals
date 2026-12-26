@@ -10,10 +10,12 @@ var fx: Fx; var all := {}; var troops := {}; var map := "terrace"; var player: D
 var mats := {}
 func skin(id: String) -> ShaderMaterial:
 	if mats.has(id): return mats[id]
-	var R := rig(id); var m := ShaderMaterial.new(); var beast := R.style == "boss" or id == "skel"
+	var R := rig(id)
+	if R.look: mats[id] = R.look; return R.look
+	var m := ShaderMaterial.new(); var beast := R.style == "boss" or id == "skel"
 	m.shader = load("res://shaders/beast.gdshader" if beast else "res://shaders/hero.gdshader"); m.set_shader_parameter("pose_t", R.pose)
 	if beast: 
-		if R.style == "boss": m.set_shader_parameter("paint", load("res://models/%s_paint.png" % id))
+		if ResourceLoader.exists("res://models/%s_paint.png" % id): m.set_shader_parameter("paint", load("res://models/%s_paint.png" % id)); m.set_shader_parameter("paint_k", 2.2 if id == "boss_palace" else 1.0)
 	else: m.set_shader_parameter("damask", load("res://models/damask.png")); m.set_shader_parameter("orm_t", load("res://models/orm.png"))
 	mats[id] = m; return m
 func shade(id: String) -> ShaderMaterial:
@@ -52,7 +54,13 @@ func add_one(u: Dictionary) -> One:
 	if o.R.trail.size() == 2:
 		for i in 3: o.trails["atk%d" % i] = ribbon(o.R, "atk%d" % i); o.trails["atk%dm" % i] = ribbon(o.R, "atk%dm" % i)
 		o.trail = MeshInstance3D.new(); o.trail.material_override = fx.mat("swoosh"); o.trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.trail.visible = false; o.m.add_child(o.trail); o.trail.set_instance_shader_parameter("c1", fx.col(o.R.trail[0], 1.8)); o.trail.set_instance_shader_parameter("c2", fx.col(o.R.trail[1], 1.3))
-	all[u.id] = o; return o
+	hang(o, id); all[u.id] = o; return o
+## what else hangs on a boss: flames, glowing eyes, a mirror
+func hang(o: One, id: String):
+	for M in o.R.parts:
+		var q := MeshInstance3D.new(); q.mesh = M; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.m.add_child(q); o.parts.append(q)
+		if M.surface_get_material(0) == null: q.material_override = skin(id)
+		for k in ["rim", "rim_k", "tint"]: q.set_instance_shader_parameter(k, o.m.get_instance_shader_parameter(k))
 ## the ribbon of light a weapon draws in one blow, worked out once from the recorded movement
 func ribbon(R: RigData, clip: String) -> Mesh:
 	return fx.geo("rib_%s_%s" % [R.id, clip], func():
@@ -73,7 +81,7 @@ func clear():
 	all.clear()
 	for k in troops: troops[k].mm.visible_instance_count = 0; troops[k].L.clear()
 func place(u: Dictionary): # a guardian or a pagoda
-	var o := One.new(); o.u = u; o.x = u.x; o.z = u.z; var tier = u.get("tier"); var n := Node3D.new(); add_child(n); n.position = Vector3(u.x, 0, u.z); var s: Node3D = load("res://arenas/%s_%s%d_%d.scn" % [map, u.kind, int(u.team), int(tier) if tier != null else 2]).instantiate(); n.add_child(s); o.m = MeshInstance3D.new(); n.add_child(o.m); o.size = 0.0; o.set_meta("n", n); o.parts = s.find_children("*", "GeometryInstance3D", true, false); all[u.id] = o
+	var o := One.new(); o.u = u; o.x = u.x; o.z = u.z; var tier = u.get("tier"); var n := Node3D.new(); add_child(n); n.position = Vector3(u.x, 0, u.z); var s: Node3D = load("res://arenas/%s%d_%d.scn" % [u.kind, int(u.team), int(tier) if tier != null else 2]).instantiate(); n.add_child(s); o.m = MeshInstance3D.new(); n.add_child(o.m); o.size = 0.0; o.set_meta("n", n); o.parts = s.find_children("*", "GeometryInstance3D", true, false); all[u.id] = o
 func update(units: Array, dt: float, al: float):
 	var here := {}
 	for u in units:
@@ -127,7 +135,8 @@ func fighter(o: One, dt: float):
 	m.visible = o.seen
 	if not o.seen: return
 	m.transform = Transform3D(B.scaled(Vector3.ONE * S), P); var v := Vector4(o.f, o.was, o.mix, 0); m.set_instance_shader_parameter("pose", v); if o.d: o.d.set_instance_shader_parameter("pose", v)
-	m.set_instance_shader_parameter("state", Vector4(minf(o.flash, 0.24 if boss else 0.32), dis, 0.72 if u.get("ghostT") != null and u.get("ghostT") > 0 else o.tint, 0))
+	var w := Vector4(minf(o.flash, 0.24 if boss else 0.32), dis, 0.72 if u.get("ghostT") != null and u.get("ghostT") > 0 else o.tint, 0); m.set_instance_shader_parameter("state", w)
+	for q in o.parts: q.set_instance_shader_parameter("pose", v); q.set_instance_shader_parameter("state", w)
 	if o.trail:
 		var a = u.get("act"); var on: bool = o.dead <= 0 and a != null and o.trails.has(o.clip); var p: float = a.t / a.d if on else 0.0; on = on and p > 0.18 and p < 0.95; o.trail.visible = on
 		if on: o.trail.mesh = o.trails[o.clip]; o.trail.set_instance_shader_parameter("q_", Vector4((p - 0.18) / 0.54, 1.0 - clampf((p - 0.72) / 0.23, 0, 1), 0, 0))

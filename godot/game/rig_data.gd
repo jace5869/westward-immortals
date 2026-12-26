@@ -10,5 +10,7 @@ class_name RigData extends Resource
 @export var base := 1.2 ## how big it stands
 @export var style := ""
 @export var trail := []
+@export var look: ShaderMaterial ## only when the web game draws this one with a material of its own
+@export var parts: Array[ArrayMesh] = [] ## what else hangs on it: flames, glowing eyes. Each knows its material, or has none and wears the body's
 const HAND := {"near": 0, "tip": 1, "R": 2, "L": 3, "head": 4, "chest": 5}
 func mark(f: float, k: int) -> Vector3: var i := int(f) * 18 + k * 3; return Vector3(marks[i], marks[i + 1], marks[i + 2])

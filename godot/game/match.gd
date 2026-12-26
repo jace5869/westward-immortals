@@ -2,22 +2,21 @@ class_name Match extends Node3D
 ## One match on screen: the rules run on their own thread, this draws them, listens to the player and turns events into light and sound.
 const STEP := 1.0 / 60.0
 signal over(won: bool)
-var s; var P: Dictionary; var o := {}; var arena: Arena; var views: Views; var fx: Fx; var hud: Hud; var snd: Snd; var cam: Camera3D
+var s; var P: Dictionary; var o := {}; var arena: Arena; var life: Life; var views: Views; var fx: Fx; var hud: Hud; var snd: Snd; var cam: Camera3D
 var acc := 0.0; var job := -1; var work := 0.0; var al := 0.0; var clock := 0.0; var cost := 0.0; var paused := false; var slowT := 0.0; var slowK := 1.0; var camP := Vector3.ZERO; var zoomK := 1.0; var ultT := 0.0; var ultK := 0.0; var endT := -1.0; var won := false; var wake := 0.0
-var things := {}; var key_ := 0; var zonesV := {}; var shotsV := {}; var marks: Array[MeshInstance3D] = []; var used := 0; var hot: Array = []; var you: MeshInstance3D; var want = null; var lock = null; var openD := 9.5; var heartT := 0.0
+var things := {}; var key_ := 0; var zonesV := {}; var shotsV := {}; var marks: Array[MeshInstance3D] = []; var used := 0; var hot: Array = []; var you: MeshInstance3D; var want = null; var lock = null; var openD := 9.5; var heartT := 0.0; var dome := 9.5
 var stick := Vector2.ZERO; var hold := false; var dodge := false; var aiming = null # what the hands say (hud.gd fills these in)
 func begin(opts: Dictionary, a: Arena, S: Snd):
 	o = opts; arena = a; snd = S; fx = Fx.new(); add_child(fx); views = Views.new(); views.fx = fx; views.map = arena.id; add_child(views); cam = Camera3D.new(); cam.near = 0.5; cam.far = 420.0; add_child(cam); cam.make_current()
 	s = load("res://game/rules.gd").new(); s.tables(); s.start({"hero": o.hero, "mode": float(o.mode), "diff": float(o.diff), "map": arena.id, "seed": float(randi() % 100000), "auto": o.get("auto", false), "alts": []}); P = s.player; views.player = P; snd.me = P.id; camP = Vector3(P.x, 0, P.z)
 	you = MeshInstance3D.new(); you.mesh = fx.flat(); you.material_override = fx.mat("mark"); you.set_instance_shader_parameter("tint", Color("#8dffe8", 0.85)); you.set_instance_shader_parameter("form", Vector4(1, 1, 0.9, 0)); you.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(you)
-	props(); warm(); views.cam_at = camP; views.update(s.units, 0.0, 1.0); snd.tune("a_" + arena.id, true, -10.0); snd.scenery(arena.id)
+	props(); life = Life.new(); add_child(life); life.begin(self); warm(); views.cam_at = camP; views.update(s.units, 0.0, 1.0); snd.tune("a_" + arena.id, true, -10.0); snd.scenery(arena.id)
 ## a dictionary cannot be a key: its contents change. So everything that needs a picture gets a number
 func id_of(q: Dictionary) -> int:
 	if not q.has("_k"): key_ += 1; q["_k"] = key_
 	return q["_k"]
 func props():
-	for p in s.peaches:
-		var m := MeshInstance3D.new(); var b := SphereMesh.new(); b.radius = 0.42; b.height = 0.84; b.radial_segments = 16; b.rings = 8; m.mesh = b; var M := StandardMaterial3D.new(); M.albedo_color = Color("#ff9dbb"); M.emission_enabled = true; M.emission = Color("#ff6f9a"); M.emission_energy_multiplier = 0.5; m.material_override = M; m.position = Vector3(p.x, 1.1, p.z); add_child(m); things[id_of(p)] = m
+	for p in s.peaches: var m: Node3D = load("res://arenas/peach.scn").instantiate(); m.position = Vector3(p.x, 1.15, p.z); m.scale = Vector3.ONE * 1.5; add_child(m); things[id_of(p)] = m
 	for q in s.shrines: var m := MeshInstance3D.new(); m.mesh = fx.flat(); m.material_override = fx.mat("mark"); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = Vector3(q.x, 0.07, q.z); m.scale = Vector3(q.r, 1, q.r); add_child(m); things[id_of(q)] = m
 ## every effect is shown once, unseen, behind the opening curtain: the phone builds its programs now and not in the middle of a fight
 func warm():
@@ -32,6 +31,7 @@ func warm():
 	for m in L: fx.free_mesh(m)
 	rod.queue_free()
 func finish(): 
+	life.calm()
 	if job != -1: WorkerThreadPool.wait_for_task_completion(job); job = -1
 func steps(n: int):
 	var t := Time.get_ticks_usec()
@@ -47,7 +47,7 @@ func _process(raw: float):
 	if paused: dt = 0.0
 	var E: Array = s.ev; s.ev = []
 	for e in E: handle(e)
-	views.cam_at = camP; views.update(s.units, dt, al); ground(dt); shots(dt); extras(dt); fx.update(dt); camera(raw)
+	views.cam_at = camP; views.update(s.units, dt, al); ground(dt); shots(dt); extras(dt); life.update(dt); fx.update(dt); camera(raw)
 	if endT >= 0: endT += raw
 	if not P.dead and P.hp < P.max * 0.27 and clock - heartT > 0.95 and s.over == null: heartT = clock; snd.play("heart", 0.9)
 	var L: Array = P.offers; hud.gather(self, raw, L[0] if L.size() > 0 else null); command(raw)
@@ -68,7 +68,7 @@ func camera(dt: float):
 	var D: float = (27.5 if tall else 20.5) * (1.0 + ultK * 0.22) * (1.12 if P.st.giant > 0 else 1.0); var pit: float = (1.0 if tall else 0.93) - ultK * 0.12; var at := camP + Vector3(0, D * sin(pit) + 0.8, D * cos(pit) - (0.6 if tall else 1.1)); cam.fov = 52.0 if tall else 38.0
 	var q: float = pow(minf(1.1, fx.shake), 1.6) * 0.5
 	if q > 0.001: var t := clock * 38.0; at += Vector3(sin(t * 1.1) * q, sin(t * 1.7 + 2.0) * q * 0.8, 0)
-	cam.look_at_from_position(at, at + Vector3(0, -sin(pit), -cos(pit))); Arena.glob("open_at", Vector4(camP.x, camP.z - 0.8, 8.5 if tall else 9.5, 1.0)); arena.follow(camP)
+	dome = lerpf(dome, arena.dome(F.x, F.z, tall), minf(1.0, dt * 3.0)); cam.look_at_from_position(at, at + Vector3(0, -sin(pit), -cos(pit))); Arena.glob("open_at", Vector4(F.x, F.z - 0.8, dome, 1.0)); arena.follow(camP)
 	var i := 0
 	for p in [Vector4(F.x, 0.75, F.z, 1.0)]: Arena.glob("push%d" % i, p); i += 1
 	you.visible = not P.dead and not P.st.hide > 0; you.position = Vector3(F.x, 0.06, F.z); you.scale = Vector3.ONE * 1.0 * P.scale
@@ -100,7 +100,7 @@ func ground(dt: float):
 			elif a.aim == "line": warn({"shape": "line", "x": u.x, "z": u.z, "d": c.d, "w": a.get("width") if a.get("width") != null else 1.0, "len": a.range}, k, false)
 		if (u.kind == "tower" or u.kind == "core") and dist(u, P) < 14.5 and s.attackable(u): var r := 6.8 if s.storm else 9.5; mark(4, u.x, u.z, 0, Vector3(r, 0.55, r), Color("#ff8a3a", 0.4), 1, 0, 0, true)
 	for q in s.shrines: var m: MeshInstance3D = things[id_of(q)]; var c := Color("#ffe9b0") if q.own > 1 else (Color("#35d6c4") if q.own == P.team else Color("#ff4a3d")); c.a = 0.45; m.set_instance_shader_parameter("tint", c); m.set_instance_shader_parameter("form", Vector4(1, 1, 0.93, 0))
-	for p in s.peaches: var m: MeshInstance3D = things[id_of(p)]; m.visible = (true if p.up else false); m.position.y = 1.1 + sin(clock * 2.0) * 0.12
+	for p in s.peaches: var m: Node3D = things[id_of(p)]; m.visible = (true if p.up else false); m.position.y = 1.15 + sin(clock * 2.0) * 0.14; m.rotation.y = clock * 0.9
 	if aiming != null and not P.dead: guide()
 	for i in range(used, marks.size()): marks[i].visible = false
 	# what lies on the ground for a while
@@ -179,7 +179,16 @@ func handle(e: Dictionary):
 			var u: Dictionary = e.u
 			if u.kind == "minion" and near(u.x, u.z) > 0: fx.burst({"x": u.x, "z": u.z, "y": 0.7, "n": 9, "c": ["#ff8a5a", "#ff4a3d"] if u.team else ["#8affea", "#35d6c4"], "k": 1.8, "sp": 3.0, "vy": 1.5, "l": 0.7, "s": 0.35}); fx.dust(u.x, u.z, 0.5, 4); if e.get("by") is Dictionary and e.by.get("id") == P.id: snd.play("slay", 1.0)
 		"towershot": var u = by(e.u); if u: snd.play("towershot", 1.0, u); if e.get("to") == P.id: snd.play("aimed")
-		"bossact": if e.n != "atk": snd.play("bosswarn", 1.0, e.u)
+		"bossact": if e.n != "atk": snd.play("bosswarn", 1.0, e.u); if e.n == "special": fx.wait(0.45, func(): snd.play("cry_" + arena.id, 0.6, e.u))
+		"storm":
+			if e.on: hud.say("Sandstorm", "Nobody can hit anything far away"); snd.play("wind"); snd.play("gong", 0.5)
+			else: hud.say("The storm passes", "")
+		"soul":
+			var c: String = snd.names.pal[int(e.s.u.team)]; fx.pillar(e.s.x, e.s.z, 1.1, 7, fx.col("#ffffff", 1.6), fx.col(c, 1.3), 0.8); fx.burst({"x": e.s.x, "z": e.s.z, "y": 1.2, "n": 24, "c": ["#ffffff", c], "k": 2.2, "sp": 5.0, "up": 0.8, "l": 0.9, "s": 0.35}); snd.play("level" if e.own else "heal", 1.0, e.s)
+			if e.u.id == P.id: hud.say("Soul returned" if e.own else "Soul taken", e.s.u.D.name + " comes back sooner" if e.own else "Health and speed")
+		"shrinetake": snd.play("shrinecapture", 1.0, e.s)
+		"cloud": var u = by(e.u); if u: fx.burst({"x": u.x, "z": u.z, "y": 0.3, "n": 14, "c": ["#ffffff", "#ffe9b8"], "nor": 1, "sh": "smoke", "sp": 3.0, "l": 0.6, "s": 1.0, "grow": 1.6, "a": 0.7}); if e.on and u.id == P.id: snd.play("wind", 0.35)
+		"bump": fx.dust(e.x, e.z, 0.6, 5)
 		"kill":
 			var u: Dictionary = e.e; var b = e.get("by"); fx.burst({"x": u.x, "z": u.z, "y": 1.0, "n": 40, "c": [u.D.col, "#ffffff"], "k": 2.4, "sp": 9.0, "l": 0.9, "s": 0.4, "sh": "star", "g": 4.0}); fx.pillar(u.x, u.z, 1.1, 12, fx.col(u.D.col, 1.8), fx.col("#ff4a3d" if u.team else "#35d6c4", 1.2), 1.1); fx.ring(u.x, u.z, 5, fx.col("#ffffff", 1.6), fx.col(u.D.col, 1.2), 0.6)
 			hud.feed("%s  ⚔  %s" % [b.D.name if b is Dictionary and b.get("D") else ("A guardian" if b is Dictionary and b.kind in ["tower", "core"] else "Troops"), u.D.name], u.team != P.team)
@@ -189,7 +198,7 @@ func handle(e: Dictionary):
 		"shrine": var p: Dictionary = e.s; fx.ring(p.x, p.z, p.r + 1, fx.col("#ffffff", 1.4), fx.col("#ffe9b0", 1.2), 0.7); if e.team < 2: snd.play("shrinetaken" if e.team == P.team else "shrinelost", 0.8); if e.team == P.team: hud.say("Shrine taken", "Your team hits harder while you hold it")
 		"bosswake": hud.say(e.u.name, "It wakes. Beat it and it fights for you"); snd.play("bosswake", 1.0, e.u); fx.impact(e.u.x, e.u.z, 5, "#ffcf6a", "#ffb04a", 0.5, 16)
 		"bosshit": var r: float = e.r if e.get("r") else 3.0; var l: float = e.len / 2.0 if e.get("shape") == "line" else (r * 0.6 if e.get("shape") == "cone" else 0.0); var d: float = e.d if e.get("d") != null else 0.0; fx.impact(e.x + sin(d) * l, e.z + cos(d) * l, 3.0 if e.get("shape") == "line" else minf(5.0, r * 0.8), "#ffcf6a", "#ff6a2a", 0.3 * near(e.x, e.z), 8); snd.play("hitbig" if e.n == "atk" else "bossstrike", 1.0, e)
-		"bosstame": var u: Dictionary = e.u; fx.pillar(u.x, u.z, 2.2, 14, fx.col("#fff0c0", 1.8), fx.col("#ffcf6b", 1.3), 1.4); hud.say(u.name + (" joins you" if e.team == P.team else " joins the enemy"), "March with it" if e.team == P.team else "Stop it before it reaches your guardians"); snd.play("gong"); snd.play("cry_terrace")
+		"bosstame": var u: Dictionary = e.u; fx.pillar(u.x, u.z, 2.2, 14, fx.col("#fff0c0", 1.8), fx.col("#ffcf6b", 1.3), 1.4); hud.say(u.name + (" joins you" if e.team == P.team else " joins the enemy"), "March with it" if e.team == P.team else "Stop it before it reaches your guardians"); snd.play("gong"); fx.wait(0.8, func(): snd.play("cry_" + arena.id))
 		"bossdown": fx.impact(e.u.x, e.u.z, 5, "#ffcf6a", "#ffb04a", 0.8, 30); snd.play("bossfall", 1.0, e.u)
 		"surge": hud.say("Heaven's gate opens", "Troops grow fierce. Guardians weaken."); snd.tune("battle"); snd.play("gong")
 		"wave": if e.n == 1: snd.play("drum")

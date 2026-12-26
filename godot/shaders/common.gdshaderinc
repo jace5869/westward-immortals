@@ -26,11 +26,12 @@ vec4 haze_at(vec3 w, vec3 cam) {
 	float m = abs(a - b) < 0.01 ? exp(a) : (exp(a) - exp(b)) / (a - b); float f = (1.0 - exp(-hz0.w * max(0.0, d - hz3.x) * m)) * hz3.y;
 	return vec4(hz0.rgb + hz1.rgb * pow(max(dot(r, hz2.xyz), 0.0), hz1.w), f);
 }
-float far_d(ivec2 p, float z) { vec2 c = texelFetch(far_t, p, 0).rg; return (c.r * 255.0 + c.g) / 255.0 >= z ? 1.0 : 0.0; }
+// the still shadow, softly: sixteen points in four looks. The picture holds whole numbers, 0 to 65025: they pack small
+vec4 far_g(vec2 i, float z) { return step(vec4(z), textureGather(far_t, i / far_s)); } // the four points that meet at corner i
 float far_shadow(vec3 w) {
 	vec3 c = (far_m * vec4(w, 1.0)).xyz; if (min(c.x, c.y) <= 0.002 || max(c.x, c.y) >= 0.998 || c.z >= 1.0) { return 1.0; }
-	vec2 q = c.xy * far_s - 0.5; ivec2 i = ivec2(floor(q)); vec2 f = fract(q); f = f * f * (3.0 - 2.0 * f); float z = c.z - 0.0012;
-	return mix(mix(far_d(i, z), far_d(i + ivec2(1, 0), z), f.x), mix(far_d(i + ivec2(0, 1), z), far_d(i + ivec2(1, 1), z), f.x), f.y);
+	vec2 q = c.xy * far_s - 0.5, i = floor(q), f = q - i; float z = (c.z - 0.0012) * 65025.0; vec2 a = 1.0 - f; vec4 g0_ = far_g(i, z), g1_ = far_g(i + vec2(2.0, 0.0), z), g2_ = far_g(i + vec2(0.0, 2.0), z), g3_ = far_g(i + 2.0, z);
+	return (a.y * (a.x * g0_.w + g0_.z + g1_.w + f.x * g1_.z) + a.x * g0_.x + g0_.y + g1_.x + f.x * g1_.y + a.x * g2_.w + g2_.z + g3_.w + f.x * g3_.z + f.y * (a.x * g2_.x + g2_.y + g3_.x + f.x * g3_.y)) / 9.0;
 }
 vec4 lamp_at(vec3 w) { vec4 l = texture(lamp_t, (w.xz - lamp_box.xy) * lamp_box.zw); return vec4(l.rgb * l.rgb * (22.0 / (1.0 + max(w.y - 1.0, 0.0) * (0.5 + 0.12 * w.y))) * IPI, l.a); }
 vec3 soft_light(vec3 n) { return mix(hemi_b, hemi_a, n.y * 0.5 + 0.5) + fill_col * max(dot(n, fill_dir), 0.0); }
