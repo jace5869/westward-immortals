@@ -11,7 +11,7 @@ void fragment() {
 	float h = 1.0; if (state.y > 0.0) { h = grain(floor(at * 14.0)); if (h < state.y) { discard; } }
 	vec3 own = COLOR.rgb * COLOR.rgb * pow(texture(paint, UV).rgb, vec3(paint_k)), glow = vec3(0.0);
 	if (faced > 0.0) { if (vF.z > 2.5) { own *= texture(face_t, vec2(0.503 + vF.x * 0.494, 0.497 - vF.y * 0.494)).rgb; } else if (vF.z > 1.52 && vF.x > 0.0 && vF.x < 1.0 && vF.y > 0.0 && vF.y < 1.0) { vec4 q = texture(face_t, vec2(vF.x * 0.5, 0.5 + vF.y * 0.5)); own = own * (1.0 - q.a) + q.rgb; glow = q.rgb; } }
-	vec3 base = mix(own, tint, state.z), N = FRONT_FACING ? normalize(NORMAL) : -normalize(NORMAL), S = (VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz, W = (INV_VIEW_MATRIX * vec4(N, 0.0)).xyz; float sh = far_shadow(wp + W * 0.07); vec4 lm = lamp_at(wp);
+	vec3 base = mix(own, tint, state.z), N = normalize(NORMAL), S = (VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz, W = (INV_VIEW_MATRIX * vec4(N, 0.0)).xyz; float sh = far_shadow(wp + W * 0.07); vec4 lm = lamp_at(wp);
 	NORMAL = N; ALBEDO = base * sh; ROUGHNESS = 1.0;
 	EMISSION = glow + base * (1.0 - mre.x) * (soft_light(W) + lm.rgb) + base * mre.z + edge(base, N, VIEW, S, sh, rim, rim_k) + struck(N, VIEW, state.x); if (state.y > 0.0) { EMISSION += tint * smoothstep(0.1, 0.0, h - state.y) * 2.0; } FOG = hz;
 }

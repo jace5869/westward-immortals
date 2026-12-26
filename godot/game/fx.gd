@@ -5,6 +5,7 @@ const NA := 900; const NP := 420; const NR := 90
 var clock := 0.0; var shake := 0.0; var q := 0.7 ## how many sparks: 1 = all
 var L: Array = []; var later: Array = []; var mats := {}; var geos := {}; var cols := {}; var spare: Array[MeshInstance3D] = []
 var add: MultiMesh; var nor: MultiMesh; var rocks: MultiMesh; var ia := 0; var ip := 0; var ir := 0; var lamp: OmniLight3D; var lampT := 0.0; var lampD := 1.0; var lampK := 0.0
+var snd: Snd; var arena: Arena; var films := {}; var pool := {}; var playing: Array[FilmPlay] = []
 func _ready():
 	var quad := QuadMesh.new(); quad.size = Vector2(1, 1); add = many(NA, quad, "spark", 3); nor = many(NP, quad, "puff", 2)
 	var ic := SphereMesh.new(); ic.radius = 1.0; ic.height = 2.0; ic.radial_segments = 5; ic.rings = 2; rocks = many(NR, ic, "rock", 0)
@@ -20,6 +21,18 @@ func col(c: String, k := 1.0) -> Vector3:
 func mat(mode: String) -> ShaderMaterial:
 	if not mats.has(mode): var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % (mode if mode in ["swoosh", "mark"] else "fx/" + mode)); m.render_priority = 1 if mode in ["shock", "rune", "crack_n", "crack", "tele", "sand_n"] else 4; mats[mode] = m
 	return mats[mode]
+func piece(look: String) -> ShaderMaterial:
+	if not mats.has(look): var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % look); m.render_priority = 4 if look.ends_with("ghost") else 0; mats[look] = m
+	return mats[look]
+# ---- films: abilities recorded in the web game (films/*.res) ----
+func has_film(n: String) -> bool: return ResourceLoader.exists("res://films/%s.res" % n)
+func film_of(n: String) -> FilmPlay:
+	if not films.has(n): films[n] = load("res://films/%s.res" % n); pool[n] = []
+	for p in pool[n]: if not p.busy: return p
+	var p := FilmPlay.new(); p.make(films[n], self); add_child(p); pool[n].append(p); return p
+func film(n: String, x: float, z: float, d: float, s := 1.0, who = null, loud := 1.0) -> FilmPlay:
+	var p := film_of(n); p.begin(x, z, d, s, who, loud); if not playing.has(p): playing.append(p)
+	return p
 # ---- shapes ----
 func grid(nu: int, nv: int, f: Callable) -> ArrayMesh:
 	var P := PackedVector3Array(); var U := PackedVector2Array(); var N := PackedVector3Array(); var I := PackedInt32Array()
@@ -94,5 +107,8 @@ func update(dt: float):
 			if o is MeshInstance3D and o.get_parent() == self: o.remove_meta("a"); free_mesh(o)
 			elif o: o.queue_free()
 			L.remove_at(i)
+	for i in range(playing.size() - 1, -1, -1):
+		if playing[i].busy: playing[i].step(dt)
+		if not playing[i].busy: playing.remove_at(i)
 	if lampT > 0:
 		lampT -= dt; lamp.light_energy = lampK * pow(maxf(0.0, lampT) / lampD, 1.5); lamp.visible = lampT > 0

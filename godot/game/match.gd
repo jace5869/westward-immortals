@@ -2,15 +2,15 @@ class_name Match extends Node3D
 ## One match on screen: the rules run on their own thread, this draws them, listens to the player and turns events into light and sound.
 const STEP := 1.0 / 60.0
 signal over(won: bool)
-var s; var P: Dictionary; var o := {}; var arena: Arena; var life: Life; var views: Views; var fx: Fx; var hud: Hud; var snd: Snd; var cam: Camera3D
+var s; var P: Dictionary; var o := {}; var arena: Arena; var life: Life; var ways: Ways; var ults := {}; var views: Views; var fx: Fx; var hud: Hud; var snd: Snd; var cam: Camera3D
 var acc := 0.0; var job := -1; var work := 0.0; var al := 0.0; var clock := 0.0; var cost := 0.0; var paused := false; var slowT := 0.0; var slowK := 1.0; var camP := Vector3.ZERO; var zoomK := 1.0; var ultT := 0.0; var ultK := 0.0; var endT := -1.0; var won := false; var wake := 0.0
 var things := {}; var key_ := 0; var zonesV := {}; var shotsV := {}; var marks: Array[MeshInstance3D] = []; var used := 0; var hot: Array = []; var you: MeshInstance3D; var want = null; var lock = null; var openD := 9.5; var heartT := 0.0; var dome := 9.5
 var stick := Vector2.ZERO; var hold := false; var dodge := false; var aiming = null # what the hands say (hud.gd fills these in)
 func begin(opts: Dictionary, a: Arena, S: Snd):
-	o = opts; arena = a; snd = S; fx = Fx.new(); add_child(fx); views = Views.new(); views.fx = fx; views.map = arena.id; add_child(views); cam = Camera3D.new(); cam.near = 0.5; cam.far = 420.0; add_child(cam); cam.make_current()
+	o = opts; arena = a; snd = S; fx = Fx.new(); fx.snd = S; fx.arena = a; add_child(fx); views = Views.new(); views.fx = fx; views.map = arena.id; add_child(views); cam = Camera3D.new(); cam.near = 0.5; cam.far = 420.0; add_child(cam); cam.make_current()
 	s = load("res://game/rules.gd").new(); s.tables(); s.start({"hero": o.hero, "mode": float(o.mode), "diff": float(o.diff), "map": arena.id, "seed": float(randi() % 100000), "auto": o.get("auto", false), "alts": []}); P = s.player; views.player = P; snd.me = P.id; camP = Vector3(P.x, 0, P.z)
 	you = MeshInstance3D.new(); you.mesh = fx.flat(); you.material_override = fx.mat("mark"); you.set_instance_shader_parameter("tint", Color("#8dffe8", 0.85)); you.set_instance_shader_parameter("form", Vector4(1, 1, 0.9, 0)); you.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(you)
-	props(); life = Life.new(); add_child(life); life.begin(self); warm(); views.cam_at = camP; views.update(s.units, 0.0, 1.0); snd.tune("a_" + arena.id, true, -10.0); snd.scenery(arena.id)
+	props(); life = Life.new(); add_child(life); life.begin(self); ways = Ways.new(); add_child(ways); ways.begin(self); warm(); views.cam_at = camP; views.update(s.units, 0.0, 1.0); snd.tune("a_" + arena.id, true, -10.0); snd.scenery(arena.id)
 ## a dictionary cannot be a key: its contents change. So everything that needs a picture gets a number
 func id_of(q: Dictionary) -> int:
 	if not q.has("_k"): key_ += 1; q["_k"] = key_
@@ -24,14 +24,24 @@ func warm():
 	for f in ResourceLoader.list_directory("res://shaders/fx"):
 		if f.ends_with(".gdshader"): var m := fx.mesh(fx.flat(), f.get_basename(), Vector3.ONE, Vector3.ONE, camP + Vector3(0, 0.2, 0)); m.set_instance_shader_parameter("q_", Vector4(0.5, 0.02, 0, 0)); L.append(m)
 	for k in ["swoosh", "mark"]: L.append(fx.mesh(fx.flat(), k, Vector3.ONE, Vector3.ONE, camP + Vector3(0, 0.2, 0)))
-	var rod := MeshInstance3D.new(); rod.mesh = load("res://models/rod.res"); rod.material_override = Arts.iron(fx); rod.position = camP + Vector3(0, -30, 0); fx.add_child(rod)
+	var kinds := {}; var F: Array[FilmPlay] = []
+	for u in s.units: if u.kind == "hero": kinds[u.hid] = 1
+	var H: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/films.json"))
+	for h in kinds: for f in H.get(h, []): var p := fx.film_of(f); F.append(p)
+	for f in H.all: F.append(fx.film_of(f))
+	if kinds.has("bajie"): arena.ready_hole()
 	for id in ["monkey", "monkeyB", "monkeyC", "imp", "impB", "impC"]: views.herd(id)
 	fx.burst({"x": camP.x, "z": camP.z, "n": 4, "c": "#ffffff"}); fx.dust(camP.x, camP.z, 1, 4); fx.debris(camP.x, camP.z, 3); fx.flash(camP.x, 1, camP.z, "#ffffff", 5); hud.curtain = 1.0
-	for i in 6: await get_tree().process_frame
+	for i in range(0, F.size(), 6): # a few at a time, as small as a grain of sand
+		var some := F.slice(i, i + 6)
+		for p in some: p.begin(camP.x, camP.z, 0.0, 0.002); p.loud = 0.0; for q in p.L: q.n.visible = true
+		await get_tree().process_frame; await get_tree().process_frame
+		for p in some: p.end()
+	for i in 2: await get_tree().process_frame
 	for m in L: fx.free_mesh(m)
-	rod.queue_free()
+	hud.curtain = minf(hud.curtain, 0.99)
 func finish(): 
-	life.calm()
+	life.calm(); arena.mood(Vector3.ZERO); arena.mend()
 	if job != -1: WorkerThreadPool.wait_for_task_completion(job); job = -1
 func steps(n: int):
 	var t := Time.get_ticks_usec()
@@ -47,7 +57,7 @@ func _process(raw: float):
 	if paused: dt = 0.0
 	var E: Array = s.ev; s.ev = []
 	for e in E: handle(e)
-	views.cam_at = camP; views.update(s.units, dt, al); ground(dt); shots(dt); extras(dt); life.update(dt); fx.update(dt); camera(raw)
+	views.cam_at = camP; views.update(s.units, dt, al); ground(dt); shots(dt); extras(dt); life.update(dt); ways.update(dt); Arts.follow(self); fx.update(dt); moods(); camera(raw)
 	if endT >= 0: endT += raw
 	if not P.dead and P.hp < P.max * 0.27 and clock - heartT > 0.95 and s.over == null: heartT = clock; snd.play("heart", 0.9)
 	var L: Array = P.offers; hud.gather(self, raw, L[0] if L.size() > 0 else null); command(raw)
@@ -56,6 +66,12 @@ func _process(raw: float):
 	if n > 0: acc = minf(acc - n * STEP, STEP); al = acc / STEP; job = WorkerThreadPool.add_task(steps.bind(n), true)
 	else: al = acc / STEP
 	work = lerpf(work, (Time.get_ticks_usec() - u0) / 1000.0, 0.05)
+func moods():
+	var m := Vector3.ZERO
+	for p in fx.playing:
+		if p.F.mood.size() > 0: m = m.max(p.mood() * smoothstep(0.0, 0.4, near(p.position.x, p.position.z)))
+	arena.mood(m)
+	for id in ults: if ults[id].hides(): var v = views.all.get(id); if v: v.m.visible = false
 func by(i):
 	for u in s.units: if u.id == i: return u
 	return null
@@ -106,17 +122,18 @@ func ground(dt: float):
 	# what lies on the ground for a while
 	var here := {}
 	for z in s.zones:
-		var kz := id_of(z); here[kz] = 1; var v = zonesV.get(kz)
-		if v == null:
-			var c: String = z.src.D.col if z.get("src") and z.src.get("D") else "#ffcf6a"; var foe: bool = z.team != P.team; var look: String = str(z.look); var mode := "sand_n" if look in ["sand", "whirlpool", "puddle", "flood", "pit"] else "rune"
-			if look == "none": zonesV[kz] = [null, null]; continue
-			var a := fx.mesh(fx.flat(), mode, fx.col(c, 0.9), fx.col("#ff4a22" if foe else c, 0.5), Vector3(z.x, 0.06, z.z), Vector3(z.r, 1, z.r)); var b := fx.mesh(fx.tube(1.1), "swirl", fx.col(c, 0.8), fx.col(c, 0.4), Vector3(z.x, 0, z.z), Vector3(z.r * 0.95, 1.1, z.r * 0.95)); v = [a, b]; zonesV[kz] = v
-		if v[0] == null: continue
-		var dur: float = z.dur0 if z.get("dur0") != null else 0.0
-		for m in v: m.position = Vector3(z.x, m.position.y, z.z); m.set_instance_shader_parameter("q_", Vector4(0.4, 0.6 if m == v[0] else 0.3, m.get_meta("sd"), 0))
+		var kz := id_of(z); here[kz] = 1; var p = zonesV.get(kz); var f := "zone_" + str(z.look)
+		if not zonesV.has(kz):
+			p = fx.film_of(f) if str(z.look) != "none" and fx.has_film(f) else null; zonesV[kz] = p
+			if p: p.begin(z.x, z.z, 0.0, z.r / p.F.size); for m in p.own: m.set_shader_parameter("foe_g", 0.8 if z.team != P.team else 0.0)
+		if p == null: continue
+		if absf(p.position.x - z.x) + absf(p.position.z - z.z) > 0.001: p.place(z.x, z.z, 0.0, z.r / p.F.size)
+		var left: float = (z.dur0 if z.get("dur0") != null else z.dur) - z.t; p.loud = near(z.x, z.z) # a shorter one leaves out the middle and ends as filmed
+		if left < 0.6 and p.t < p.F.dur - 0.7: p.jump(p.F.dur - left)
+		p.step(dt)
 	for z in zonesV.keys():
 		if here.has(z): continue
-		for m in zonesV[z]: if m: fx.free_mesh(m)
+		if zonesV[z]: zonesV[z].end()
 		zonesV.erase(z)
 func guide():
 	var a: Dictionary = P.D.ab[int(aiming.i)]; var q := aim(aiming.i, aiming); var d: float = q.d; var c := Color("#8affea", 0.32); var r: float = a.range if a.get("range") else 3.0
@@ -124,15 +141,23 @@ func guide():
 	elif a.aim == "spot": var ad := clampf(q.ad, 1.5, r); mark(0, P.x + sin(d) * ad, P.z + cos(d) * ad, 0, Vector3.ONE * a.radius, c); mark(1, P.x, P.z, 0, Vector3.ONE * r, c, 1, 0.985)
 	elif a.aim == "cone": mark(3, P.x, P.z, d + PI, Vector3.ONE * r, c, 1, 0.9, a.angle)
 	else: mark(1, P.x, P.z, 0, Vector3.ONE * (a.radius if a.get("radius") else r), c, 1, 0.97)
-const SHOT := {"tower": ["#ffb04a", 0.42], "minion": ["#fff0d0", 0.13], "skull": ["#d8a8ff", 0.4], "hail": ["#bfe9ff", 0.35]}
 func shots(dt: float):
 	var here := {}
-	for p in s.projs:
-		var kp := id_of(p); here[kp] = 1; var v = shotsV.get(kp); var y = p.get("y"); var at := Vector3(p.x, y if y != null else 1.1, p.z)
-		if v == null: var S: Array = SHOT.get(p.get("look"), [p.src.D.col if p.get("src") and p.src.get("D") else "#ffe0a0", 0.3]); v = fx.mesh(fx.ball(), "dome", fx.col("#ffffff", 1.6), fx.col(S[0], 1.5), at, Vector3.ONE * S[1] * (2.0 if p.get("big") else 1.0)); v.set_meta("c", S[0]); v.set_instance_shader_parameter("q_", Vector4(0.3, 1.0, 1.0, 0)); shotsV[kp] = v
-		v.position = at
-		if near(p.x, p.z) > 0.2 and randf() < dt * 45.0: fx.spawn(fx.add, at, Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5), 0.28, v.scale.x * 1.9, 0.05, fx.col(v.get_meta("c"), 1.4), 0.8, 0)
-	for p in shotsV.keys(): if not here.has(p): fx.free_mesh(shotsV[p]); shotsV.erase(p)
+	for q in s.projs:
+		var look := str(q.get("look")); if look in ["flood", "dragonhit"]: continue # part of an ultimate's film
+		var k := id_of(q); here[k] = 1; var p = shotsV.get(k)
+		if p == null:
+			var f := "proj_" + look; if q.team == 1.0 and fx.has_film(f + "1"): f += "1"
+			if not fx.has_film(f): f = "proj_orb"
+			p = fx.film_of(f); p.begin(q.x, q.z, q.dir, q.r / p.F.size if q.get("r") and look in ["skull", "peal", "gale"] else 1.0); p.loop = 0.35; shotsV[k] = p
+		var y = q.get("y"); p.high = (y if y != null else 1.2) - 1.2; p.loud = near(q.x, q.z); p.place(q.x, q.z, q.dir, p.sc); p.step(dt)
+	for k in shotsV.keys(): if not here.has(k): shotsV[k].end(); shotsV.erase(k)
+## the last blow of a chain, or a giant's: each hero ends it in his own way
+func heavy(u: Dictionary, e: Dictionary, c: Array):
+	var h: String = str(u.get("hid")); var z: float = u.scale
+	if h == "tang": var X: float = u.x + sin(e.dir) * 1.4; var Z: float = u.z + cos(e.dir) * 1.4; fx.ring(X, Z, 2.6, fx.col("#fff0a8", 2), fx.col("#ffa21a", 1.2), 0.35); fx.pillar(X, Z, 0.7, 5, fx.col("#fff0b8", 1.8), fx.col("#ffae2a", 1.2), 0.3); fx.flash(X, 1.2, Z, "#ffd45a", 26, 0.2)
+	if h == "sha": fx.ring(u.x, u.z, 4, fx.col("#9fe4ff", 1.8), fx.col("#1f5fff", 1.1), 0.4); fx.burst({"x": u.x, "z": u.z, "y": 0.7, "r": 2.4, "n": 12, "c": ["#dff6ff", "#4fb8ff"], "k": 1.4, "sp": 5.0, "up": 0.7, "l": 0.5, "s": 0.4, "g": 10.0})
+	if h in ["bull", "bajie"] or u.st.giant > 0: var X: float = u.x + sin(e.dir) * 2.1 * z; var Z: float = u.z + cos(e.dir) * 2.1 * z; fx.decal("crack_n", X, Z, 1.6 * z, fx.col(c[0], 2), fx.col(c[1], 1.2), 1.2); fx.dust(X, Z, 1.2, 7); fx.debris(X, Z, 5 * z, 5); if u.id == P.id: fx.kick(0.18 * z)
 func extras(dt: float):
 	for u in s.units:
 		if u.dead or u.kind == "minion" or near(u.x, u.z) <= 0: continue
@@ -151,7 +176,7 @@ func handle(e: Dictionary):
 			var u = by(e.u); if u == null: return
 			var i := int(e.i); snd.play("ult_" + u.get("hid") if i == 3 else snd.names.ab[u.get("hid")][i], 1.0, u)
 			if i == 3:
-				if near(u.x, u.z) > 0.25: ultT = 2.1
+				Arts.windup(self, u); if near(u.x, u.z) > 0.25: ultT = 2.1
 				fx.burst({"x": u.x, "z": u.z, "y": 1.0, "n": 26, "r": 2.0, "c": u.D.col, "k": 2.2, "sp": 1.0, "vy": 5.0, "l": 0.6, "s": 0.4, "sh": "star"}); fx.ring(u.x, u.z, 3, fx.col(u.D.col, 2), fx.col(u.D.col, 1), 0.5)
 				if u.id == P.id: slowT = 0.38; slowK = 0.28; snd.play("gong"); hud.say(u.D.ab[3].n, u.D.name)
 				elif near(u.x, u.z) > 0.2: hud.say(u.D.ab[3].n, u.D.name)
@@ -159,7 +184,18 @@ func handle(e: Dictionary):
 		"swing":
 			var u = by(e.u); if u == null: return
 			var big: bool = (true if e.get("fin") else false) or u.st.giant > 0; snd.play("swing_" + str(u.get("hid")) if snd.bank.has("swing_" + str(u.get("hid"))) else "swing", (1.7 if big else 1.0) * snd.whose(u.id), u, 0.78 if big else 1.0)
-			if big and near(u.x, u.z) > 0: var c = snd.names.trail.get(u.get("hid"), ["#ffffff", "#ffffcc"]); fx.slash(u.x, 0.9 * u.scale, u.z, e.dir, 0.7, (e.r if e.get("r") else 2.4) * 1.12, PI if e.get("step") == 2.0 and u.get("hid") in ["wukong", "sha", "tang"] else 1.5, fx.col(c[0], 2.2), fx.col(c[1], 1.4), 0.3, 0.08)
+			var c = snd.names.trail.get(u.get("hid"), ["#ffffff", "#ffffcc"])
+			if near(u.x, u.z) <= 0: return
+			if e.get("arc"): ways.sweep(u, e, c, big); if big and u.id == P.id: fx.kick(0.12)
+			elif big: heavy(u, e, c); fx.slash(u.x, 0.9 * u.scale, u.z, e.dir, 0.7, (e.r if e.get("r") else 2.4) * 1.12, PI if e.get("step") == 2.0 and u.get("hid") in ["wukong", "sha", "tang"] else 1.5, fx.col(c[0], 2.2), fx.col(c[1], 1.4), 0.3, 0.08)
+		"aid":
+			var a = by(e.get("u")); var b = by(e.to); if b == null: return
+			var k := near(b.x, b.z); var mine: bool = a != null and a.id == P.id or b.id == P.id
+			if k < 0.15 or b.get("veil") and b.team != P.team or not ways.aid(e, a, b): return
+			if mine and e.k in ["heal", "shield", "haste"]: snd.play("wind" if e.k == "haste" else "heal", k * 0.5)
+			var w = "Weakened" if e.k == "weaken" else ("Slowed" if e.k == "slow" and b.id == P.id else ({"haste": "Swift", "cleanse": "Freed"}.get(e.k) if b.id != P.id else null))
+			if mine and w: hud.text(b.x, 2.5, b.z, w, Ways.AID[e.k][0], 0.8, b.id)
+		"drain": ways.drain(e); var b = by(e.to); if b: snd.play("ghost" if e.get("amb") else "hit_bone", 0.8 if e.get("amb") else 0.22 + 0.05 * e.k, b)
 		"shoot": var u = by(e.u); if u: snd.play("shoot_" + str(u.get("hid")) if snd.bank.has("shoot_" + str(u.get("hid"))) else "shoot", 0.9, u); fx.burst({"x": u.x + sin(u.dir) * 0.7, "z": u.z + cos(u.dir) * 0.7, "y": 1.4, "n": 5, "c": u.D.col, "k": 2.0, "sp": 3.0, "l": 0.25, "s": 0.3})
 		"hit":
 			var u = by(e.to); var v = views.all.get(e.to); var big: bool = (true if e.get("big") else false)

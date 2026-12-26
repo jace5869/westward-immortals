@@ -1,21 +1,11 @@
 extends SceneTree
-## does Godot's picture of a known light match our own curve? godot -s test/film.gd
-const S := [[0.01, 0.01, 0.01], [0.05, 0.03, 0.02], [0.1, 0.12, 0.03], [0.3, 0.2, 0.1], [0.6, 0.6, 0.6], [1.0, 0.4, 0.1], [2.0, 1.8, 1.5], [6.0, 3.0, 1.0]]
-func shot(what: String, want: Callable):
-	for i in 6: await process_frame
-	await RenderingServer.frame_post_draw; var I := root.get_texture().get_image(); var o := ""
-	for i in 8: var w: Vector3 = want.call(Vector3(S[i][0], S[i][1], S[i][2])) * 255.0; var g := I.get_pixel(int(640 + (i - 3.5) * 150), 360); o += "\n  %s want %s got %s" % [S[i], Vector3i(w.round()), Vector3i(roundi(g.r * 255), roundi(g.g * 255), roundi(g.b * 255))]
-	print(what, o)
+## one ability, photographed: godot -s test/film.gd -- <film> <file> <t,t,...> [heading] [map] [w h]
 func _initialize():
-	var L = JSON.parse_string(FileAccess.get_file_as_string("res://arenas/terrace.json"))
-	var W := WorldEnvironment.new(); var E := Environment.new(); W.environment = E; root.add_child(W); E.background_mode = Environment.BG_COLOR
-	var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; c.size = 7.2; c.position.z = 2; root.add_child(c)
-	for i in 8:
-		var m := MeshInstance3D.new(); m.mesh = QuadMesh.new(); var M := ShaderMaterial.new(); M.shader = Shader.new(); M.shader.code = "shader_type spatial; render_mode unshaded; uniform vec3 c; void fragment(){\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\nALBEDO=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031,c));\n#else\nALBEDO=c;\n#endif\n}"; M.set_shader_parameter("c", Vector3(S[i][0], S[i][1], S[i][2])); m.material_override = M; m.position.x = (i - 3.5) * 1.5; root.add_child(m)
-	var e := func(v: Vector3): return Vector3(Film.srgb(v.x), Film.srgb(v.y), Film.srgb(v.z))
-	var W2 := Film.WHITE * Film.WHITE
-	var rh := func(v: Vector3): return (v + v * v / W2) / (v + Vector3.ONE)
-	await shot("linear", func(v): return e.call(v.min(Vector3.ONE)))
-	E.tonemap_mode = Environment.TONE_MAPPER_REINHARDT; E.tonemap_white = Film.WHITE; await shot("reinhard", func(v): return e.call(rh.call(v)))
-	E.adjustment_enabled = true; await shot("adjust", func(v): return e.call(rh.call(v)))
-	E.adjustment_color_correction = Film.table(L); await shot("table", func(v): return Film.grade(v, L)); quit()
+	var a := OS.get_cmdline_user_args(); root.size = Vector2i(int(a[5]) if a.size() > 5 else 844, int(a[6]) if a.size() > 6 else 390); var A = load("res://game/arena.gd").new(); root.add_child(A); A.open(a[4] if a.size() > 4 else "court"); var d := float(a[3]) if a.size() > 3 else PI
+	var fx = load("res://game/fx.gd").new(); root.add_child(fx); fx.q = 1.0; fx.arena = A; var c := Camera3D.new(); root.add_child(c); c.fov = 38.0; c.near = 0.5; c.far = 400.0; var f := Vector3(0, 0, 0); c.look_at_from_position(f + Vector3(0, 17.2332, 11.1556), f + Vector3(0, 17.2332 - 0.8016, 11.1556 - 0.5978)); c.make_current()
+	RenderingServer.global_shader_parameter_set("open_at", Vector4(f.x, f.z - 0.8, 9.5, 1.0)); var p = fx.film(a[0], 0, 0, d); var n := 0; var t := 0.0
+	for i in 6: await process_frame
+	for s in a[2].split(","):
+		while t < float(s) - 0.001: t += 1.0 / 30.0; fx.update(1.0 / 30.0)
+		await process_frame; await process_frame; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s_%d.jpg" % [a[1], n], 0.92); n += 1
+	print("seen ", p.L.filter(func(q): return q.on).size(), " of ", p.L.size()); quit()

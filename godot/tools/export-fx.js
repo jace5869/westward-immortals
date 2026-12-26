@@ -1,7 +1,7 @@
 /* Writes the web game's glowing effect programs (src/fx.js MODES) as Godot shaders: node tools/cap.js godot/tools/export-fx.js '{"touch":1}' -> godot/shaders/fx/<mode>.gdshader */
 const fs = require('fs'), path = require('path'), D = path.join(__dirname, '../shaders/fx'); module.exports = async p => {
   fs.mkdirSync(D, { recursive: true }); const { M, N, T } = await p.evaluate(() => ({ M: MODES, N: NOISE_GLSL, T: eMat('ring' in MODES ? 'ring' : 'shock', new THREE.Color(1, 1, 1), new THREE.Color(1, 1, 1)).fragmentShader.slice(-900) })); console.log(T); fs.writeFileSync('/tmp/noise.glsl', N);
-  const num = s => s.replace(/(?<![\w.])(\d+)\.(?!\d)/g, '$1.0').replace(/(?<![\w.\d])\.(\d+)/g, '0.$1'), clean = s => num(s).replace(/precision[^;]+;/g, ''); for (const k in M) for (const add of [1, 0]) { if (!add && !/crack|crystal|deep|fire|sand|swirl|water|lava|pearl/.test(k)) continue;
+  const num = s => s.replace(/(?<![\w.])(\d+)\.(?!\d)/g, '$1.0').replace(/(?<![\w.\d])\.(\d+)/g, '0.$1'), clean = s => num(s).replace(/precision[^;]+;/g, ''); for (const k in M) for (const add of [1, 0]) { if (!add && !/crack|crystal|deep|fire|sand|swirl|water|lava|pearl|shock/.test(k)) continue;
     const body = clean(M[k]).replace(/texture2D/g, 'texture').replace(/nzT/g, 'noise_t').replace(/\bPI\b/g, '3.14159265'), noise = clean(N).replace(/uniform sampler2D nzT;/, 'global uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;\n').replace(/nzT/g, 'noise_t').replace(/texture2D/g, 'texture'), code = `shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, blend_premul_alpha;
 // made by tools/export-fx.js from src/fx.js: do not edit here
