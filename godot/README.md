@@ -1,6 +1,6 @@
-# Westward Immortals in Godot (test)
+# Westward Immortals in Godot
 
-On its way to replace the current app: all ten arenas and their bosses, whole matches with troops and computer heroes, as an Android app. The web game in `src/` stays the original. **Nothing here is written twice by hand if a tool can carry it over.**
+The whole game as an Android app: ten arenas and their bosses, eight heroes with both versions of every ability, outfits, trophies, charms and sets, hero levels, the opening scene, settings and saved progress. It takes over from the app in `android/`, which shows the web game. The web game in `src/` stays the original. **Nothing here is written twice by hand if a tool can carry it over.**
 
 | What | Comes from | Tool | Ends up in |
 |---|---|---|---|
@@ -10,10 +10,11 @@ On its way to replace the current app: all ten arenas and their bosses, whole ma
 | Fighters, bosses and every movement | the running web game | `tools/export-rigs.js` (`"boss":"flame"` for a boss), `build_rigs.gd` | `models/*.res` |
 | Glowing effect programs | `src/fx.js` MODES | `tools/export-fx.js` | `shaders/fx/` |
 | Abilities: every shape, spark, stone, flash and sound of them | the running web game, filmed | `tools/export-fx-films.js`, `film-shaders.js`, `build_films.gd` | `films/*.res`, `shaders/film/` |
+| Outfits, weapon finishes, trophies, charms: shapes, colours, texts, pictures | `src/wear.js`, `grow.js` in the running web game | `tools/export-wear.js`, `build_wear.gd` | `models/wear/`, `data/gear.json`, `art/wear/` |
 | Sounds | `tools/sound.sh bench` | `tools/sounds.py` | `sound/` |
 
 Written for Godot: `match.gd` (one match: thread, camera, events), `views.gd` (who looks how), `fx.gd` (light, sparks, dust, stones), `arts.gd` (abilities) with `film_play.gd` (shows a film), `ways.gd` (shields, guarding skulls, stolen bones, one hero helping another),
-`hud.gd` (screen, touch, keys, controller), `life.gd` (what lives in an arena), `film.gd` (the web game's colours), `snd.gd`, `main.gd`.
+`hud.gd` (screen, touch, keys, controller, hints, pins at the edge), `menu.gd` (title and every sheet; `look.gd` is how buttons and plates look), `keep.gd` (what is won, worn, learnt and set, saved in `user://keep.json`), `dress.gd` (puts it on), `opening.gd` (the flight before a match), `life.gd` (what lives in an arena), `film.gd` (the web game's colours), `snd.gd`, `main.gd`.
 
 ## Things to know
 - **The rules run on their own thread.** They may only be read or changed in `Match._process`, before the next job starts. `_draw()` paints a copy.
@@ -29,6 +30,11 @@ node godot/tools/parity.js 14400 10                    # ten matches, web rules 
 godot --headless --path godot -s test/play.gd -- dry=1 at=700 hero=fan        # a whole match, errors only
 godot --headless --path godot -s test/play.gd -- dry=1 touch still            # fingers, from the title into the fight
 godot --headless --path godot -s test/play.gd -- dry=1 pad still              # a controller
+godot --headless --path godot -s test/pad.gd                                  # every sheet with a controller only
+godot --headless --path godot -s test/keep.gd                                 # levels, prizes, saving
+godot --headless --path godot -s test/prizes.gd                               # win, wear, play again
+godot --path godot -s test/menus.gd -- out=/tmp/m w=540 h=1170 rich=1          # photographs of every sheet
+godot --path godot -s test/wear.gd -- out=/tmp/w.jpg "wear=sha:skin=1;tang:head=flame charm=heaven"
 godot --path godot -s test/play.gd -- out=/tmp/p at=20,60 w=1280 h=590        # photographs
 ```
 
@@ -58,5 +64,12 @@ godot --path godot -s test/ability.gd -- wheel /tmp/x 0.1,0.3 # pictures of it, 
 - An ultimate's film starts with the wind-up, waits for the rules, and strikes when they say so (`Arts.strike`).
 - A film is told in its own space (`film_m` lays it into the arena); light, haze, shadows and the ground come from the arena it is played in.
 
-## Not here yet
-Outfits, sets, mastery, the opening scene, settings, the shoulder camera.
+## A new or changed outfit, trophy or text
+```
+node build.js && node tools/cap.js godot/tools/export-wear.js '{"touch":1,"w":390,"h":844}'
+godot --headless --path godot --import && godot --headless --path godot -s tools/build_wear.gd
+```
+An outfit is the hero's own shape in other colours, so a changed hero needs `export-rigs.js` first. A trophy is one stiff piece on the head or chest bone (`shaders/gear.gdshader`); its flicker or sway is written in `Dress.live`.
+
+## Left out
+The view from behind the hero, a player's own battle music and own hero models. Progress of the web game is not carried over.

@@ -1,6 +1,6 @@
 class_name Snd extends Node
 ## Sounds and music. The files were drawn by the web game itself (tools/sounds.py), each at its own loudness.
-var bank := {}; var rules := {}; var names := {}; var last := {}; var voices: Array[AudioStreamPlayer] = []; var music: AudioStreamPlayer; var bed: AudioStreamPlayer; var clock := 0.0; var ear := Vector3.ZERO; var on := true; var me = null
+var bank := {}; var rules := {}; var names := {}; var last := {}; var voices: Array[AudioStreamPlayer] = []; var music: AudioStreamPlayer; var bed: AudioStreamPlayer; var clock := 0.0; var call_: AudioStreamPlayer; var tuned: Array = []; var with_music := true; var here := ""; var ear := Vector3.ZERO; var on := true; var me = null
 func _ready():
 	names = JSON.parse_string(FileAccess.get_file_as_string("res://data/names.json")); rules = names.sfx
 	for f in ResourceLoader.list_directory("res://sound"):
@@ -9,11 +9,31 @@ func _ready():
 		if not bank.has(n): bank[n] = []
 		bank[n].append(load("res://sound/" + f))
 	for i in 20: var v := AudioStreamPlayer.new(); add_child(v); voices.append(v)
-	music = AudioStreamPlayer.new(); music.volume_db = -9.0; add_child(music); bed = AudioStreamPlayer.new(); add_child(bed)
-func tune(n: String, loop := true, db := -9.0):
+	music = AudioStreamPlayer.new(); music.volume_db = -9.0; add_child(music); bed = AudioStreamPlayer.new(); add_child(bed); call_ = AudioStreamPlayer.new(); add_child(call_)
+func tune(n: String, loop := true, db := -9.0, from := 0.0):
+	tuned = [n, loop, db]; if not with_music: return
 	var s: AudioStreamMP3 = load("res://music/%s.mp3" % n); s.loop = loop; if music.stream == s and music.playing: return
-	music.stream = s; music.volume_db = db; music.play()
-func scenery(n: String): var s: AudioStreamOggVorbis = bank["bed_" + n][0]; s.loop = true; bed.stream = s; bed.volume_db = -4.0; bed.play()
+	music.stream = s; music.volume_db = db; music.play(from)
+func music_on(v: bool):
+	if v == with_music: return
+	with_music = v
+	if not v: music.stop(); call_.stop()
+	elif tuned.size() > 0: tune(tuned[0], tuned[1], tuned[2])
+func quiet(): call_.stop(); bed.stop(); here = ""
+func sound_on(v: bool):
+	if v == on: return
+	on = v
+	if v: scenery(here)
+	else: bed.stop(); for w in voices: w.stop()
+func hush(): tuned = []; music.stop()
+## the battle call: dun, dun, dun, DUNNNN. Says when each blow falls
+func sting() -> Array:
+	hush()
+	if on: call_.stream = load("res://music/sting.mp3"); call_.volume_db = -7.0; call_.play()
+	return [0.06, 0.66, 1.26, 1.86]
+func scenery(n: String):
+	here = n; if not on or n == "": return
+	var s: AudioStreamOggVorbis = bank["bed_" + n][0]; s.loop = true; bed.stream = s; bed.volume_db = -4.0; bed.play()
 func play(n, v := 1.0, at = null, rate := 1.0):
 	if not on or n == null or not bank.has(n): return
 	var O: Dictionary = rules.get(n, {}); if clock - last.get(n, -9.0) < O.get("gap", 0.06): return

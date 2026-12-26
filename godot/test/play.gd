@@ -4,11 +4,14 @@ var main; var args := {}; var shots: Array = []; var n := 0; var t0 := 0; var fr
 func _initialize():
 	for a in OS.get_cmdline_user_args(): var kv := a.split("="); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	if args.has("w"): root.content_scale_size = Vector2i(0, 0); root.size = Vector2i(int(args.w), int(args.h)); DisplayServer.window_set_size(root.size)
-	main = load("res://game/main.tscn").instantiate(); root.add_child(main); await process_frame
-	if args.has("title"): await shot("title"); if args.has("maps"): main.maps(); await shot("maps")
-	if args.has("title"): quit(); return
+	Keep.file = "user://keep_play.json"; Keep.load_(); main = load("res://game/main.tscn").instantiate(); root.add_child(main); await process_frame
 	if args.has("touch"): await fingers(); quit(); return
-	main.args = {"auto": "1"} if not args.has("still") else {}; main.sel = {"map": main.sel.map, "hero": args.get("hero", "wukong"), "mode": int(args.get("mode", "3")), "diff": int(args.get("diff", "1"))}; main.start(); var M = main.M; main.hud.touch = not args.has("keys"); M.o.auto = not args.has("still"); var at := Array(args.get("at", "20").split(",")).map(func(x): return float(x)); t0 = Time.get_ticks_msec()
+	main.args = {"auto": "1"} if not args.has("still") else {}; Keep.S.sel = {"map": args.get("map", "terrace"), "hero": args.get("hero", "wukong"), "mode": int(args.get("mode", "3")), "diff": int(args.get("diff", "1"))}; Keep.S.opt.numbers = true; 
+	if args.has("alts"): Keep.S.grow.xp[args.get("hero", "wukong")] = 9999.0; Keep.S.grow.kit[args.get("hero", "wukong")] = [1, 1, 1, 1]
+	main.start(); var M = main.M; main.hud.touch = not args.has("keys"); M.o.auto = not args.has("still"); var at := Array(args.get("at", "20").split(",")).map(func(x): return float(x)); t0 = Time.get_ticks_msec()
+	while not M.ready_: await process_frame
+	if args.has("flight"): await flight(M); M.finish(); quit(); return
+	M.intro = null
 	if args.has("pad"): await controller(); M.finish(); quit(); return
 	while at.size() > 0 and is_instance_valid(main.M) and main.M:
 		if not args.has("slow") and M.s.t < at[0] - 1.5: M.finish(); M.steps(30); pass
@@ -25,6 +28,14 @@ func _initialize():
 			main.hud.skip = k; for i in 3: await process_frame
 			print("t flat without ", k, ": ", root.get_render_info(2, 2))
 	M.finish(); quit()
+## the opening scene, at moments counted from the first drum
+func flight(M):
+	for k in args.flight.split(","):
+		while M.intro != null and M.intro.t < float(k): await process_frame
+		if M.intro == null: for i in 3: await process_frame
+		await shot("f" + k); print("t flight ", k, " ", M.intro.t if M.intro != null else "over", " land ", M.land)
+	for i in 30: await process_frame
+	await shot("fend")
 ## a controller, played by hand: walk with the left stick, dodge, use each ability, choose a boon, pause
 func controller():
 	var M = main.M; var ax := func(a: int, v: float): var e := InputEventJoypadMotion.new(); e.axis = a; e.axis_value = v; Input.parse_input_event(e)
@@ -40,26 +51,29 @@ func controller():
 	print("t dodge recharging ", snappedf(M.P.dodgeCd, 0.1)); ax.call(JOY_AXIS_TRIGGER_RIGHT, 1.0); for i in 40: await process_frame
 	print("t attack ", M.P.cmd.atk, " offers ", M.P.offers.size()); ax.call(JOY_AXIS_TRIGGER_RIGHT, 0.0); bt.call(JOY_BUTTON_START)
 	for i in 2: await process_frame
-	print("t paused ", M.paused); bt.call(JOY_BUTTON_A)
-	for i in 2: await process_frame
-	print("t paused ", M.paused); main.hud.pad = true; main.hud.touch = false; for i in 3: await process_frame
+	print("t paused ", M.paused); bt.call(JOY_BUTTON_START, false); for i in 4: await process_frame
+	print("t chosen ", root.gui_get_focus_owner().text if root.gui_get_focus_owner() else "nothing"); bt.call(JOY_BUTTON_A); for i in 2: await process_frame
+	bt.call(JOY_BUTTON_A, false); for i in 3: await process_frame
+	print("t paused after A on Resume ", M.paused); main.hud.pad = true; main.hud.touch = false; for i in 3: await process_frame
 	await shot("pad")
 ## fingers on glass, from the title into the fight
 func fingers():
 	for i in 6: await process_frame
 	var tap := func(id: int, p: Vector2, on: bool): var e := InputEventScreenTouch.new(); e.index = id; e.position = p; e.pressed = on; root.push_input(e, true)
 	var drag := func(id: int, p: Vector2): var e := InputEventScreenDrag.new(); e.index = id; e.position = p; root.push_input(e, true)
-	var b: Button = main.box.get_child(main.box.get_child_count() - 1); var p := b.global_position + b.size / 2; print("t button ", b.text, " at ", p); tap.call(0, p, true); await process_frame; tap.call(0, p, false)
+	var b: Button = main.menu.find_children("*", "Button", true, false).filter(func(q): return q.text == "Play")[0]; var p := b.global_position + b.size / 2; print("t button ", b.text, " at ", p); tap.call(0, p, true); await process_frame; tap.call(0, p, false)
 	if DisplayServer.get_name() == "headless" and main.M == null: main.start()
 	for i in 8: await process_frame
-	print("t match started ", main.M != null); var M = main.M; var h = main.hud; var a := Vector2(h.W * 0.15, h.H * 0.75); var z0: float = M.P.z; var x0: float = M.P.x; tap.call(1, a, true); await process_frame; drag.call(1, a + Vector2(0, -90)); for i in 60: await process_frame
+	print("t match started ", main.M != null); var M = main.M; while not M.ready_: await process_frame
+	M.intro = null; for i in 3: await process_frame
+	var h = main.hud; var a := Vector2(h.W * 0.15, h.H * 0.75); var z0: float = M.P.z; var x0: float = M.P.x; tap.call(1, a, true); await process_frame; drag.call(1, a + Vector2(0, -90)); for i in 60: await process_frame
 	print("t walked ", snappedf(z0 - M.P.z, 0.1), " m up"); drag.call(1, a + Vector2(90, 0)); x0 = M.P.x; for i in 40: await process_frame
 	print("t walked ", snappedf(M.P.x - x0, 0.1), " m right"); M.P.res = 100.0
 	for n in 3:
 		var q: Vector2 = h.btn[n + 1][1]; tap.call(2, q, true); await process_frame; drag.call(2, q + Vector2(-60, -60)); await process_frame; await process_frame; var seen: bool = M.aiming != null; tap.call(2, q + Vector2(-60, -60), false); for i in 50: await process_frame
 		print("t ", h.btn[n + 1][0], " aim shown ", seen, " recharging ", snappedf(M.P.cds[n], 0.1)); M.P.res = 100.0
 	tap.call(1, a, false); tap.call(3, h.btn[0][1], true); for i in 5: await process_frame
-	print("t standing ", M.stick.length() < 0.01, " attack held ", M.hold); tap.call(3, h.btn[0][1], false); await process_frame; await process_frame; print("t attack let go ", not M.hold); main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST); print("t back pauses ", M.paused); main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST); await process_frame; print("t back again leaves ", main.M == null, ", title ", main.ui.visible)
+	print("t standing ", M.stick.length() < 0.01, " attack held ", M.hold); tap.call(3, h.btn[0][1], false); await process_frame; await process_frame; print("t attack let go ", not M.hold); main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST); print("t back pauses ", M.paused, " ", main.menu.kind); main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST); await process_frame; print("t back again goes on ", not M.paused); main.pause(); await process_frame; main.leave(); await process_frame; print("t left ", main.M == null, ", title ", main.menu.home != null)
 func shot(k: String):
 	if args.has("dry"): return
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s_%s.jpg" % [args.get("out", "/tmp/p"), k], 0.92)

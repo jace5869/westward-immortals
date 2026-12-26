@@ -38,7 +38,7 @@ static func doing(u: Dictionary, R: RigData, mv: float) -> Array:
 	return ["run", 0.0, true] if mv > 0.3 else ["idle", 0.0, true]
 
 class One:
-	var u: Dictionary; var R: RigData; var m: MeshInstance3D; var d: MeshInstance3D; var x := 0.0; var z := 0.0; var dir := 0.0; var clip := ""; var f := 0.0; var was := 0.0; var mix := 0.0; var t := 0.0; var flash := 0.0; var dead := 0.0; var base := 1.2; var hero := false; var seen := true; var tint := 0.0; var y := 0.0; var trails := {}; var trail: MeshInstance3D; var gt := 0.0; var gone := false; var size := 1.0; var parts: Array = []
+	var u: Dictionary; var R: RigData; var m: MeshInstance3D; var d: MeshInstance3D; var x := 0.0; var z := 0.0; var dir := 0.0; var clip := ""; var f := 0.0; var was := 0.0; var mix := 0.0; var t := 0.0; var flash := 0.0; var dead := 0.0; var base := 1.2; var hero := false; var seen := true; var tint := 0.0; var y := 0.0; var trails := {}; var trail: MeshInstance3D; var gt := 0.0; var gone := false; var size := 1.0; var parts: Array = []; var worn: Array = []; var age := 0.0; var tall := 0.0
 	func pose(dt: float, D: Array, rate: float):
 		if D[0] != clip: was = f; mix = 1.0 if clip != "" else 0.0; clip = D[0]; t = 0.0 if not D[2] else randf() * 2.0
 		var c: Dictionary = R.clips[clip]
@@ -51,10 +51,16 @@ func add_one(u: Dictionary) -> One:
 	if u.kind == "boss": rim = lin("#dbe8ff")
 	o.m.set_instance_shader_parameter("rim", Vector3(rim.r, rim.g, rim.b)); o.m.set_instance_shader_parameter("rim_k", 0.38 if u.kind == "boss" else (0.75 if o.hero else 0.5)); var ti := lin("#b88aff" if u.get("hid") in ["bone", "skel"] else "#ffd76a"); o.m.set_instance_shader_parameter("tint", Vector3(ti.r, ti.g, ti.b)); o.tint = 0.1 if u.get("hid") == "skel" else (0.28 if u.kind == "pet" else 0.0)
 	if o.R.dark: o.m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.d = MeshInstance3D.new(); o.d.mesh = o.R.dark; o.d.material_override = shade(id); o.d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; o.m.add_child(o.d)
-	if o.R.trail.size() == 2:
+	var lk = u.get("look") if o.hero else (u.owner.get("look") if u.kind == "pet" and u.get("owner") is Dictionary else null)
+	if lk != null and Dress.book().looks.has(id): var w: Dictionary = lk.duplicate(); w.big = 1.2; o.worn = Dress.up(o.m, id, w); o.tall = Dress.tall(id, w) # seen from above, what is on the back may be a little larger
+	var T := ribbon_of(u, o.R)
+	if T.size() == 2:
 		for i in 3: o.trails["atk%d" % i] = ribbon(o.R, "atk%d" % i); o.trails["atk%dm" % i] = ribbon(o.R, "atk%dm" % i)
-		o.trail = MeshInstance3D.new(); o.trail.material_override = fx.mat("swoosh"); o.trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.trail.visible = false; o.m.add_child(o.trail); o.trail.set_instance_shader_parameter("c1", fx.col(o.R.trail[0], 1.8)); o.trail.set_instance_shader_parameter("c2", fx.col(o.R.trail[1], 1.3))
+		o.trail = MeshInstance3D.new(); o.trail.material_override = fx.mat("swoosh"); o.trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.trail.visible = false; o.m.add_child(o.trail); o.trail.set_instance_shader_parameter("c1", fx.col(T[0], 1.8)); o.trail.set_instance_shader_parameter("c2", fx.col(T[1], 1.3))
 	hang(o, id); all[u.id] = o; return o
+## a weapon finish leaves its own ribbon, and a cloud won has its own colours
+static func ribbon_of(u: Dictionary, R: RigData) -> Array: var w = u.get("look"); return Dress.book().forge[int(w.weapon)].trail if w != null and w.get("weapon") and R.trail.size() == 2 else R.trail
+static func cloud_of(u: Dictionary) -> Dictionary: var w = u.get("look"); return Dress.book().clouds[int(w.get("cloud", 0)) if w != null else 0]
 ## what else hangs on a boss: flames, glowing eyes, a mirror
 func hang(o: One, id: String):
 	for M in o.R.parts:
@@ -137,6 +143,7 @@ func fighter(o: One, dt: float):
 	m.transform = Transform3D(B.scaled(Vector3.ONE * S), P); var v := Vector4(o.f, o.was, o.mix, 0); m.set_instance_shader_parameter("pose", v); if o.d: o.d.set_instance_shader_parameter("pose", v)
 	var w := Vector4(minf(o.flash, 0.24 if boss else 0.32), dis, 0.72 if u.get("ghostT") != null and u.get("ghostT") > 0 else o.tint, 0); m.set_instance_shader_parameter("state", w)
 	for q in o.parts: q.set_instance_shader_parameter("pose", v); q.set_instance_shader_parameter("state", w)
+	if o.worn.size() > 0: o.age += dt; Dress.live(o.worn, o.age, mv); Dress.both(o.worn, v, w)
 	if o.trail:
 		var a = u.get("act"); var on: bool = o.dead <= 0 and a != null and o.trails.has(o.clip); var p: float = a.t / a.d if on else 0.0; on = on and p > 0.18 and p < 0.95; o.trail.visible = on
 		if on: o.trail.mesh = o.trails[o.clip]; o.trail.set_instance_shader_parameter("q_", Vector4((p - 0.18) / 0.54, 1.0 - clampf((p - 0.72) / 0.23, 0, 1), 0, 0))
@@ -145,7 +152,7 @@ func flourish(o: One, u: Dictionary, h: Dictionary, dt: float):
 	o.gt -= dt
 	if o.gt > 0: return
 	o.gt = 0.045; var c: String = u.D.col if u.get("D") else "#ffd76a"; fx.burst({"x": o.x, "z": o.z, "y": 0.5 + u.y, "h": 1.0, "n": 3, "c": [c, "#ffffff"], "k": 1.6, "sp": 1.5, "l": 0.4, "s": 0.35, "sh": "star"})
-	if h.get("cloud"): fx.burst({"x": o.x, "z": o.z, "y": maxf(0.1, u.y - 0.5), "n": 3, "c": ["#ffffff", "#ffe9b8"], "nor": 1, "sh": "smoke", "sp": 1.6, "l": 0.5, "s": 1.0, "grow": 1.5, "a": 0.6})
+	if h.get("cloud"): fx.burst({"x": o.x, "z": o.z, "y": maxf(0.1, u.y - 0.5), "n": 3, "c": cloud_of(u).c, "nor": 1, "sh": "smoke", "sp": 1.6, "l": 0.5, "s": 1.0, "grow": 1.5, "a": 0.6})
 	if h.get("dust") or h.get("fire"): fx.dust(o.x, o.z, 1, 4); fx.debris(o.x, o.z, 2, 3)
 	if h.get("water"): fx.burst({"x": o.x, "z": o.z, "y": 0.5, "n": 9, "c": ["#dff6ff", "#4fb8ff"], "k": 1.4, "sp": 6.0, "up": 0.8, "l": 0.6, "s": 0.5, "g": 11.0})
 ## a guardian or a pagoda: glows when struck, sinks when it falls, and thins out while it hides the hero

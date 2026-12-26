@@ -5,12 +5,15 @@ signal over(won: bool)
 var s; var P: Dictionary; var o := {}; var arena: Arena; var life: Life; var ways: Ways; var ults := {}; var views: Views; var fx: Fx; var hud: Hud; var snd: Snd; var cam: Camera3D
 var acc := 0.0; var job := -1; var work := 0.0; var al := 0.0; var clock := 0.0; var cost := 0.0; var paused := false; var slowT := 0.0; var slowK := 1.0; var camP := Vector3.ZERO; var zoomK := 1.0; var ultT := 0.0; var ultK := 0.0; var endT := -1.0; var won := false; var wake := 0.0
 var things := {}; var key_ := 0; var zonesV := {}; var shotsV := {}; var marks: Array[MeshInstance3D] = []; var used := 0; var hot: Array = []; var you: MeshInstance3D; var want = null; var lock = null; var openD := 9.5; var heartT := 0.0; var dome := 9.5
-var stick := Vector2.ZERO; var hold := false; var dodge := false; var aiming = null # what the hands say (hud.gd fills these in)
+var ready_ := false; var bossOn := false; var tuneT := 0.0; var surge_ := 60.05; var intro = null; var land := 0.0; var from_ := []; var stick := Vector2.ZERO; var hold := false; var dodge := false; var aiming = null # what the hands say (hud.gd fills these in)
 func begin(opts: Dictionary, a: Arena, S: Snd):
 	o = opts; arena = a; snd = S; fx = Fx.new(); fx.snd = S; fx.arena = a; add_child(fx); views = Views.new(); views.fx = fx; views.map = arena.id; add_child(views); cam = Camera3D.new(); cam.near = 0.5; cam.far = 420.0; add_child(cam); cam.make_current()
-	s = load("res://game/rules.gd").new(); s.tables(); s.start({"hero": o.hero, "mode": float(o.mode), "diff": float(o.diff), "map": arena.id, "seed": float(randi() % 100000), "auto": o.get("auto", false), "alts": []}); P = s.player; views.player = P; snd.me = P.id; camP = Vector3(P.x, 0, P.z)
+	s = load("res://game/rules.gd").new(); s.tables(); s.start({"hero": o.hero, "mode": float(maxi(1, int(o.mode))), "diff": float(o.diff), "map": arena.id, "seed": float(randi() % 100000), "auto": o.get("auto", false), "practice": o.mode == 0, "gear": o.get("gear", []), "charm": o.get("charm"), "kit": o.get("kit") if o.get("kit") != null else [], "alts": 0.35 if o.mode == 3 else 0.0}); P = s.player; dressed(); views.player = P; snd.me = P.id; camP = Vector3(P.x, 0, P.z)
 	you = MeshInstance3D.new(); you.mesh = fx.flat(); you.material_override = fx.mat("mark"); you.set_instance_shader_parameter("tint", Color("#8dffe8", 0.85)); you.set_instance_shader_parameter("form", Vector4(1, 1, 0.9, 0)); you.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(you)
-	props(); life = Life.new(); add_child(life); life.begin(self); ways = Ways.new(); add_child(ways); ways.begin(self); warm(); views.cam_at = camP; views.update(s.units, 0.0, 1.0); snd.tune("a_" + arena.id, true, -10.0); snd.scenery(arena.id)
+	props(); life = Life.new(); add_child(life); life.begin(self); ways = Ways.new(); add_child(ways); ways.begin(self); warm(); views.cam_at = camP; views.update(s.units, 0.0, 1.0); snd.hush(); snd.scenery(arena.id)
+## the player as he left the wardrobe; everyone else in whatever he pleased
+func dressed():
+	for u in s.units: if u.kind == "hero": u.look = o.get("look", {}) if u.id == P.id else {"skin": 0 if randf() < 0.5 else 1 + randi() % 2, "weapon": 0 if randf() < 0.6 else 1 + randi() % 3, "cloud": 0 if randf() < 0.6 else 1 + randi() % 3}
 ## a dictionary cannot be a key: its contents change. So everything that needs a picture gets a number
 func id_of(q: Dictionary) -> int:
 	if not q.has("_k"): key_ += 1; q["_k"] = key_
@@ -27,11 +30,13 @@ func warm():
 	var kinds := {}; var F: Array[FilmPlay] = []
 	for u in s.units: if u.kind == "hero": kinds[u.hid] = 1
 	var H: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/films.json"))
-	for h in kinds: for f in H.get(h, []): var p := fx.film_of(f); F.append(p)
+	for h in kinds: for f in H.get(h, []): F.append(fx.film_of(f))
+	for u in s.units: # second versions of abilities that somebody brings along
+		if u.kind == "hero" and u.get("kit") != null and u.kit.any(func(k): return k): for f in H.alt.get(u.hid, []): if not fx.films.has(f): F.append(fx.film_of(f))
 	for f in H.all: F.append(fx.film_of(f))
 	if kinds.has("bajie"): arena.ready_hole()
 	for id in ["monkey", "monkeyB", "monkeyC", "imp", "impB", "impC"]: views.herd(id)
-	fx.burst({"x": camP.x, "z": camP.z, "n": 4, "c": "#ffffff"}); fx.dust(camP.x, camP.z, 1, 4); fx.debris(camP.x, camP.z, 3); fx.flash(camP.x, 1, camP.z, "#ffffff", 5); hud.curtain = 1.0
+	fx.burst({"x": camP.x, "z": camP.z, "n": 4, "c": "#ffffff"}); fx.dust(camP.x, camP.z, 1, 4); fx.debris(camP.x, camP.z, 3); fx.flash(camP.x, 1, camP.z, "#ffffff", 5); hud.curtain = 1.0; hud.far = 0.0; hud.did = 0; hud.coach = 9 if Keep.S.coached and o.mode != 0 or o.get("auto") else 0
 	for i in range(0, F.size(), 6): # a few at a time, as small as a grain of sand
 		var some := F.slice(i, i + 6)
 		for p in some: p.begin(camP.x, camP.z, 0.0, 0.002); p.loud = 0.0; for q in p.L: q.n.visible = true
@@ -39,7 +44,7 @@ func warm():
 		for p in some: p.end()
 	for i in 2: await get_tree().process_frame
 	for m in L: fx.free_mesh(m)
-	hud.curtain = minf(hud.curtain, 0.99)
+	ready_ = true; hud.curtain = minf(hud.curtain, 0.99); Opening.begin(self)
 func finish(): 
 	life.calm(); arena.mood(Vector3.ZERO); arena.mend()
 	if job != -1: WorkerThreadPool.wait_for_task_completion(job); job = -1
@@ -53,19 +58,30 @@ func _process(raw: float):
 	if job != -1: WorkerThreadPool.wait_for_task_completion(job); job = -1
 	var u0 := Time.get_ticks_usec(); raw = minf(raw, 0.1); clock += raw; snd.clock = clock; snd.ear = camP
 	var dt := raw
+	if not ready_ or intro != null: dt = 0.0
 	if slowT > 0: slowT -= raw; dt *= slowK
 	if paused: dt = 0.0
 	var E: Array = s.ev; s.ev = []
 	for e in E: handle(e)
-	views.cam_at = camP; views.update(s.units, dt, al); ground(dt); shots(dt); extras(dt); life.update(dt); ways.update(dt); Arts.follow(self); fx.update(dt); moods(); camera(raw)
+	views.cam_at = camP; views.update(s.units, dt, al); ground(dt); shots(dt); extras(dt); life.update(dt); ways.update(dt); Arts.follow(self); fx.update(dt if intro == null else raw); moods()
+	if intro != null: Opening.run(self, raw)
+	if intro == null: camera(raw); score_()
 	if endT >= 0: endT += raw
 	if not P.dead and P.hp < P.max * 0.27 and clock - heartT > 0.95 and s.over == null: heartT = clock; snd.play("heart", 0.9)
 	var L: Array = P.offers; hud.gather(self, raw, L[0] if L.size() > 0 else null); command(raw)
 	if endT > 4.5: endT = -1; over.emit(won); return
+	if not ready_: hud.curtain = 1.0
+	if paused or not ready_ or intro != null: return
 	acc += dt; var n := mini(int(acc / STEP), 5)
 	if n > 0: acc = minf(acc - n * STEP, STEP); al = acc / STEP; job = WorkerThreadPool.add_task(steps.bind(n), true)
 	else: al = acc / STEP
 	work = lerpf(work, (Time.get_ticks_usec() - u0) / 1000.0, 0.05)
+## a boss close by brings its own music. When the pagodas lose their shields the first theme comes in for the finish
+func score_():
+	if s.over != null or tuneT > clock or not ready_ or intro != null: return
+	var b = s.boss; var on: bool = b != null and not b.dead and not b.get("sleep") and b.team > 1 and dist(b, P) < (30 if bossOn else 20); bossOn = on
+	var n := "a_boss" if on else ("battle" if s.surged else "a_" + arena.id)
+	if snd.tuned.size() == 0 or snd.tuned[0] != n: tuneT = clock + 6.0; snd.tune(n, true, -9.0 if n == "battle" else -10.0, surge_ if n == "battle" else 0.0); surge_ = 5.86
 func moods():
 	var m := Vector3.ZERO
 	for p in fx.playing:
@@ -81,10 +97,12 @@ func dist(a: Dictionary, b: Dictionary) -> float: return Vector2(a.x - b.x, a.z 
 # ---- the camera from above, as in src/view.js ----
 func camera(dt: float):
 	var v = views.all.get(P.id); var F := Vector3(v.x, 0, v.z) if v else Vector3(P.x, 0, P.z); var size := get_viewport().get_visible_rect().size; var tall := size.y > size.x; var k := 1.0 - exp(-9.0 * dt); camP = F if (F - camP).length() > 15 else camP.lerp(F, k); ultT = maxf(0.0, ultT - dt); ultK = lerpf(ultK, 1.0 if ultT > 0 else 0.0, minf(1.0, dt * (4.0 if ultT > 0 else 2.2)))
-	var D: float = (27.5 if tall else 20.5) * (1.0 + ultK * 0.22) * (1.12 if P.st.giant > 0 else 1.0); var pit: float = (1.0 if tall else 0.93) - ultK * 0.12; var at := camP + Vector3(0, D * sin(pit) + 0.8, D * cos(pit) - (0.6 if tall else 1.1)); cam.fov = 52.0 if tall else 38.0
+	var D: float = (27.5 if tall else 20.5) * float(Keep.S.opt.far) * (1.0 + ultK * 0.22) * (1.12 if P.st.giant > 0 else 1.0); var pit: float = (1.0 if tall else 0.93) - ultK * 0.12; var at := camP + Vector3(0, D * sin(pit) + 0.8, D * cos(pit) - (0.6 if tall else 1.1)); cam.fov = 52.0 if tall else 38.0
 	var q: float = pow(minf(1.1, fx.shake), 1.6) * 0.5
 	if q > 0.001: var t := clock * 38.0; at += Vector3(sin(t * 1.1) * q, sin(t * 1.7 + 2.0) * q * 0.8, 0)
-	dome = lerpf(dome, arena.dome(F.x, F.z, tall), minf(1.0, dt * 3.0)); cam.look_at_from_position(at, at + Vector3(0, -sin(pit), -cos(pit))); Arena.glob("open_at", Vector4(F.x, F.z - 0.8, dome, 1.0)); arena.follow(camP)
+	dome = lerpf(dome, arena.dome(F.x, F.z, tall), minf(1.0, dt * 3.0)); cam.look_at_from_position(at, at + Vector3(0, -sin(pit), -cos(pit)))
+	if land > 0: Opening.swing(self, dt)
+	Arena.glob("open_at", Vector4(F.x, F.z - 0.8, dome, 1.0)); arena.follow(camP)
 	var i := 0
 	for p in [Vector4(F.x, 0.75, F.z, 1.0)]: Arena.glob("push%d" % i, p); i += 1
 	you.visible = not P.dead and not P.st.hide > 0; you.position = Vector3(F.x, 0.06, F.z); you.scale = Vector3.ONE * 1.0 * P.scale
@@ -164,7 +182,9 @@ func extras(dt: float):
 		if u.st.rage > 0 and randf() < dt * 36: fx.burst({"x": u.x, "z": u.z, "y": 0.3, "h": 1.6, "r": 0.6, "n": 1, "c": ["#ff3a1a", "#ff9a4a"], "k": 2.2, "sp": 0.5, "vy": 2.6, "l": 0.6, "s": 0.42})
 		if u.st.giant > 0 and randf() < dt * 30: fx.burst({"x": u.x, "z": u.z, "y": 0.3, "h": 2.4, "r": 0.9, "n": 1, "c": "#ffcf5a", "k": 2.0, "sp": 0.6, "vy": 2.0, "l": 0.8, "s": 0.4})
 		if u.st.haste > 0 and u.moving and randf() < dt * 30: fx.burst({"x": u.x, "z": u.z, "y": 0.3, "n": 1, "c": u.D.col if u.get("D") else "#ffffff", "k": 1.6, "sp": 1.0, "l": 0.45, "s": 0.4})
-		if u.get("ride") != null and u.ride > 0.1 and randf() < dt * 48: fx.burst({"x": u.x, "z": u.z, "y": u.y - 0.25, "r": 0.7, "n": 2, "c": ["#ffffff", "#ffe9b8"], "nor": 1, "sh": "smoke", "sp": 0.8, "l": 0.55, "s": 1.0, "grow": 1.4, "a": 0.7 * u.ride})
+		if u.get("ride") != null and u.ride > 0.1 and randf() < dt * 48:
+			fx.burst({"x": u.x, "z": u.z, "y": u.y - 0.25, "r": 0.7, "n": 2, "c": Views.cloud_of(u).c, "nor": 1, "sh": "smoke", "sp": 0.8, "l": 0.55, "s": 1.0, "grow": 1.4, "a": 0.7 * u.ride})
+			if randf() < 0.3 and u.get("look") != null and u.look.get("cloud"): fx.burst({"x": u.x, "z": u.z, "y": u.y - 0.1, "r": 0.8, "n": 1, "c": Views.cloud_of(u).s, "k": 2.2, "sh": "star", "sp": 0.8, "vy": 0.7, "l": 0.6, "s": 0.28})
 
 # ---- what happened ----
 func handle(e: Dictionary):
@@ -174,7 +194,7 @@ func handle(e: Dictionary):
 			if e.n == "mark" and e.get("team") != P.team: hot.append({"x": e.x, "z": e.z, "r": e.r, "T": e.t if e.get("t") else 0.5, "at": 0.0})
 		"cast":
 			var u = by(e.u); if u == null: return
-			var i := int(e.i); snd.play("ult_" + u.get("hid") if i == 3 else snd.names.ab[u.get("hid")][i], 1.0, u)
+			var i := int(e.i); snd.play("ult_" + u.get("hid") if i == 3 else (u.D.ab[i].snd if u.D.ab[i].get("snd") else snd.names.ab[u.get("hid")][i]), 1.0, u)
 			if i == 3:
 				Arts.windup(self, u); if near(u.x, u.z) > 0.25: ultT = 2.1
 				fx.burst({"x": u.x, "z": u.z, "y": 1.0, "n": 26, "r": 2.0, "c": u.D.col, "k": 2.2, "sp": 1.0, "vy": 5.0, "l": 0.6, "s": 0.4, "sh": "star"}); fx.ring(u.x, u.z, 3, fx.col(u.D.col, 2), fx.col(u.D.col, 1), 0.5)
@@ -184,7 +204,7 @@ func handle(e: Dictionary):
 		"swing":
 			var u = by(e.u); if u == null: return
 			var big: bool = (true if e.get("fin") else false) or u.st.giant > 0; snd.play("swing_" + str(u.get("hid")) if snd.bank.has("swing_" + str(u.get("hid"))) else "swing", (1.7 if big else 1.0) * snd.whose(u.id), u, 0.78 if big else 1.0)
-			var c = snd.names.trail.get(u.get("hid"), ["#ffffff", "#ffffcc"])
+			var c = Views.ribbon_of(u, Views.rig(u.hid)) if u.kind == "hero" and u.get("look") != null and u.look.get("weapon") else snd.names.trail.get(u.get("hid"), ["#ffffff", "#ffffcc"])
 			if near(u.x, u.z) <= 0: return
 			if e.get("arc"): ways.sweep(u, e, c, big); if big and u.id == P.id: fx.kick(0.12)
 			elif big: heavy(u, e, c); fx.slash(u.x, 0.9 * u.scale, u.z, e.dir, 0.7, (e.r if e.get("r") else 2.4) * 1.12, PI if e.get("step") == 2.0 and u.get("hid") in ["wukong", "sha", "tang"] else 1.5, fx.col(c[0], 2.2), fx.col(c[1], 1.4), 0.3, 0.08)
@@ -223,20 +243,28 @@ func handle(e: Dictionary):
 			var c: String = snd.names.pal[int(e.s.u.team)]; fx.pillar(e.s.x, e.s.z, 1.1, 7, fx.col("#ffffff", 1.6), fx.col(c, 1.3), 0.8); fx.burst({"x": e.s.x, "z": e.s.z, "y": 1.2, "n": 24, "c": ["#ffffff", c], "k": 2.2, "sp": 5.0, "up": 0.8, "l": 0.9, "s": 0.35}); snd.play("level" if e.own else "heal", 1.0, e.s)
 			if e.u.id == P.id: hud.say("Soul returned" if e.own else "Soul taken", e.s.u.D.name + " comes back sooner" if e.own else "Health and speed")
 		"shrinetake": snd.play("shrinecapture", 1.0, e.s)
-		"cloud": var u = by(e.u); if u: fx.burst({"x": u.x, "z": u.z, "y": 0.3, "n": 14, "c": ["#ffffff", "#ffe9b8"], "nor": 1, "sh": "smoke", "sp": 3.0, "l": 0.6, "s": 1.0, "grow": 1.6, "a": 0.7}); if e.on and u.id == P.id: snd.play("wind", 0.35)
+		"cloud": var u = by(e.u); if u: fx.burst({"x": u.x, "z": u.z, "y": 0.3, "n": 14, "c": Views.cloud_of(u).c, "nor": 1, "sh": "smoke", "sp": 3.0, "l": 0.6, "s": 1.0, "grow": 1.6, "a": 0.7}); if e.on and u.id == P.id: snd.play("wind", 0.35)
 		"bump": fx.dust(e.x, e.z, 0.6, 5)
 		"kill":
 			var u: Dictionary = e.e; var b = e.get("by"); fx.burst({"x": u.x, "z": u.z, "y": 1.0, "n": 40, "c": [u.D.col, "#ffffff"], "k": 2.4, "sp": 9.0, "l": 0.9, "s": 0.4, "sh": "star", "g": 4.0}); fx.pillar(u.x, u.z, 1.1, 12, fx.col(u.D.col, 1.8), fx.col("#ff4a3d" if u.team else "#35d6c4", 1.2), 1.1); fx.ring(u.x, u.z, 5, fx.col("#ffffff", 1.6), fx.col(u.D.col, 1.2), 0.6)
 			hud.feed("%s  ⚔  %s" % [b.D.name if b is Dictionary and b.get("D") else ("A guardian" if b is Dictionary and b.kind in ["tower", "core"] else "Troops"), u.D.name], u.team != P.team)
-			if b is Dictionary and b.get("id") == P.id: hud.say("Banished", u.D.name); snd.play("kill")
-			if u.id == P.id: snd.play("die")
+			var n := int(e.get("streak", 0)) if e.get("streak") != null else 0; var many = snd.names.mult.get(str(int(e.multi)) if e.get("multi") != null else "") if b is Dictionary and b.get("id") == P.id else null; var run_ = snd.names.streak.get(str(n)) if b is Dictionary and b.kind == "hero" else null
+			if b is Dictionary and b.get("id") == P.id:
+				var ended: int = int(e.end) if e.get("end") != null else 0; hud.say(many if many else (run_ if run_ else "Banished"), "%s’s run of %d is over" % [u.D.name, ended] if ended >= 3 else (run_ if many and run_ else u.D.name + (", %d in a row" % n if n > 2 and not run_ else ""))); snd.play("kill"); slowT = 0.3; slowK = 0.25
+				if many or run_: snd.play("gong", 0.8); var m := int(e.multi) if e.get("multi") != null else 1; fx.wait(0.12, func(): fx.ring(P.x, P.z, 4 + m, fx.col("#fff0b8", 2), fx.col("#ffae3a", 1.3), 0.6); fx.pillar(P.x, P.z, 1.3, 8 + m * 2, fx.col("#fff0b8", 1.8), fx.col("#ffae3a", 1.2), 0.8))
+			elif u.id == P.id: snd.play("die"); fx.kick(0.6)
+			else:
+				snd.play("kill", 0.4)
+				if run_: hud.say(run_, "%s has %d in a row%s" % [b.D.name, n, "" if b.team == P.team else ". Whoever stops them earns extra"])
+			if run_ and b.id != P.id: hud.feed("%s: %s" % [b.D.name, run_], b.team == P.team)
 		"tower": for v in views.all.values(): if v.u.kind == "tower" and v.u.team == e.team and v.u.tier == e.tier: rubble(v.u, 5)
 		"shrine": var p: Dictionary = e.s; fx.ring(p.x, p.z, p.r + 1, fx.col("#ffffff", 1.4), fx.col("#ffe9b0", 1.2), 0.7); if e.team < 2: snd.play("shrinetaken" if e.team == P.team else "shrinelost", 0.8); if e.team == P.team: hud.say("Shrine taken", "Your team hits harder while you hold it")
 		"bosswake": hud.say(e.u.name, "It wakes. Beat it and it fights for you"); snd.play("bosswake", 1.0, e.u); fx.impact(e.u.x, e.u.z, 5, "#ffcf6a", "#ffb04a", 0.5, 16)
 		"bosshit": var r: float = e.r if e.get("r") else 3.0; var l: float = e.len / 2.0 if e.get("shape") == "line" else (r * 0.6 if e.get("shape") == "cone" else 0.0); var d: float = e.d if e.get("d") != null else 0.0; fx.impact(e.x + sin(d) * l, e.z + cos(d) * l, 3.0 if e.get("shape") == "line" else minf(5.0, r * 0.8), "#ffcf6a", "#ff6a2a", 0.3 * near(e.x, e.z), 8); snd.play("hitbig" if e.n == "atk" else "bossstrike", 1.0, e)
-		"bosstame": var u: Dictionary = e.u; fx.pillar(u.x, u.z, 2.2, 14, fx.col("#fff0c0", 1.8), fx.col("#ffcf6b", 1.3), 1.4); hud.say(u.name + (" joins you" if e.team == P.team else " joins the enemy"), "March with it" if e.team == P.team else "Stop it before it reaches your guardians"); snd.play("gong"); fx.wait(0.8, func(): snd.play("cry_" + arena.id))
+		"bosstame": var u: Dictionary = e.u; fx.pillar(u.x, u.z, 2.2, 14, fx.col("#fff0c0", 1.8), fx.col("#ffcf6b", 1.3), 1.4); hud.say(u.name + (" joins you" if e.team == P.team else " joins the enemy"), "March with it" if e.team == P.team else "Stop it before it reaches your guardians"); snd.play("gong"); fx.wait(0.8, func(): snd.play("cry_" + arena.id)); if e.team == P.team: prize()
 		"bossdown": fx.impact(e.u.x, e.u.z, 5, "#ffcf6a", "#ffb04a", 0.8, 30); snd.play("bossfall", 1.0, e.u)
-		"surge": hud.say("Heaven's gate opens", "Troops grow fierce. Guardians weaken."); snd.tune("battle"); snd.play("gong")
+		"surge":
+			hud.say("Heaven's gate opens", "Troops grow fierce. Guardians weaken."); tuneT = clock + 3.9; for h in snd.sting(): fx.wait(h, func(): fx.kick(0.55))
 		"wave": if e.n == 1: snd.play("drum")
 		"gotpeach": fx.burst({"x": e.p.x, "z": e.p.z, "y": 1.0, "n": 30, "c": ["#ffb7cf", "#ff8fb0", "#ffe0ea"], "nor": 1, "sh": "petal", "sp": 6.0, "l": 1.2, "s": 0.35, "spin": 9.0}); fx.pillar(e.p.x, e.p.z, 1.3, 6, fx.col("#ffd0dc", 1.5), fx.col("#ff6f9a", 1), 0.8); snd.play("heal", 1.0, e.p)
 		"level": if e.u.id == P.id: fx.pillar(P.x, P.z, 1.1, 7, fx.col("#fff0b8", 1.4), fx.col("#ffc04a", 1), 0.8); fx.ring(P.x, P.z, 2.6, fx.col("#fff0b8", 1.6), fx.col("#ffc04a", 1), 0.5); snd.play("level", 0.7); if P.lvl == 4: hud.say(P.D.ab[3].n, "Your ultimate is ready")
@@ -245,6 +273,12 @@ func handle(e: Dictionary):
 		"over":
 			endT = 0.0; won = e.team == P.team; slowT = 1.4; slowK = 0.25; snd.tune("win" if won else "lose", false, -6.0); snd.play("gong"); hud.say("Victory" if won else "Defeat", "")
 			for v in views.all.values(): if v.u.kind == "core" and v.u.team != e.team: rubble(v.u, 8)
+## a boss won over leaves a trophy; on Hard also the charm of its set
+func prize():
+	if o.mode == 0 or o.get("auto"): return
+	var c := Keep.charm(arena.id) if int(o.diff) == 2 else ""; var T := Keep.boss(arena.id)
+	if T: fx.wait(2.8, func(): hud.say(Keep.B().trophies[arena.id].n, "Trophy won. Wear it from the wardrobe"); snd.play("level"); fx.burst({"x": P.x, "z": P.z, "y": 1.4, "n": 40, "c": ["#ffe9a0", "#ffb84a", "#ffffff"], "k": 2.2, "sp": 6.0, "up": 1.0, "l": 1.1, "s": 0.3, "sh": "star", "g": 5.0}))
+	if c != "": fx.wait(5.4 if T else 2.8, func(): hud.say(Keep.B().charms[c].n, "Charm won. Wear it from the wardrobe"); snd.play("level"))
 func rubble(u: Dictionary, n: int):
 	fx.impact(u.x, u.z, 5, "#ff4a3d" if u.team else "#35d6c4", "#ffb04a", 1.0, 40); snd.play("crash")
 	for i in n: fx.wait(i * 0.18, func(): fx.dust(u.x + randf() * 3 - 1.5, u.z + randf() * 3 - 1.5, 4, 14); fx.debris(u.x, u.z, 8, 6); fx.kick(0.4))
@@ -255,10 +289,10 @@ func press(i: int, a = null): want = {"i": i, "a": a, "t": 0.35}
 func aim(i: int, A = null) -> Dictionary:
 	var a: Dictionary = P.D.ab[i]; var R: float = a.range if a.get("range") else 6.0; var go := stick.length() > 0.2
 	if A != null and A.get("a") != null:
-		var d: float = PI - A.a; var ad: float = A.k * R; var b = null; var bs := 1.0
+		var d: float = PI - A.a; var ad: float = A.k * R; var b = null; var bs := 1.0; var help: float = maxf(0.001, Keep.S.opt.aim)
 		for e in s.units:
 			if e.dead or e.get("sleep") or e.team == P.team or not e.kind in ["hero", "boss"] or s.unseen(e): continue
-			var q := at(e); var l: float = Vector2(sin(d) * ad - sin(q.d) * q.ad, cos(d) * ad - cos(q.d) * q.ad).length() / 1.7 if a.aim == "spot" else (9.0 if q.ad > R + 2 else absf(Views.ang(q.d, d)) / 0.14)
+			var q := at(e); var l: float = Vector2(sin(d) * ad - sin(q.d) * q.ad, cos(d) * ad - cos(q.d) * q.ad).length() / (1.7 * help) if a.aim == "spot" else (9.0 if q.ad > R + 2 else absf(Views.ang(q.d, d)) / (0.14 * help))
 			if l < bs: bs = l; b = q
 		return b if b != null else {"d": d, "ad": ad}
 	if a.get("ai") == "flee" and go: return {"d": atan2(stick.x, stick.y), "ad": R}

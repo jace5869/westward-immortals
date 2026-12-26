@@ -2,7 +2,7 @@ class_name Fx extends Node3D
 ## The magic: light on the ground, sparks, dust, stones, ribbons. The same words as src/fx.js, so its scenes can be brought over line by line.
 const SHAPE := {"glow": 0, "smoke": 1, "petal": 2, "star": 3, "shard": 4}
 const NA := 900; const NP := 420; const NR := 90
-var clock := 0.0; var shake := 0.0; var q := 0.7 ## how many sparks: 1 = all
+var clock := 0.0; var shake := 0.0; var calm := false; var q := 0.7 ## how many sparks: 1 = all
 var L: Array = []; var later: Array = []; var mats := {}; var geos := {}; var cols := {}; var spare: Array[MeshInstance3D] = []
 var add: MultiMesh; var nor: MultiMesh; var rocks: MultiMesh; var ia := 0; var ip := 0; var ir := 0; var lamp: OmniLight3D; var lampT := 0.0; var lampD := 1.0; var lampK := 0.0
 var snd: Snd; var arena: Arena; var films := {}; var pool := {}; var playing: Array[FilmPlay] = []
@@ -84,7 +84,7 @@ func debris(x: float, z: float, n: float, pw := 6.0):
 	for i in ceili(n * q):
 		var a := randf() * TAU; var s := pw * (0.4 + randf() * 0.7); var g := 0.75 + randf() * 0.5; rocks.set_instance_transform(ir, Transform3D(Vector3(cos(a) * s * 0.6, s * (0.8 + randf() * 0.6), sin(a) * s * 0.6), Vector3(0.08 + randf() * 0.2, 1.5 + randf() * 0.6, (randf() - 0.5) * 16.0), Vector3(0, 0, 1), Vector3(x + cos(a) * 0.6, 0.2, z + sin(a) * 0.6))); rocks.set_instance_color(ir, Color(0.26 * g, 0.2 * g, 0.13 * g)); rocks.set_instance_custom_data(ir, Color(clock, 0, 0, 0)); ir = (ir + 1) % NR
 func flash(x: float, y: float, z: float, c: String, k := 30.0, d := 0.35, r := 14.0): lamp.position = Vector3(x, y, z); lamp.light_color = Color(c); lamp.omni_range = r; lampK = k * 0.055; lampT = d; lampD = d; lamp.visible = true
-func kick(s: float): shake = maxf(shake, s)
+func kick(s: float): if not calm: shake = maxf(shake, s)
 func impact(x: float, z: float, r: float, c1: String, c2: String, sh := 0.5, stones := 16):
 	ring(x, z, r * 1.35, col(c1, 2.2), col(c2, 1.4), 0.6); ring(x, z, r * 0.85, col("#ffffff", 1.8), col(c1, 1.5), 0.4, 0.05); decal("crack_n", x, z, r * 1.15, col(c1, 2.4), col(c2, 1.4), 2.4, 0.0, 0.04); dust(x, z, r, 18); debris(x, z, stones, 5 + r * 0.7); burst({"x": x, "z": z, "y": 0.4, "n": 26, "c": [c1, "#ffffff"], "k": 2.0, "sp": 9 + r, "up": 0.9, "l": 0.6, "s": 0.28, "sh": "star", "g": 9.0}); flash(x, 1.6, z, c1, 60, 0.45); kick(sh)
 const HITC := {"wukong": ["#ffcf5a", "#ff7a2a"], "tang": ["#ffcf4a", "#ff9418"], "sha": ["#7fd4ff", "#2f7dff"], "bajie": ["#ffd0a8", "#ff7a5a"], "dragon": ["#c8f6ff", "#3fb8ff"], "water": ["#c8f6ff", "#3fb8ff"], "fan": ["#c9ffd8", "#3fe09a"], "wind": ["#c9ffd8", "#3fe09a"], "bull": ["#ffb05a", "#ff3a1a"], "fire": ["#ffc05a", "#ff4a1a"], "bone": ["#e6c8ff", "#9a4aff"], "tower": ["#9ffff0", "#35d6c4"], "minion": ["#fff0d0", "#c0a880"], "orb": ["#fff0d0", "#ffb070"]}
