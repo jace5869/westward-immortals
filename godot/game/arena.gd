@@ -14,3 +14,5 @@ func open(map: String):
 	sun = DirectionalLight3D.new(); sun.light_color = Color(L.sun[0], L.sun[1], L.sun[2]).linear_to_srgb(); sun.light_energy = L.sun[3] * PI4; add_child(sun); sun.look_at_from_position(Vector3.ZERO, -v3(L.sunAt)); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 46.0; sun.shadow_bias = 0.06; sun.shadow_normal_bias = 1.2; sun.shadow_opacity = 0.92
 	env = WorldEnvironment.new(); var E := Environment.new(); env.environment = E; E.background_mode = Environment.BG_COLOR; E.background_color = Color(L.haze[0], L.haze[1], L.haze[2]).linear_to_srgb(); E.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; E.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	E.tonemap_mode = Environment.TONE_MAPPER_REINHARDT; E.tonemap_white = Film.WHITE; E.tonemap_exposure = L.post.ev * L.get("high", 1.0); E.adjustment_enabled = true; E.adjustment_color_correction = Film.table(L); add_child(env)
+## the moving shadows only cover what the camera looks at
+func follow(at: Vector3): sun.position = at.snapped(Vector3(0.5, 0.5, 0.5))

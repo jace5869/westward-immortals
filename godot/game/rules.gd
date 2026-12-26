@@ -95,7 +95,7 @@ func fwd(team = null):
 func shapeDist(s = null, x = null, z = null):
 	var _t1 = _g(s, 0.0)
 	if _t1 == "circle":
-		return (hyp((x - _g(s, 1.0)), (z - _g(s, 2.0))) - _g(s, 3.0))
+		return (hyp((x - _gn(s, 1.0)), (z - _gn(s, 2.0))) - _gn(s, 3.0))
 	elif _t1 == "cap":
 		return capD(x, z, _g(s, 1.0), _g(s, 2.0), _g(s, 3.0), _g(s, 4.0), _g(s, 5.0), (_g(s, 6.0) if _g(s, 6.0) != null else _g(s, 5.0)))
 	elif _t1 == "line":
@@ -111,14 +111,14 @@ func shapeDist(s = null, x = null, z = null):
 		var a = (((_g(s, 5.0) if _g(s, 5.0) else 0.0) * PI) / 180.0)
 		var c = cos(a)
 		var n = sin(a)
-		var q = minf(minf((_g(s, 6.0) if _g(s, 6.0) != null else 1.5), _g(s, 3.0)), _g(s, 4.0))
-		var dx = (x - _g(s, 1.0))
-		var dz = (z - _g(s, 2.0))
-		var X = ((absf(((dx * c) - (dz * n))) - _g(s, 3.0)) + q)
-		var Z = ((absf(((dx * n) + (dz * c))) - _g(s, 4.0)) + q)
+		var q = minf(minf((_g(s, 6.0) if _g(s, 6.0) != null else 1.5), _gn(s, 3.0)), _gn(s, 4.0))
+		var dx = (x - _gn(s, 1.0))
+		var dz = (z - _gn(s, 2.0))
+		var X = ((absf(((dx * c) - (dz * n))) - _gn(s, 3.0)) + q)
+		var Z = ((absf(((dx * n) + (dz * c))) - _gn(s, 4.0)) + q)
 		return ((hyp(maxf(X, 0.0), maxf(Z, 0.0)) + minf(maxf(X, Z), 0.0)) - q)
 	elif _t1 == "ring":
-		return (absf((hyp((x - _g(s, 1.0)), (z - _g(s, 2.0))) - _g(s, 3.0))) - _g(s, 4.0))
+		return (absf((hyp((x - _gn(s, 1.0)), (z - _gn(s, 2.0))) - _gn(s, 3.0))) - _gn(s, 4.0))
 	elif _t1 == "poly":
 		var P2 = _g(s, 1.0)
 		var d2 = 1000000000.0
@@ -141,18 +141,18 @@ func shapeDist(s = null, x = null, z = null):
 	return 1000000000.0
 
 func tallAt(x = null, z = null):
-	var i = _round(((x + MAP[0].get("hx", NAN)) * 2.0))
-	var j = _round(((z + MAP[0].get("hz", NAN)) * 2.0))
-	return ((_g(MAP[0].get("tall"), (i + (j * MAP[0].get("nx", NAN)))) == 1.0) if ((((i >= 0.0) and (j >= 0.0)) and (i < MAP[0].get("nx", NAN))) and (j < MAP[0].get("nz", NAN))) else ((j < MAP[0].get("nz", NAN)) if (((i >= 0.0) and (j >= 0.0)) and (i < MAP[0].get("nx", NAN))) else ((i < MAP[0].get("nx", NAN)) if ((i >= 0.0) and (j >= 0.0)) else ((i >= 0.0) and (j >= 0.0)))))
+	var i = _round(((x + MAP.get("hx", NAN)) * 2.0))
+	var j = _round(((z + MAP.get("hz", NAN)) * 2.0))
+	return ((_g(MAP.get("tall"), (i + (j * MAP.get("nx", NAN)))) == 1.0) if ((((i >= 0.0) and (j >= 0.0)) and (i < MAP.get("nx", NAN))) and (j < MAP.get("nz", NAN))) else ((j < MAP.get("nz", NAN)) if (((i >= 0.0) and (j >= 0.0)) and (i < MAP.get("nx", NAN))) else ((i < MAP.get("nx", NAN)) if ((i >= 0.0) and (j >= 0.0)) else ((i >= 0.0) and (j >= 0.0)))))
 
 func halfWidth(z = null):
-	var f = clamp_(((z + MAP[0].get("hz", NAN)) * 2.0), 0.0, (MAP[0].get("nz", NAN) - 1.001))
+	var f = clamp_(((z + MAP.get("hz", NAN)) * 2.0), 0.0, (MAP.get("nz", NAN) - 1.001))
 	var j = _i(f)
-	return maxf(3.0, lerp_(_g(MAP[0].get("hw"), j), _g(MAP[0].get("hw"), (j + 1.0)), (f - j)))
+	return maxf(3.0, lerp_(_g(MAP.get("hw"), j), _g(MAP.get("hw"), (j + 1.0)), (f - j)))
 
 func pathDist(x = null, z = null):
 	var d = 1000000000.0
-	for L in MAP[0].get("lanes"):
+	for L in MAP.get("lanes"):
 		if true:
 			var i = 0.0
 			while (i < float(L.size())):
@@ -163,13 +163,13 @@ func pathDist(x = null, z = null):
 
 func holeDist(x = null, z = null):
 	var d = 1000000000.0
-	for s in MAP[0].get("cuts"):
+	for s in MAP.get("cuts"):
 		d = minf(d, shapeDist(s, x, z))
 	return d
 
 func zoneDist(x = null, z = null):
 	var d = 1000000000.0
-	for s in MAP[0].get("area"):
+	for s in MAP.get("area"):
 		d = minf(d, shapeDist(s, x, z))
 	return d
 
@@ -186,8 +186,8 @@ func pushIn(o = null, r = null):
 			if (l < 0.02):
 				var c = navCell(o.get("x"), o.get("z"))
 				if (d > 0.4):
-					o.x = _g(MAP[0].get("G").get("x"), c)
-					o.z = _g(MAP[0].get("G").get("z"), c)
+					o.x = _g(MAP.get("G").get("x"), c)
+					o.z = _g(MAP.get("G").get("z"), c)
 				return true
 			o.x -= ((gx / l) * (d + 0.01))
 			o.z -= ((gz / l) * (d + 0.01))
@@ -212,8 +212,8 @@ func clearLine(x0 = null, z0 = null, x1 = null, z1 = null, r = null):
 	return true
 
 func openLine(x0 = null, z0 = null, x1 = null, z1 = null, r = null):
-	for p in MAP[0].get("posts"):
-		if (((capD(_g(p, 0.0), _g(p, 1.0), x0, z0, x1, z1, 0.0, 0.0) < 2.4) and (hyp((_g(p, 0.0) - x0), (_g(p, 1.0) - z0)) > 3.0)) and (hyp((_g(p, 0.0) - x1), (_g(p, 1.0) - z1)) > 3.4)):
+	for p in MAP.get("posts"):
+		if (((capD(_g(p, 0.0), _g(p, 1.0), x0, z0, x1, z1, 0.0, 0.0) < 2.4) and (hyp((_gn(p, 0.0) - x0), (_gn(p, 1.0) - z0)) > 3.0)) and (hyp((_gn(p, 0.0) - x1), (_gn(p, 1.0) - z1)) > 3.4)):
 			return false
 	return clearLine(x0, z0, x1, z1, r)
 
@@ -230,13 +230,13 @@ func sees(x0 = null, z0 = null, x1 = null, z1 = null):
 	return true
 
 func cellFrom(x = null, z = null):
-	var G = MAP[0].get("G")
+	var G = MAP.get("G")
 	var c = navCell(x, z)
 	if clearLine(x, z, _g(G.get("x"), c), _g(G.get("z"), c), 0.1):
 		return c
 	var C = MapKit_C
-	var i = _i(((x + MAP[0].get("hx", NAN)) / C))
-	var j = _i(((z + MAP[0].get("hz", NAN)) / C))
+	var i = _i(((x + MAP.get("hx", NAN)) / C))
+	var j = _i(((z + MAP.get("hz", NAN)) / C))
 	var b = c
 	var bs = 1000000000.0
 	if true:
@@ -253,12 +253,12 @@ func cellFrom(x = null, z = null):
 						break
 					var X = (i + a)
 					var Z = (j + q)
-					if ((((X < 0.0) or (Z < 0.0)) or (X >= MAP[0].get("cx", NAN))) or (Z >= MAP[0].get("cz", NAN))):
+					if ((((X < 0.0) or (Z < 0.0)) or (X >= MAP.get("cx", NAN))) or (Z >= MAP.get("cz", NAN))):
 						continue
-					var k = _g(G.get("id"), (X + (Z * MAP[0].get("cx", NAN))))
+					var k = _g(G.get("id"), (X + (Z * MAP.get("cx", NAN))))
 					if (k < 0.0):
 						continue
-					var d = hyp((_g(G.get("x"), k) - x), (_g(G.get("z"), k) - z))
+					var d = hyp((_gn(G.get("x"), k) - x), (_gn(G.get("z"), k) - z))
 					if ((d < bs) and clearLine(x, z, _g(G.get("x"), k), _g(G.get("z"), k), 0.1)):
 						bs = d
 						b = k
@@ -267,14 +267,14 @@ func cellFrom(x = null, z = null):
 
 func walkLen(x0 = null, z0 = null, x1 = null, z1 = null):
 	var d = hyp((x1 - x0), (z1 - z0))
-	return (d if (d < 3.0) else maxf(d, (_g(navField(navCell(x1, z1)), navCell(x0, z0)) / 10.0)))
+	return (d if (d < 3.0) else maxf(d, (_gn(navField(navCell(x1, z1)), navCell(x0, z0)) / 10.0)))
 
 func steer(x0 = null, z0 = null, x1 = null, z1 = null, r = null):
 	if r == null: r = 0.5
 	var tx = x1
 	var tz = z1
 	if (not openLine(x0, z0, x1, z1, r)):
-		var G = MAP[0].get("G")
+		var G = MAP.get("G")
 		var F = navField(cellFrom(x1, z1))
 		var c = cellFrom(x0, z0)
 		tx = _g(G.get("x"), c)
@@ -285,20 +285,20 @@ func steer(x0 = null, z0 = null, x1 = null, z1 = null, r = null):
 				var k = 0.0
 				while (k < 8.0):
 					var j = _g(G.get("nb"), ((c * 8.0) + k))
-					if ((j >= 0.0) and (_g(F, j) < _g(F, b))):
+					if ((j >= 0.0) and (_gn(F, j) < _gn(F, b))):
 						b = j
 					k += 1.0
 			tx = _g(G.get("x"), b)
 			tz = _g(G.get("z"), b)
 		if true:
 			var n = 0.0
-			while ((n < 12.0) and (_g(F, c) > 0.0)):
+			while ((n < 12.0) and (_gn(F, c) > 0.0)):
 				var b2 = c
 				if true:
 					var k2 = 0.0
 					while (k2 < 8.0):
 						var j2 = _g(G.get("nb"), ((c * 8.0) + k2))
-						if ((j2 >= 0.0) and (_g(F, j2) < _g(F, b2))):
+						if ((j2 >= 0.0) and (_gn(F, j2) < _gn(F, b2))):
 							b2 = j2
 						k2 += 1.0
 				if _same(b2, c):
@@ -377,13 +377,13 @@ func start(o = null):
 	self.stormT = 18.0
 	self.storm = 0.0
 	self.souls = []
-	self.webs = _map((MAP[0].get("webs") if MAP[0].get("webs") else []), (func(w = null): return _assign({"up": true, "t": 0.0}, [w])))
-	self.shrines = _map(MAP[0].get("shrines"), (func(s = null, i = null): return {"i": i, "x": s.get("x"), "z": s.get("z"), "r": s.get("r"), "own": 2.0, "p": 0.0, "cap": 2.0, "contest": false}))
+	self.webs = _map((MAP.get("webs") if MAP.get("webs") else []), (func(w = null): return _assign({"up": true, "t": 0.0}, [w])))
+	self.shrines = _map(MAP.get("shrines"), (func(s = null, i = null): return {"i": i, "x": s.get("x"), "z": s.get("z"), "r": s.get("r"), "own": 2.0, "p": 0.0, "cap": 2.0, "contest": false}))
 	self.held = [0.0, 0.0]
 	self.planT = 1.0
 	self.n = 0.0
 	self.structs = []
-	self.kegs = _map((MAP[0].get("kegs") if MAP[0].get("kegs") else []), (func(k = null): return _assign({"up": true, "t": 0.0, "fuse": 0.0}, [k])))
+	self.kegs = _map((MAP.get("kegs") if MAP.get("kegs") else []), (func(k = null): return _assign({"up": true, "t": 0.0, "fuse": 0.0}, [k])))
 	self.t = 0.0
 	self.units = []
 	self.projs = []
@@ -399,14 +399,14 @@ func start(o = null):
 	self.waveT = 2.5
 	self.waveN = 0.0
 	self.surged = false
-	self.peaches = _map(MAP[0].get("peaches"), (func(p = null): return {"x": p.get("x"), "z": p.get("z"), "up": false, "t": 22.0}))
+	self.peaches = _map(MAP.get("peaches"), (func(p = null): return {"x": p.get("x"), "z": p.get("z"), "up": false, "t": 22.0}))
 	for team in [0.0, 1.0]:
-		_each(MAP[0].get("towers"), (func(p = null, i = null): return self.callv("struct", ["tower", team] + (MapKit_flip(MAP[0], p) if team else p) + [i])))
-		self.struct("core", team, 0.0, ((-fwd(team)) * MAP[0].get("core", NAN)), 2.0)
+		_each(MAP.get("towers"), (func(p = null, i = null): return self.callv("struct", ["tower", team] + (MapKit_flip(MAP, p) if team else p) + [i])))
+		self.struct("core", team, 0.0, ((-fwd(team)) * MAP.get("core", NAN)), 2.0)
 	if true:
-		var B = MAP[0].get("boss")
+		var B = MAP.get("boss")
 		var hp = (TUNE.get("boss").get("hp", NAN) * (TUNE.get("boss").get("duel", NAN) if (self.o.get("mode") == 1.0) else 1.0))
-		self.boss = self.unit({"kind": "boss", "boss": MAP[0].get("id"), "name": B.get("name"), "team": 2.0, "x": _g(B.get("at"), 0.0), "z": _g(B.get("at"), 1.0), "hx": _g(B.get("at"), 0.0), "hz": _g(B.get("at"), 1.0), "r": 1.9, "hp": hp, "max": hp, "spd": TUNE.get("boss").get("spd"), "sleep": true, "mv": 0.0, "cd": [0.0, 3.0, 5.0], "agT": -9.0, "dir": (B.get("dir") if B.get("dir") != null else atan2((-_g(B.get("at"), 0.0)), 0.001))})
+		self.boss = self.unit({"kind": "boss", "boss": MAP.get("id"), "name": B.get("name"), "team": 2.0, "x": _g(B.get("at"), 0.0), "z": _g(B.get("at"), 1.0), "hx": _g(B.get("at"), 0.0), "hz": _g(B.get("at"), 1.0), "r": 1.9, "hp": hp, "max": hp, "spd": TUNE.get("boss").get("spd"), "sleep": true, "mv": 0.0, "cd": [0.0, 3.0, 5.0], "agT": -9.0, "dir": (B.get("dir") if B.get("dir") != null else atan2((-_gn(B.get("at"), 0.0)), 0.001))})
 	var n = self.o.get("mode")
 	var pool = _sort(_filter(HERO_IDS, (func(h = null): return (not _same(h, self.o.get("hero"))))), (func(): return (self.rnd() - 0.5)))
 	var picks = (self.o.get("picks") if self.o.get("picks") else _call((func(): return _f46(n, pool)), []))
@@ -422,11 +422,11 @@ func start(o = null):
 		P.lvl = 9.0
 		self.restat(P)
 		P.hp = P.get("max")
-		var L = _g(MAP[0].get("lanes"), 0.0)
+		var L = _g(MAP.get("lanes"), 0.0)
 		var mid = float(int(float(L.size())) >> 1)
 		var at = (func(k = null, s = null): return _f47(L, mid, k, s))
 		_assign(P, [_call(at, [-5.0, 0.0])])
-		P.dir = atan2((_g(_g(L, mid), 0.0) - P.get("x", NAN)), (_g(_g(L, mid), 1.0) - P.get("z", NAN)))
+		P.dir = atan2((_gn(_g(L, mid), 0.0) - P.get("x", NAN)), (_gn(_g(L, mid), 1.0) - P.get("z", NAN)))
 		self.boss.wakeT = 4.0
 		self.waveT = 1000000000.0
 		_each(_filter(self.units, (func(u = null): return ((u.get("kind") == "hero") and (not _same(u, P))))), (func(u = null, i = null): return _f48(at, P, u, i)))
@@ -455,7 +455,7 @@ func hero(id = null, team = null, slot = null, isPlayer = null):
 	var kit = (self.o.get("kit") if ((self.o.get("kit") and (team == 0.0)) and (slot == 0.0)) else ((_g(_g(self.o.get("kits"), team), slot) if _g(self.o.get("kits"), team) else _g(self.o.get("kits"), team)) if self.o.get("kits") else (_map([0.0, 0.0, 0.0, 0.0], (func(): return (1.0 if (self.rnd() < self.o.get("alts", NAN)) else 0.0))) if (self.o.get("alts") and (not isPlayer)) else null)))
 	var D = kitOf(_g(HEROES, id), id, kit)
 	var a = (-fwd(team))
-	var u = self.unit({"kind": "hero", "hid": id, "D": D, "kit": kit, "team": team, "slot": slot, "isPlayer": isPlayer, "lvl": 1.0, "xp": 0.0, "res": meterAt(D.get("res")), "cds": [0.0, 0.0, 0.0, 0.0], "dodgeCd": 0.0, "x": (((slot - 1.0) * 3.0) * (1.0 if (self.o.get("mode", NAN) > 1.0) else 0.0)), "z": (a * (MAP[0].get("core", NAN) - 5.0)), "dir": (0.0 if team else PI), "r": 0.6, "powB": 1.0, "atkB": 1.0, "spdB": 1.0, "cdB": 0.0, "ls": 0.0, "burn": 0.0, "asB": 0.0, "siege": 1.0, "dr": (D.get("dr") if D.get("dr") else 0.0), "boons": [], "offers": [], "cmd": {"mx": 0.0, "mz": 0.0, "ax": 0.0, "az": (a * -1.0), "ad": 6.0, "atk": false, "cast": -1.0, "dodge": false}, "ai": {"t": (self.rnd() * 0.3), "mode": "push"}, "k": 0.0, "d": 0.0, "as": 0.0, "stoneT": 0.0, "dmgDone": 0.0, "ride": 0.0, "actT": -9.0, "stats": {"heal": 0.0, "shield": 0.0, "guard": 0.0, "hold": 0.0}, "fed": 0.0, "aided": {}, "shBy": null, "guT": 0.0, "guN": 0.0, "you": ((team == 0.0) and (slot == 0.0)), "dmgMul": (self.df.get("dmg") if (team == 1.0) else (1.0 if (slot == 0.0) else self.df.get("ally"))), "skill": (self.df if (team == 1.0) else ((self.o.get("bot") if (slot == 0.0) else false) if (self.o.get("bot") if (slot == 0.0) else false) else TUNE.get("allySkill"))), "maxB": ((self.df.get("hp", NAN) if (team == 1.0) else 1.0) * ((_g(TUNE.get("duel"), id) if (self.o.get("mode") == 1.0) else false) if (_g(TUNE.get("duel"), id) if (self.o.get("mode") == 1.0) else false) else 1.0))})
+	var u = self.unit({"kind": "hero", "hid": id, "D": D, "kit": kit, "team": team, "slot": slot, "isPlayer": isPlayer, "lvl": 1.0, "xp": 0.0, "res": meterAt(D.get("res")), "cds": [0.0, 0.0, 0.0, 0.0], "dodgeCd": 0.0, "x": (((slot - 1.0) * 3.0) * (1.0 if (self.o.get("mode", NAN) > 1.0) else 0.0)), "z": (a * (MAP.get("core", NAN) - 5.0)), "dir": (0.0 if team else PI), "r": 0.6, "powB": 1.0, "atkB": 1.0, "spdB": 1.0, "cdB": 0.0, "ls": 0.0, "burn": 0.0, "asB": 0.0, "siege": 1.0, "dr": (D.get("dr") if D.get("dr") else 0.0), "boons": [], "offers": [], "cmd": {"mx": 0.0, "mz": 0.0, "ax": 0.0, "az": (a * -1.0), "ad": 6.0, "atk": false, "cast": -1.0, "dodge": false}, "ai": {"t": (self.rnd() * 0.3), "mode": "push"}, "k": 0.0, "d": 0.0, "as": 0.0, "stoneT": 0.0, "dmgDone": 0.0, "ride": 0.0, "actT": -9.0, "stats": {"heal": 0.0, "shield": 0.0, "guard": 0.0, "hold": 0.0}, "fed": 0.0, "aided": {}, "shBy": null, "guT": 0.0, "guN": 0.0, "you": ((team == 0.0) and (slot == 0.0)), "dmgMul": (self.df.get("dmg") if (team == 1.0) else (1.0 if (slot == 0.0) else self.df.get("ally"))), "skill": (self.df if (team == 1.0) else ((self.o.get("bot") if (slot == 0.0) else false) if (self.o.get("bot") if (slot == 0.0) else false) else TUNE.get("allySkill"))), "maxB": ((self.df.get("hp", NAN) if (team == 1.0) else 1.0) * ((_g(TUNE.get("duel"), id) if (self.o.get("mode") == 1.0) else false) if (_g(TUNE.get("duel"), id) if (self.o.get("mode") == 1.0) else false) else 1.0))})
 	self.restat(u)
 	u.hp = u.get("max")
 	return u
@@ -502,7 +502,7 @@ func hurt(src = null, e = null, amt = null, o = null):
 		if (not _some(self.units, (func(m = null): return ((dist(m, e) < 11.0) if (((not m.get("dead")) and (not _same(m.get("team"), e.get("team")))) and ((m.get("kind") == "minion") or (m.get("kind") == "boss"))) else (((m.get("kind") == "minion") or (m.get("kind") == "boss")) if ((not m.get("dead")) and (not _same(m.get("team"), e.get("team")))) else ((not m.get("dead")) and (not _same(m.get("team"), e.get("team"))))))))):
 			amt *= 0.45
 	if (S and (S.get("team", NAN) < 2.0)):
-		amt *= (1.0 + (TUNE.get("shrine").get("dmg", NAN) * _g(self.held, S.get("team"))))
+		amt *= (1.0 + (TUNE.get("shrine").get("dmg", NAN) * _gn(self.held, S.get("team"))))
 	if (S and (S.get("st").get("weak", NAN) > 0.0)):
 		amt *= (1.0 - TUNE.get("aid").get("weak", NAN))
 	if ((src and (src.get("kind") == "minion")) and (e.get("kind") == "hero")):
@@ -837,12 +837,12 @@ func kill(e = null, S = null):
 			K.k += 1.0
 			self.xp(K, 60.0)
 			for id in _keys(K.get("aided")):
-				if (((self.t - _g(K.get("aided"), id)) < 5.0) and (not (e.get("assist") and ((self.t - _g(e.get("assist"), id)) < 8.0)))):
+				if (((self.t - _gn(K.get("aided"), id)) < 5.0) and (not (e.get("assist") and ((self.t - _gn(e.get("assist"), id)) < 8.0)))):
 					var a = _find(self.units, (func(h = null): return _same(h.get("id"), _num(id))))
 					if a:
 						a.as += 1.0
 			for id2 in _keys((e.get("assist") if e.get("assist") else {})):
-				if ((not _same(_num(id2), K.get("id"))) and ((self.t - _g(e.get("assist"), id2)) < 8.0)):
+				if ((not _same(_num(id2), K.get("id"))) and ((self.t - _gn(e.get("assist"), id2)) < 8.0)):
 					var a2 = _find(self.units, (func(h = null): return _same(h.get("id"), _num(id2))))
 					if a2:
 						a2.as += 1.0
@@ -851,7 +851,7 @@ func kill(e = null, S = null):
 		e.lastHeroT = -99.0
 		_call(giveXp, [(80.0 + (8.0 * e.get("lvl", NAN)))])
 		e.respawn = ((3.5 + (e.get("lvl", NAN) * 0.65)) + (maxf(0.0, (self.t - 180.0)) * TUNE.get("lateFall", NAN)))
-		if (MAP[0].get("gim") == "souls"):
+		if (MAP.get("gim") == "souls"):
 			var q = {"id": _incm(self, "id", 1.0, false), "x": e.get("x"), "z": e.get("z"), "u": e, "t": 9.0}
 			pushIn(q, 1.0)
 			_push(self.souls, q)
@@ -981,7 +981,7 @@ func canCast(u = null, i = null):
 	var a = _g(u.get("D").get("ab"), i)
 	if ((i == 3.0) and (u.get("lvl", NAN) < 4.0)):
 		return "Level 4"
-	if (_g(u.get("cds"), i) > 0.0):
+	if (_gn(u.get("cds"), i) > 0.0):
 		return "cd"
 	if ((a.get("aim") == "dash") and (u.get("st").get("root", NAN) > 0.0)):
 		return "Rooted"
@@ -1045,8 +1045,8 @@ func wave():
 	self.waveN += 1.0
 	var late = (self.t > TUNE.get("surgeAt", NAN))
 	var g = (1.0 + (0.2 * (self.t / 30.0)))
-	var lane = fmod((self.waveN - 1.0), float(MAP[0].get("lanes").size()))
-	var L = _g(MAP[0].get("lanes"), lane)
+	var lane = fmod((self.waveN - 1.0), float(MAP.get("lanes").size()))
+	var L = _g(MAP.get("lanes"), lane)
 	for team in [0.0, 1.0]:
 		var mk = (func(type = null, k = null): return _f109(g, team, L, lane, late, type, k))
 		var n = (2.0 if (self.o.get("mode") == 1.0) else 3.0)
@@ -1074,7 +1074,7 @@ func step(dt = null):
 		if true:
 			var i = 0.0
 			while (i < 4.0):
-				_put(P.get("cds"), i, maxf(0.0, (_g(P.get("cds"), i) - (dt * 4.0))))
+				_put(P.get("cds"), i, maxf(0.0, (_gn(P.get("cds"), i) - (dt * 4.0))))
 				i += 1.0
 		P.dodgeCd -= (dt * 2.0)
 		if (not P.get("dead")):
@@ -1096,8 +1096,8 @@ func step(dt = null):
 			self.surged = true
 			self.emit("surge", {})
 	if ((self.t >= TUNE.get("decreeAt", NAN)) and (not self.o.get("practice"))):
-		var s = _map([0.0, 1.0], (func(T = null): return (_reduce(_filter(self.units, (func(u = null): return ((not u.get("dead")) if (_same(u.get("team"), T) and ((u.get("kind") == "tower") or (u.get("kind") == "core"))) else (((u.get("kind") == "tower") or (u.get("kind") == "core")) if _same(u.get("team"), T) else false)))), (func(a = null, u = null): return (a + (u.get("hp", NAN) / u.get("max", NAN)))), 0.0) + (_g(self.kills, T) * 0.001))))
-		self.finish((0.0 if (_g(s, 0.0) >= _g(s, 1.0)) else 1.0), "decree")
+		var s = _map([0.0, 1.0], (func(T = null): return (_reduce(_filter(self.units, (func(u = null): return ((not u.get("dead")) if (_same(u.get("team"), T) and ((u.get("kind") == "tower") or (u.get("kind") == "core"))) else (((u.get("kind") == "tower") or (u.get("kind") == "core")) if _same(u.get("team"), T) else false)))), (func(a = null, u = null): return (a + (u.get("hp", NAN) / u.get("max", NAN)))), 0.0) + (_gn(self.kills, T) * 0.001))))
+		self.finish((0.0 if (_gn(s, 0.0) >= _gn(s, 1.0)) else 1.0), "decree")
 		return
 	for p in self.peaches:
 		if (not p.get("up")):
@@ -1178,14 +1178,14 @@ func moveDead():
 	pass
 
 func onIce(u = null):
-	return ((zoneDist(u.get("x"), u.get("z")) < 0.0) if ((MAP[0].get("gim") == "ice") and (not (u.get("ride", NAN) > 0.5))) else ((MAP[0].get("gim") == "ice") and (not (u.get("ride", NAN) > 0.5))))
+	return ((zoneDist(u.get("x"), u.get("z")) < 0.0) if ((MAP.get("gim") == "ice") and (not (u.get("ride", NAN) > 0.5))) else ((MAP.get("gim") == "ice") and (not (u.get("ride", NAN) > 0.5))))
 
 func wall(u = null):
 	if ((u.get("kind") == "tower") or (u.get("kind") == "core")):
 		return
 	var h = u.get("dash")
 	if (h and h.get("h")):
-		if ((((h.get("h", NAN) < 7.0) and tallAt(u.get("x"), u.get("z"))) or (absf(u.get("x", NAN)) > (MAP[0].get("hx", NAN) - 1.0))) or (absf(u.get("z", NAN)) > (MAP[0].get("hz", NAN) - 1.0))):
+		if ((((h.get("h", NAN) < 7.0) and tallAt(u.get("x"), u.get("z"))) or (absf(u.get("x", NAN)) > (MAP.get("hx", NAN) - 1.0))) or (absf(u.get("z", NAN)) > (MAP.get("hz", NAN) - 1.0))):
 			u.x = u.get("ox")
 			u.z = u.get("oz")
 		return
@@ -1226,7 +1226,7 @@ func warnTick(dt = null):
 
 func gimmick(dt = null):
 	var heroes = _filter(self.units, (func(u = null): return ((u.get("kind") == "hero") and (not u.get("dead")))))
-	if (MAP[0].get("gim") == "vents"):
+	if (MAP.get("gim") == "vents"):
 		if (_put(self, "ventT", self.ventT - dt) <= 0.0):
 			self.ventT = (7.5 - minf(2.5, (self.t / 90.0)))
 			var n = 3.0
@@ -1234,8 +1234,8 @@ func gimmick(dt = null):
 			if true:
 				var i = 0.0
 				while (i < n):
-					var c = _i((self.rnd() * MAP[0].get("G").get("n", NAN)))
-					var w = {"shape": "circle", "x": _g(MAP[0].get("G").get("x"), c), "z": _g(MAP[0].get("G").get("z"), c), "r": 2.5, "t": 1.25, "dur": 1.25, "team": -1.0, "look": "vent"}
+					var c = _i((self.rnd() * MAP.get("G").get("n", NAN)))
+					var w = {"shape": "circle", "x": _g(MAP.get("G").get("x"), c), "z": _g(MAP.get("G").get("z"), c), "r": 2.5, "t": 1.25, "dur": 1.25, "team": -1.0, "look": "vent"}
 					if ((not i) and tg):
 						w.x = (tg.get("x", NAN) + ((self.rnd() - 0.5) * 3.0))
 						w.z = (tg.get("z", NAN) + ((self.rnd() - 0.5) * 3.0))
@@ -1245,7 +1245,7 @@ func gimmick(dt = null):
 					self.emit("fx", {"n": "mark", "x": w.get("x"), "z": w.get("z"), "r": w.get("r"), "t": w.get("t"), "team": -1.0, "vent": 1.0})
 					i += 1.0
 	else:
-		if (MAP[0].get("gim") == "current"):
+		if (MAP.get("gim") == "current"):
 			for u in heroes:
 				var on = (zoneDist(u.get("x"), u.get("z")) < 0.0)
 				if ((on and (u.get("moving", NAN) > 0.5)) and (not (u.get("st").get("haste", NAN) > 0.0))):
@@ -1255,22 +1255,22 @@ func gimmick(dt = null):
 					if (not on):
 						u.swim = false
 		else:
-			if (MAP[0].get("gim") == "brush"):
+			if (MAP.get("gim") == "brush"):
 				for u2 in heroes:
-					var b = _find_index(MAP[0].get("brush"), (func(q = null): return (hyp((u2.get("x", NAN) - q.get("x", NAN)), (u2.get("z", NAN) - q.get("z", NAN))) < q.get("r", NAN))))
+					var b = _find_index(MAP.get("brush"), (func(q = null): return (hyp((u2.get("x", NAN) - q.get("x", NAN)), (u2.get("z", NAN) - q.get("z", NAN))) < q.get("r", NAN))))
 					u2.bush = (b + 1.0)
 					if ((u2.get("act") and (not (u2.get("act").get("n") == "dodge"))) or ((self.t - u2.get("dmgT", NAN)) < 0.9)):
 						u2.shown = (self.t + 1.1)
 					u2.veil = ((not _some(self.units, (func(e = null): return (_or((hyp((e.get("x", NAN) - u2.get("x", NAN)), (e.get("z", NAN) - u2.get("z", NAN))) < 2.6), (_same(e.get("bush"), u2.get("bush")) if e.get("bush") else e.get("bush"))) if ((((not e.get("dead")) and (not _same(e.get("team"), u2.get("team")))) and (not (e.get("kind") == "tower"))) and (not (e.get("kind") == "core"))) else ((not (e.get("kind") == "core")) if (((not e.get("dead")) and (not _same(e.get("team"), u2.get("team")))) and (not (e.get("kind") == "tower"))) else ((not (e.get("kind") == "tower")) if ((not e.get("dead")) and (not _same(e.get("team"), u2.get("team")))) else ((not e.get("dead")) and (not _same(e.get("team"), u2.get("team")))))))))) if ((u2.get("bush", NAN) > 0.0) and (not (self.t < (u2.get("shown") if u2.get("shown") else 0.0)))) else ((u2.get("bush", NAN) > 0.0) and (not (self.t < (u2.get("shown") if u2.get("shown") else 0.0)))))
 			else:
-				if (MAP[0].get("gim") == "storm"):
+				if (MAP.get("gim") == "storm"):
 					self.stormT -= dt
 					if ((self.stormT <= 0.0) if (self.storm > 0.0) else (self.stormT <= 0.0)):
 						self.storm = (0.0 if self.storm else 1.0)
 						self.stormT = (9.0 if self.storm else 17.0)
 						self.emit("storm", {"on": self.storm})
 				else:
-					if (MAP[0].get("gim") == "webs"):
+					if (MAP.get("gim") == "webs"):
 						for w2 in self.webs:
 							if (not w2.get("up")):
 								if (_put(w2, "t", w2.get("t", NAN) - dt) <= 0.0):
@@ -1288,7 +1288,7 @@ func gimmick(dt = null):
 									self.emit("fx", {"n": "webcut", "x": w2.get("x"), "z": w2.get("z"), "r": w2.get("r"), "team": u3.get("team")})
 									break
 					else:
-						if (MAP[0].get("gim") == "kegs"):
+						if (MAP.get("gim") == "kegs"):
 							for k in self.kegs:
 								if (not k.get("up")):
 									if (_put(k, "t", k.get("t", NAN) - dt) <= 0.0):
@@ -1315,7 +1315,7 @@ func gimmick(dt = null):
 										self.emit("fx", {"n": "mark", "x": k.get("x"), "z": k.get("z"), "r": 3.7, "t": 0.85, "team": u4.get("team")})
 										break
 						else:
-							if (MAP[0].get("gim") == "souls"):
+							if (MAP.get("gim") == "souls"):
 								for s in self.souls:
 									if ((_put(s, "t", s.get("t", NAN) - dt) <= 0.0) or (not s.get("u").get("dead"))):
 										s.done = true
@@ -1332,11 +1332,11 @@ func gimmick(dt = null):
 											break
 								self.souls = _filter(self.souls, (func(s = null): return (not s.get("done"))))
 							else:
-								if (MAP[0].get("gim") == "pads"):
+								if (MAP.get("gim") == "pads"):
 									for u6 in heroes:
 										if ((((_put(u6, "padT", ((u6.get("padT") if u6.get("padT") else 0.0) - dt)) > 0.0) or u6.get("dash")) or (u6.get("st").get("stun", NAN) > 0.0)) or (u6.get("st").get("root", NAN) > 0.0)):
 											continue
-										var b2 = _find(MAP[0].get("pads"), (func(q = null): return (hyp((u6.get("x", NAN) - q.get("x", NAN)), (u6.get("z", NAN) - q.get("z", NAN))) < q.get("r", NAN))))
+										var b2 = _find(MAP.get("pads"), (func(q = null): return (hyp((u6.get("x", NAN) - q.get("x", NAN)), (u6.get("z", NAN) - q.get("z", NAN))) < q.get("r", NAN))))
 										if (not b2):
 											continue
 										var _t118 = b2.get("to")
@@ -1354,7 +1354,7 @@ func tick(u = null, dt = null):
 		if true:
 			var i = 0.0
 			while (i < 4.0):
-				_put(u.get("cds"), i, maxf(0.0, (_g(u.get("cds"), i) - dt)))
+				_put(u.get("cds"), i, maxf(0.0, (_gn(u.get("cds"), i) - dt)))
 				i += 1.0
 		u.dodgeCd = maxf(0.0, (u.get("dodgeCd", NAN) - dt))
 	if u.get("act"):
@@ -1367,7 +1367,7 @@ func tick(u = null, dt = null):
 			u.saved = 0.0
 			u.ghostT = 0.0
 			u.hp = u.get("max")
-			var _t120 = (MapKit_flip(MAP[0], MAP[0].get("spawn")) if u.get("team") else MAP[0].get("spawn"))
+			var _t120 = (MapKit_flip(MAP, MAP.get("spawn")) if u.get("team") else MAP.get("spawn"))
 			u.x = _g(_t120, 0)
 			u.z = _g(_t120, 1)
 			u.x += ((u.get("slot", NAN) - 1.0) * 3.0)
@@ -1454,7 +1454,7 @@ func tickHero(u = null, dt = null):
 	self.xp(u, (dt * 1.6))
 	if (u.get("fed", NAN) > 0.0):
 		u.fed -= (TUNE.get("aid").get("calm", NAN) * dt)
-	if (hyp(u.get("x"), (u.get("z", NAN) - ((-fwd(u.get("team"))) * MAP[0].get("core", NAN)))) < 11.0):
+	if (hyp(u.get("x"), (u.get("z", NAN) - ((-fwd(u.get("team"))) * MAP.get("core", NAN)))) < 11.0):
 		self.heal(u, ((u.get("max", NAN) * 0.16) * dt), true)
 	var ooc = ((self.t - u.get("dmgT", NAN)) > 5.0)
 	self.heal(u, ((u.get("max", NAN) * ((0.035 if (u.get("hid") == "bajie") else 0.012) if ooc else 0.002)) * dt), true)
@@ -1542,9 +1542,9 @@ func tickHero(u = null, dt = null):
 		if (u.get("set3") == "heaven"):
 			var b2 = 0.0
 			for k in [1.0, 2.0]:
-				if (_g(u.get("cds"), k) > _g(u.get("cds"), b2)):
+				if (_gn(u.get("cds"), k) > _gn(u.get("cds"), b2)):
 					b2 = k
-			if (_g(u.get("cds"), b2) > 0.5):
+			if (_gn(u.get("cds"), b2) > 0.5):
 				_put(u.get("cds"), b2, 0.0)
 				self.emit("fx", {"n": "recharge", "u": u.get("id"), "x": u.get("x"), "z": u.get("z"), "d": u.get("dir"), "i": b2, "team": u.get("team")})
 		return
@@ -1593,18 +1593,18 @@ func lanePos(u = null, lane = null):
 	var b = [1000000000.0]
 	var R = [0.0]
 	var W = [0.0]
-	_each(MAP[0].get("lanes"), (func(L = null, l = null): return _f129(lane, u, b, R, W, L, l)))
+	_each(MAP.get("lanes"), (func(L = null, l = null): return _f129(lane, u, b, R, W, L, l)))
 	return ({"lane": W[0], "i": R[0]} if (lane == null) else R[0])
 
 func march(u = null):
-	var L = _g(MAP[0].get("lanes"), _orset(u, "lane", 0.0))
+	var L = _g(MAP.get("lanes"), _orset(u, "lane", 0.0))
 	var s = (-1.0 if u.get("team") else 1.0)
 	if (u.get("pi") == null):
 		var p2 = self.lanePos(u)
 		u.lane = p2.get("lane")
 		u.pi = p2.get("i")
 		return self.march(u)
-	var b = (((_g(_g(L, u.get("pi")), 0.0) - u.get("x", NAN)) ** 2.0) + ((_g(_g(L, u.get("pi")), 1.0) - u.get("z", NAN)) ** 2.0))
+	var b = (((_gn(_g(L, u.get("pi")), 0.0) - u.get("x", NAN)) ** 2.0) + ((_gn(_g(L, u.get("pi")), 1.0) - u.get("z", NAN)) ** 2.0))
 	if true:
 		var k = 1.0
 		var i = u.get("pi")
@@ -1612,7 +1612,7 @@ func march(u = null):
 			var p3 = _g(L, (i + (s * k)))
 			if (not p3):
 				break
-			var d = (((_g(p3, 0.0) - u.get("x", NAN)) ** 2.0) + ((_g(p3, 1.0) - u.get("z", NAN)) ** 2.0))
+			var d = (((_gn(p3, 0.0) - u.get("x", NAN)) ** 2.0) + ((_gn(p3, 1.0) - u.get("z", NAN)) ** 2.0))
 			if (d < b):
 				b = d
 				u.pi = (i + (s * k))
@@ -1625,8 +1625,8 @@ func march(u = null):
 	var j = clamp_((u.get("pi", NAN) + (3.0 * s)), 0.0, (float(L.size()) - 1.0))
 	var p = _g(L, j)
 	var q = (0.0 if (u.get("kind") == "boss") else ((fmod(u.get("id", NAN), 5.0) - 2.0) * 0.9))
-	var tx = (_g(p, 0.0) + (_g(p, 2.0) * q))
-	var tz = (_g(p, 1.0) + (_g(p, 3.0) * q))
+	var tx = (_gn(p, 0.0) + (_gn(p, 2.0) * q))
+	var tz = (_gn(p, 1.0) + (_gn(p, 3.0) * q))
 	if ((fmod((self.n + u.get("id", NAN)), 12.0) == 0.0) or (u.get("off") == null)):
 		if ((b > 36.0) and (not (self.t < u.get("lost", NAN)))):
 			u.pi = self.lanePos(u, u.get("lane"))
@@ -1772,7 +1772,7 @@ func shrineTick(dt = null):
 		s.cap = (2.0 if _same(s.get("p"), goal) else T)
 		if (_same(s.get("p"), goal) and _same(s.get("own"), T)):
 			continue
-		s.p = clamp_((s.get("p", NAN) + ((goal * step) * (1.5 if (_g(n, T) > 1.0) else 1.0))), -1.0, 1.0)
+		s.p = clamp_((s.get("p", NAN) + ((goal * step) * (1.5 if (_gn(n, T) > 1.0) else 1.0))), -1.0, 1.0)
 		if (_same(s.get("own"), other(T)) and ((s.get("p", NAN) * goal) >= 0.0)):
 			s.own = 2.0
 			self.emit("shrine", {"s": s, "team": 2.0, "from": other(T), "by": T})
@@ -1790,7 +1790,7 @@ func shrineTick(dt = null):
 func tickBoss(u = null, dt = null):
 	var go = [null]
 	var K = TUNE.get("boss")
-	var B = MAP[0].get("boss")
+	var B = MAP.get("boss")
 	var wild = (u.get("team") == 2.0)
 	var _t134 = 0.0
 	u.mv = _t134
@@ -1798,7 +1798,7 @@ func tickBoss(u = null, dt = null):
 	if true:
 		var i = 0.0
 		while (i < 3.0):
-			_put(u.get("cd"), i, _g(u.get("cd"), i) - dt)
+			_put(u.get("cd"), i, _gn(u.get("cd"), i) - dt)
 			i += 1.0
 	if u.get("sleep"):
 		if (self.t < (u.get("wakeT") if u.get("wakeT") != null else K.get("wake", NAN))):
@@ -1863,13 +1863,13 @@ func tickBoss(u = null, dt = null):
 	var str_ = ((T.get("kind") == "tower") or (T.get("kind") == "core"))
 	var far = _g({"rain": 11.0, "cone": 7.0, "line": 9.0, "fan": 8.0, "rings": 6.0, "leap": 10.0, "charge": 10.0}, B.get("special").get("kind"))
 	u.dir += (angDiff(atan2((T.get("x", NAN) - u.get("x", NAN)), (T.get("z", NAN) - u.get("z", NAN))), u.get("dir")) * minf(1.0, (dt * 6.0)))
-	if (((not str_) and (_g(u.get("cd"), 2.0) <= 0.0)) and (d < far)):
+	if (((not str_) and (_gn(u.get("cd"), 2.0) <= 0.0)) and (d < far)):
 		self.bossAct(u, "special", T)
 	else:
-		if ((_g(u.get("cd"), 1.0) <= 0.0) and (d < 2.6)):
+		if ((_gn(u.get("cd"), 1.0) <= 0.0) and (d < 2.6)):
 			self.bossAct(u, "slam", T)
 		else:
-			if ((_g(u.get("cd"), 0.0) <= 0.0) and (d < 2.2)):
+			if ((_gn(u.get("cd"), 0.0) <= 0.0) and (d < 2.2)):
 				self.bossAct(u, "atk", T)
 			else:
 				if (d > 1.6):
@@ -1879,7 +1879,7 @@ func tickBoss(u = null, dt = null):
 
 func bossAct(u = null, n = null, T = null):
 	var K = TUNE.get("boss")
-	var X = MAP[0].get("boss").get("special")
+	var X = MAP.get("boss").get("special")
 	u.dir = atan2((T.get("x", NAN) - u.get("x", NAN)), (T.get("z", NAN) - u.get("z", NAN)))
 	var d = u.get("dir")
 	var t = _g({"atk": 1.1, "slam": 1.9, "special": 2.4}, n)
@@ -2092,7 +2092,7 @@ func walk(u = null, dt = null):
 		if ((((((A.get("go") and A.get("on")) and (m < 0.5)) and (not (u.get("st").get("stun", NAN) > 0.0))) and (not (u.get("st").get("root", NAN) > 0.0))) and (not u.get("casting"))) and (u.get("atkSlow", NAN) <= 0.0)):
 			self.snags = ((self.snags if self.snags else 0.0) + 1.0)
 			if self.snagLog:
-				_push(self.snagLog, [u.get("hid"), u.get("x"), u.get("z"), A.get("gx"), A.get("gz"), ((("boss" if (A.get("job") == "boss") else "shrine") if A.get("job") else A.get("job")) if (("boss" if (A.get("job") == "boss") else "shrine") if A.get("job") else A.get("job")) else A.get("mode"))])
+				_push(self.snagLog, [u.get("hid"), u.get("x"), u.get("z"), A.get("gx"), A.get("gz"), ((("boss" if _same(A.get("job"), "boss") else "shrine") if A.get("job") else A.get("job")) if (("boss" if _same(A.get("job"), "boss") else "shrine") if A.get("job") else A.get("job")) else A.get("mode"))])
 			var a = (self.rnd() * TAU)
 			A.un = 0.4
 			A.ux = sin(a)
@@ -2135,12 +2135,12 @@ func plan(dt = null):
 		if (not float(free_.size())):
 			continue
 		if up:
-			var fit = _filter(free_, (func(h = null): return (h.get("hp", NAN) > (h.get("max", NAN) * (0.4 if (was.get_(h) == "boss") else 0.6)))))
+			var fit = _filter(free_, (func(h = null): return (h.get("hp", NAN) > (h.get("max", NAN) * (0.4 if _same(was.get_(h), "boss") else 0.6)))))
 			var P = self.player
 			var called = (_call(near, [P, B, 13.0]) if ((((((not self.o.get("auto")) and (team == 0.0)) and (P.get("team") == 0.0)) and (not P.get("dead"))) and (B.get("byT") == 0.0)) and ((self.t - B.get("agT", NAN)) < 3.0)) else (((self.t - B.get("agT", NAN)) < 3.0) if (((((not self.o.get("auto")) and (team == 0.0)) and (P.get("team") == 0.0)) and (not P.get("dead"))) and (B.get("byT") == 0.0)) else ((B.get("byT") == 0.0) if ((((not self.o.get("auto")) and (team == 0.0)) and (P.get("team") == 0.0)) and (not P.get("dead"))) else ((not P.get("dead")) if (((not self.o.get("auto")) and (team == 0.0)) and (P.get("team") == 0.0)) else ((P.get("team") == 0.0) if ((not self.o.get("auto")) and (team == 0.0)) else ((not self.o.get("auto")) and (team == 0.0)))))))
-			var on = _some(L, (func(h = null): return (_call(near, [h, B, 13.0]) if (was.get_(h) == "boss") else false)))
+			var on = _some(L, (func(h = null): return (_call(near, [h, B, 13.0]) if _same(was.get_(h), "boss") else false)))
 			var rivals = float(_filter(E, (func(h = null): return _call(near, [h, B, 14.0]))).size())
-			var go = (called if called else (((((not float(E.size())) if (not float(E.size())) else on) if ((not float(E.size())) if (not float(E.size())) else on) else ((self.t > _g(self.bossAt, team)) and (not _some(E, (func(h = null): return _some(fit, (func(q = null): return _call(near, [h, q, 12.0])))))))) if float(fit.size()) else float(fit.size())) if solo else (((((float(fit.size()) > float(E.size())) if (float(fit.size()) > float(E.size())) else ((float(fit.size()) >= rivals) if on else on)) if ((float(fit.size()) > float(E.size())) if (float(fit.size()) > float(E.size())) else ((float(fit.size()) >= rivals) if on else on)) else ((B.get("hp", NAN) < (B.get("max", NAN) * 0.5)) and (float(fit.size()) >= float(E.size())))) if (((float(fit.size()) > float(E.size())) if (float(fit.size()) > float(E.size())) else ((float(fit.size()) >= rivals) if on else on)) if ((float(fit.size()) > float(E.size())) if (float(fit.size()) > float(E.size())) else ((float(fit.size()) >= rivals) if on else on)) else ((B.get("hp", NAN) < (B.get("max", NAN) * 0.5)) and (float(fit.size()) >= float(E.size())))) else (self.t > _g(self.bossAt, team))) if (float(fit.size()) >= 2.0) else false)))
+			var go = (called if called else (((((not float(E.size())) if (not float(E.size())) else on) if ((not float(E.size())) if (not float(E.size())) else on) else ((self.t > _gn(self.bossAt, team)) and (not _some(E, (func(h = null): return _some(fit, (func(q = null): return _call(near, [h, q, 12.0])))))))) if float(fit.size()) else float(fit.size())) if solo else (((((float(fit.size()) > float(E.size())) if (float(fit.size()) > float(E.size())) else ((float(fit.size()) >= rivals) if on else on)) if ((float(fit.size()) > float(E.size())) if (float(fit.size()) > float(E.size())) else ((float(fit.size()) >= rivals) if on else on)) else ((B.get("hp", NAN) < (B.get("max", NAN) * 0.5)) and (float(fit.size()) >= float(E.size())))) if (((float(fit.size()) > float(E.size())) if (float(fit.size()) > float(E.size())) else ((float(fit.size()) >= rivals) if on else on)) if ((float(fit.size()) > float(E.size())) if (float(fit.size()) > float(E.size())) else ((float(fit.size()) >= rivals) if on else on)) else ((B.get("hp", NAN) < (B.get("max", NAN) * 0.5)) and (float(fit.size()) >= float(E.size())))) else (self.t > _gn(self.bossAt, team))) if (float(fit.size()) >= 2.0) else false)))
 			if go:
 				_each(_slice(_sort(fit, (func(a = null, b = null): return (walkLen(a.get("x"), a.get("z"), B.get("x"), B.get("z")) - walkLen(b.get("x"), b.get("z"), B.get("x"), B.get("z"))))), 0.0, (3.0 if (rivals > 1.0) else 2.0)), _f148)
 			else:
@@ -2217,9 +2217,9 @@ func think(u = null, dt = null):
 	var tower = _find(self.structs, (func(e = null): return (self.attackable(e) if ((not _same(e.get("team"), u.get("team"))) and (not e.get("dead"))) else ((not _same(e.get("team"), u.get("team"))) and (not e.get("dead"))))))
 	var myWave = _filter(self.units, (func(m = null): return ((not m.get("dead")) if (((m.get("kind") == "minion") or (m.get("kind") == "boss")) and _same(m.get("team"), u.get("team"))) else (_same(m.get("team"), u.get("team")) if ((m.get("kind") == "minion") or (m.get("kind") == "boss")) else ((m.get("kind") == "minion") or (m.get("kind") == "boss"))))))
 	var late = (self.t > (TUNE.get("surgeAt", NAN) + 35.0))
-	var base = (MapKit_flip(MAP[0], MAP[0].get("spawn")) if u.get("team") else MAP[0].get("spawn"))
+	var base = (MapKit_flip(MAP, MAP.get("spawn")) if u.get("team") else MAP.get("spawn"))
 	var toBase = navField(navCell(_g(base, 0.0), _g(base, 1.0)))
-	var depth = (func(x = null, z = null): return (_g(toBase, navCell(x, z)) / 10.0))
+	var depth = (func(x = null, z = null): return (_gn(toBase, navCell(x, z)) / 10.0))
 	var way = (func(e = null): return _f150(u, e))
 	var goto = (func(x = null, z = null, stop = null): return _f151(A, u, x, z, stop))
 	var back = (func(): return _call(goto, [_g(base, 0.0), _g(base, 1.0), 3.0]))
@@ -2292,7 +2292,7 @@ func think(u = null, dt = null):
 	if (A.get("mode") == "flee"):
 		var deep = _call(depth, [u.get("x"), u.get("z")])
 		var P2 = _find(self.peaches, (func(p = null): return _and(_and(((hyp((p.get("x", NAN) - u.get("x", NAN)), (p.get("z", NAN) - u.get("z", NAN))) < 14.0) if p.get("up") else p.get("up")), func(): return ((not near) or (hyp((p.get("x", NAN) - near.get("x", NAN)), (p.get("z", NAN) - near.get("z", NAN))) > 6.0))), func(): return (_call(way, [p]) < 20.0))))
-		var hide = (_find(MAP[0].get("brush"), (func(b = null): return _and(((hyp((b.get("x", NAN) - u.get("x", NAN)), (b.get("z", NAN) - u.get("z", NAN))) < 11.0) and (_call(depth, [b.get("x"), b.get("z")]) < (deep + 3.0))), func(): return (_call(way, [b]) < 15.0)))) if (MAP[0].get("brush") and (S.get("dodge", NAN) > 0.04)) else ((S.get("dodge", NAN) > 0.04) if MAP[0].get("brush") else MAP[0].get("brush")))
+		var hide = (_find(MAP.get("brush"), (func(b = null): return _and(((hyp((b.get("x", NAN) - u.get("x", NAN)), (b.get("z", NAN) - u.get("z", NAN))) < 11.0) and (_call(depth, [b.get("x"), b.get("z")]) < (deep + 3.0))), func(): return (_call(way, [b]) < 15.0)))) if (MAP.get("brush") and (S.get("dodge", NAN) > 0.04)) else ((S.get("dodge", NAN) > 0.04) if MAP.get("brush") else MAP.get("brush")))
 		if P2:
 			_call(goto, [P2.get("x"), P2.get("z"), 0.2])
 		else:
@@ -2316,7 +2316,7 @@ func think(u = null, dt = null):
 	var waveAt = (float(_filter(myWave, (func(m = null): return (dist(m, tower) < 10.5))).size()) if tower else 0.0)
 	var inT = ((dist(u, tower) < 11.3) if tower else tower)
 	var dive = (late if late else ((tower.get("hp", NAN) < (tower.get("max", NAN) * 0.12)) if tower else tower))
-	if (((inT and (not waveAt)) and (not dive)) and (not (A.get("job") == "boss"))):
+	if (((inT and (not waveAt)) and (not dive)) and (not _same(A.get("job"), "boss"))):
 		_call(back, [])
 		if (near and (dist(near, u) < (D.get("range", NAN) + 1.0))):
 			c.tid = near.get("id")
@@ -2337,7 +2337,7 @@ func think(u = null, dt = null):
 			bs = s5
 			T = e
 	var brave = (((mine >= (theirs * 0.8)) or (hpf > 0.75)) if ((mine >= (theirs * 0.8)) or (hpf > 0.75)) else late)
-	if ((A.get("job") == "boss") and (not ((T and brave) and (dist(u, T) < (D.get("range", NAN) + 3.0))))):
+	if (_same(A.get("job"), "boss") and (not ((T and brave) and (dist(u, T) < (D.get("range", NAN) + 3.0))))):
 		var d3 = ((dist(u, B) - B.get("r", NAN)) + 0.6)
 		if (d3 < 12.0):
 			self.tryCast(u, B, [B], M, S, aimAt)
@@ -2352,7 +2352,7 @@ func think(u = null, dt = null):
 			if (c.get("cast", NAN) < 0.0):
 				_call(aimAt, [B])
 		return
-	if ((A.get("job") and (not (A.get("job") == "boss"))) and (not ((T and brave) and (dist(u, T) < (D.get("range", NAN) + 5.0))))):
+	if ((A.get("job") and (not _same(A.get("job"), "boss"))) and (not ((T and brave) and (dist(u, T) < (D.get("range", NAN) + 5.0))))):
 		var s6 = A.get("job")
 		var m = _find(M, (func(e = null): return (dist(u, e) < (D.get("range", NAN) + e.get("r", NAN)))))
 		_call(goto, [s6.get("x"), s6.get("z"), (s6.get("r", NAN) * 0.4)])
@@ -2423,19 +2423,19 @@ func think(u = null, dt = null):
 	for m3 in myWave:
 		if (m3.get("pi") == null):
 			continue
-		var L2 = _g(MAP[0].get("lanes"), m3.get("lane"))
+		var L2 = _g(MAP.get("lanes"), m3.get("lane"))
 		var v = (((m3.get("pi", NAN) if u.get("team") else ((float(L2.size()) - 1.0) - m3.get("pi", NAN))) * 1.5) + (dist(u, m3) * 0.4))
 		if (v < fs):
 			fs = v
 			fm = m3
-	var L = _g(MAP[0].get("lanes"), (fm.get("lane") if fm else 0.0))
+	var L = _g(MAP.get("lanes"), (fm.get("lane") if fm else 0.0))
 	var i0 = ((mineT.get("at").get("i", NAN) + (3.0 * s)) if mineT else float(int(float(L.size())) >> 1))
 	var i = ((fm.get("pi", NAN) - (s * (2.0 if ranged else 1.0))) if fm else i0)
 	if (((i - i0) * s) < 0.0):
 		i = i0
 	var p = _g(L, clamp_(i, 0.0, (float(L.size()) - 1.0)))
 	var q = (((u.get("slot", NAN) - 1.0) * 2.8) + (1.5 if (self.o.get("mode") == 1.0) else 0.0))
-	_call(goto, [(_g(p, 0.0) + (_g(p, 2.0) * q)), (_g(p, 1.0) + (_g(p, 3.0) * q)), 1.2])
+	_call(goto, [(_gn(p, 0.0) + (_gn(p, 2.0) * q)), (_gn(p, 1.0) + (_gn(p, 3.0) * q)), 1.2])
 
 func helpAim(u = null, i = null, T = null):
 	var a = _g(u.get("D").get("ab"), i)
@@ -2483,9 +2483,9 @@ func lookAfter(u = null):
 		return
 	var L = _filter(self.units, (func(e = null): return ((not e.get("D").get("sup")) if ((((e.get("kind") == "hero") and _same(e.get("team"), u.get("team"))) and (not _same(e, u))) and (not e.get("dead"))) else ((not e.get("dead")) if (((e.get("kind") == "hero") and _same(e.get("team"), u.get("team"))) and (not _same(e, u))) else ((not _same(e, u)) if ((e.get("kind") == "hero") and _same(e.get("team"), u.get("team"))) else ((e.get("kind") == "hero") and _same(e.get("team"), u.get("team"))))))))
 	var lead = _orf(_find(L, (func(e = null): return e.get("you"))), func(): return _g(_sort(L, (func(a = null, b = null): return ((a.get("z", NAN) - b.get("z", NAN)) * (-fwd(u.get("team")))))), 0.0))
-	if (((not lead) or (hyp(lead.get("x"), (lead.get("z", NAN) + (fwd(u.get("team")) * MAP[0].get("core", NAN)))) < 16.0)) or ((lead.get("ai").get("mode") == "flee") and (not lead.get("isPlayer")))):
+	if (((not lead) or (hyp(lead.get("x"), (lead.get("z", NAN) + (fwd(u.get("team")) * MAP.get("core", NAN)))) < 16.0)) or ((lead.get("ai").get("mode") == "flee") and (not lead.get("isPlayer")))):
 		return
-	var b = (MapKit_flip(MAP[0], MAP[0].get("spawn")) if u.get("team") else MAP[0].get("spawn"))
+	var b = (MapKit_flip(MAP, MAP.get("spawn")) if u.get("team") else MAP.get("spawn"))
 	var d = dist(u, lead)
 	if (((d < (10.0 if c.get("atk") else 6.0)) or (d > 75.0)) or (_some(foes, (func(e = null): return (dist(e, u) < (D.get("range", NAN) + 2.0)))) and (not ((d > 12.0) and (_call(need, [lead]) > 0.4))))):
 		return
@@ -2570,7 +2570,7 @@ func meter(u = null, dt = null):
 		u.res = minf(100.0, (u.get("res", NAN) + ((6.5 if (r == "qi") else ((12.5 if (u.get("moving", NAN) > 1.0) else 2.5) if (r == "gale") else (3.6 if (r == "bones") else 2.4))) * dt)))
 	if ((u.get("hopN", NAN) > 0.0) and (_put(u, "hopT", u.get("hopT", NAN) - dt) <= 0.0)):
 		u.hopN = 0.0
-		_put(u.get("cds"), u.get("hopI"), maxf(_g(u.get("cds"), u.get("hopI")), ((_g(u.get("D").get("ab"), u.get("hopI")).get("cd", NAN) / (1.0 + u.get("cdB", NAN))) - 2.6)))
+		_put(u.get("cds"), u.get("hopI"), maxf(_gn(u.get("cds"), u.get("hopI")), ((_g(u.get("D").get("ab"), u.get("hopI")).get("cd", NAN) / (1.0 + u.get("cdB", NAN))) - 2.6)))
 	if ((u.get("ward", NAN) > 0.0) and (_put(u, "wardT", u.get("wardT", NAN) - dt) <= 0.0)):
 		u.ward = 0.0
 
@@ -2782,8 +2782,8 @@ func _f14(t = null):
 	if true:
 		var i = 1.0
 		while (i < float(K.size())):
-			if (t < _g(_g(K, i), 0.0)):
-				return lerp_(_g(_g(K, (i - 1.0)), 1.0), _g(_g(K, i), 1.0), ((t - _g(_g(K, (i - 1.0)), 0.0)) / (_g(_g(K, i), 0.0) - _g(_g(K, (i - 1.0)), 0.0))))
+			if (t < _gn(_g(K, i), 0.0)):
+				return lerp_(_g(_g(K, (i - 1.0)), 1.0), _g(_g(K, i), 1.0), ((t - _gn(_g(K, (i - 1.0)), 0.0)) / (_gn(_g(K, i), 0.0) - _gn(_g(K, (i - 1.0)), 0.0))))
 			i += 1.0
 	return 13.0
 
@@ -2900,7 +2900,7 @@ func _f46(n, pool):
 
 func _f47(L, mid, k = null, s = null):
 	var p = _g(L, (mid + k))
-	var o = {"x": (_g(p, 0.0) + (_g(p, 2.0) * s)), "z": (_g(p, 1.0) + (_g(p, 3.0) * s))}
+	var o = {"x": (_gn(p, 0.0) + (_gn(p, 2.0) * s)), "z": (_gn(p, 1.0) + (_gn(p, 3.0) * s))}
 	pushIn(o, 0.8)
 	return o
 
@@ -3057,13 +3057,13 @@ func _f72(u, x, z, a, p, ab):
 func _f74(live, d, k, u, x, z, F, a, p, ab):
 	if (not _call(live, [])):
 		return
-	var s = (d + (k[0] * 2.4))
-	var last = (k[0] == 8.0)
+	var s = (d + (k * 2.4))
+	var last = (k == 8.0)
 	u.x = (x + (sin(s) * 2.9))
 	u.z = (z + (cos(s) * 2.9))
 	pushIn(u, 0.5)
 	u.dir = (s + PI)
-	_call(F, ["toll", {"x": x, "z": z, "sx": u.get("x"), "sz": u.get("z"), "d": u.get("dir"), "k": k[0], "r": a.get("radius")}])
+	_call(F, ["toll", {"x": x, "z": z, "sx": u.get("x"), "sz": u.get("z"), "d": u.get("dir"), "k": k, "r": a.get("radius")}])
 	self.circle(u, x, z, (a.get("radius", NAN) + (1.5 if last else 0.0)), ({"dmg": (120.0 * p), "kb": 3.0, "air": 0.5, "ab": ab, "big": 1.0, "look": "tang"} if last else {"dmg": (27.0 * p), "slow": 0.45, "slowT": 0.4, "ab": ab, "look": "tang"}))
 
 func _f71(u, F, x, z, a, p, ab, d):
@@ -3075,10 +3075,10 @@ func _f71(u, F, x, z, a, p, ab, d):
 	self.after(0.42, (func(): return _f72(u, x, z, a, p, ab)))
 	self.after(1.62, (func(): return _and(_call(live, []), func(): return _call(F, ["palm", {"x": x, "z": z, "r": (a.get("radius", NAN) + 1.5), "great": 1.0}]))))
 	if true:
-		var k = [0.0]
-		while (k[0] < 9.0):
-			self.after(((0.62 + (k[0] * 0.18)) - (0.02 if (k[0] == 8.0) else 0.0)), (func(): return _f74(live, d, k, u, x, z, F, a, p, ab)))
-			k[0] += 1.0
+		var k = 0.0
+		while (k < 9.0):
+			self.after(((0.62 + (k * 0.18)) - (0.02 if (k == 8.0) else 0.0)), (func(): return _f74(live, d, k, u, x, z, F, a, p, ab)))
+			k += 1.0
 
 func _f75(u, a, F, p, ab):
 	var e = _g(_sort(self.friends(u, a.get("range")), (func(q = null, w = null): return ((q.get("hp", NAN) / q.get("max", NAN)) - (w.get("hp", NAN) / w.get("max", NAN))))), 0.0)
@@ -3180,31 +3180,31 @@ func _f93(F, u, d, a, p, ab):
 func _f96(u, F, a, k, d, p, ab):
 	if u.get("dead"):
 		return
-	_call(F, ["fanbeat", {"r": a.get("range"), "half": a.get("angle"), "k": k[0]}])
-	self.cone(u, d, a.get("range"), a.get("angle"), {"dmg": (78.0 * p), "kb": 2.6, "kd": d, "slow": 0.4, "slowT": 1.2, "ab": ab, "big": (k[0] == 3.0)})
-	if (not k[0]):
+	_call(F, ["fanbeat", {"r": a.get("range"), "half": a.get("angle"), "k": k}])
+	self.cone(u, d, a.get("range"), a.get("angle"), {"dmg": (78.0 * p), "kb": 2.6, "kd": d, "slow": 0.4, "slowT": 1.2, "ab": ab, "big": (k == 3.0)})
+	if (not k):
 		for e in self.friends(u, 10.0):
 			self.aid(u, e, "haste", 0.3, 3.0, 3.5)
 
 func _f94(F, a, u, d, p, ab):
 	_call(F, ["tempest", {"r": a.get("range"), "half": a.get("angle")}])
 	if true:
-		var k = [0.0]
-		while (k[0] < 4.0):
-			self.after((k[0] * 0.22), (func(): return _f96(u, F, a, k, d, p, ab)))
-			k[0] += 1.0
+		var k = 0.0
+		while (k < 4.0):
+			self.after((k * 0.22), (func(): return _f96(u, F, a, k, d, p, ab)))
+			k += 1.0
 
 func _f99(k, u, d, p, ab):
-	var D = (1.8 + (k[0] * 2.9))
+	var D = (1.8 + (k * 2.9))
 	self.circle(u, (u.get("x", NAN) + (sin(d) * D)), (u.get("z", NAN) + (cos(d) * D)), 1.5, {"dmg": (88.0 * p), "slow": 0.3, "slowT": 1.0, "ab": ab, "big": 1.0, "look": "fire"})
 
 func _f97(F, a, u, d, p, ab):
 	_call(F, ["fissure", {"len": a.get("range")}])
 	if true:
-		var k = [0.0]
-		while (k[0] < 4.0):
-			self.after((k[0] * 0.1), (func(): return _f99(k, u, d, p, ab)))
-			k[0] += 1.0
+		var k = 0.0
+		while (k < 4.0):
+			self.after((k * 0.1), (func(): return _f99(k, u, d, p, ab)))
+			k += 1.0
 
 func _f100(F, a, u, p, ab):
 	_call(F, ["roar", {"r": a.get("radius")}])
@@ -3258,7 +3258,7 @@ func _f109(g, team, L, lane, late, type = null, k = null):
 	var pi = (((float(L.size()) - 1.0) - (0.0 if rng else (2.0 if big else 1.0))) if team else (0.0 if rng else (2.0 if big else 1.0)))
 	var p = _g(L, pi)
 	var q = ((((k - 1.0) * 1.5) + (0.7 if rng else 0.0)) * (-fwd(team)))
-	self.unit({"kind": "minion", "mt": type, "big": big, "team": team, "lane": lane, "pi": pi, "x": (_g(p, 0.0) + (_g(p, 2.0) * q)), "z": (_g(p, 1.0) + (_g(p, 3.0) * q)), "dir": (0.0 if team else PI), "hp": hp, "max": hp, "atk": (((36.0 if big else (17.0 if rng else 14.0)) * g) * (1.35 if late else 1.0)), "spd": (5.0 if late else 4.4), "range": (6.5 if rng else 1.5), "r": (0.8 if big else 0.42), "as": (1.5 if rng else 1.2), "late": late})
+	self.unit({"kind": "minion", "mt": type, "big": big, "team": team, "lane": lane, "pi": pi, "x": (_gn(p, 0.0) + (_gn(p, 2.0) * q)), "z": (_gn(p, 1.0) + (_gn(p, 3.0) * q)), "dir": (0.0 if team else PI), "hp": hp, "max": hp, "atk": (((36.0 if big else (17.0 if rng else 14.0)) * g) * (1.35 if late else 1.0)), "spd": (5.0 if late else 4.4), "range": (6.5 if rng else 1.5), "r": (0.8 if big else 0.42), "as": (1.5 if rng else 1.2), "late": late})
 
 func _f117(w):
 	self.emit("fx", {"n": "vent", "x": w.get("x"), "z": w.get("z"), "r": w.get("r"), "team": -1.0})
@@ -3275,7 +3275,7 @@ func _f129(lane, u, b, R, W, L = null, l = null):
 	if true:
 		var i = 0.0
 		while (i < float(L.size())):
-			var d = (((_g(_g(L, i), 0.0) - u.get("x", NAN)) ** 2.0) + ((_g(_g(L, i), 1.0) - u.get("z", NAN)) ** 2.0))
+			var d = (((_gn(_g(L, i), 0.0) - u.get("x", NAN)) ** 2.0) + ((_gn(_g(L, i), 1.0) - u.get("z", NAN)) ** 2.0))
 			if (d < b[0]):
 				b[0] = d
 				R[0] = i
@@ -3356,11 +3356,11 @@ func _f151(A, u, x = null, z = null, stop = null):
 	A.gx = x
 	A.gz = z
 	A.stop = stop
-	if (MAP[0].get("pads") and (not (u.get("padT", NAN) > 0.0))):
+	if (MAP.get("pads") and (not (u.get("padT", NAN) > 0.0))):
 		var l = walkLen(u.get("x"), u.get("z"), x, z)
 		if (l > 16.0):
 			var bs = (l - 5.0)
-			for p in MAP[0].get("pads"):
+			for p in MAP.get("pads"):
 				var v = (walkLen(u.get("x"), u.get("z"), p.get("x"), p.get("z")) + walkLen(_g(p.get("to"), 0.0), _g(p.get("to"), 1.0), x, z))
 				if (v < bs):
 					bs = v
@@ -3520,18 +3520,18 @@ func _f170(F, u, d, a, p, ab):
 func _f174(ok, F, u, a, k, p, ab):
 	if (not _call(ok, [])):
 		return
-	_call(F, ["stamp", {"x": u.get("x"), "z": u.get("z"), "r": a.get("radius"), "k": k[0]}])
-	self.circle(u, u.get("x"), u.get("z"), a.get("radius"), {"dmg": ((92.0 if (k[0] > 1.0) else 70.0) * p), "air": 0.5, "ab": ab, "big": 1.0, "look": "wukong"})
+	_call(F, ["stamp", {"x": u.get("x"), "z": u.get("z"), "r": a.get("radius"), "k": k}])
+	self.circle(u, u.get("x"), u.get("z"), a.get("radius"), {"dmg": ((92.0 if (k > 1.0) else 70.0) * p), "air": 0.5, "ab": ab, "big": 1.0, "look": "wukong"})
 
 func _f172(F, u, ok, a, p, ab):
 	_call(F, ["giant"])
 	u.get("st").giant = 10.0
 	self.shield(u, (u.get("max", NAN) * 0.28), 7.0)
 	if true:
-		var k = [0.0]
-		while (k[0] < 3.0):
-			self.after((0.3 + (k[0] * 0.6)), (func(): return _f174(ok, F, u, a, k, p, ab)))
-			k[0] += 1.0
+		var k = 0.0
+		while (k < 3.0):
+			self.after((0.3 + (k * 0.6)), (func(): return _f174(ok, F, u, a, k, p, ab)))
+			k += 1.0
 
 func _f175(F, a, u, d, p, ab):
 	_call(F, ["footsteps", {"len": a.get("range")}])
@@ -3667,7 +3667,7 @@ func _f201(u, x, z, a, k, F, p, ab):
 		return
 	var E = self.foes(u, (func(e = null): return ((hyp((e.get("x", NAN) - x), (e.get("z", NAN) - z)) < a.get("radius", NAN)) if ((not (e.get("kind") == "tower")) and (not (e.get("kind") == "core"))) else ((not (e.get("kind") == "tower")) and (not (e.get("kind") == "core"))))))
 	var H = _filter(E, (func(e = null): return (e.get("kind") == "hero")))
-	var T = (_g((H if float(H.size()) else E), _i((self.rnd() * (float(H.size()) if float(H.size()) else float(E.size()))))) if fmod(k[0], 2.0) else fmod(k[0], 2.0))
+	var T = (_g((H if float(H.size()) else E), _i((self.rnd() * (float(H.size()) if float(H.size()) else float(E.size()))))) if fmod(k, 2.0) else fmod(k, 2.0))
 	var w = (self.rnd() * TAU)
 	var q = ((a.get("radius", NAN) * 0.85) * sqrt(self.rnd()))
 	var s = ({"x": T.get("x"), "z": T.get("z")} if T else {"x": (x + (sin(w) * q)), "z": (z + (cos(w) * q))})
@@ -3677,10 +3677,10 @@ func _f201(u, x, z, a, k, F, p, ab):
 func _f199(F, x, z, a, u, p, ab):
 	_call(F, ["fourseas", {"x": x, "z": z, "r": a.get("radius"), "t": 3.2}])
 	if true:
-		var k = [0.0]
-		while (k[0] < 12.0):
-			self.after((0.2 + (k[0] * 0.24)), (func(): return _f201(u, x, z, a, k, F, p, ab)))
-			k[0] += 1.0
+		var k = 0.0
+		while (k < 12.0):
+			self.after((0.2 + (k * 0.24)), (func(): return _f201(u, x, z, a, k, F, p, ab)))
+			k += 1.0
 
 func _f203(F, a, u, d, p, ab):
 	_call(F, ["comehere", {"r": a.get("range"), "half": a.get("angle")}])
@@ -3712,7 +3712,7 @@ func _f207(F, x, z, a, u, p, ab):
 	self.zone({"src": u, "team": u.get("team"), "x": x, "z": z, "look": "none", "r": a.get("radius"), "dur": 2.5, "tick": 0.3, "o": {"dmg": (19.0 * p), "tug": 0.4, "kx": x, "kz": z, "slow": 0.3, "slowT": 0.5, "ab": ab}, "end": (func(Z = null): return _f208(F, a, u, p, ab, Z))})
 
 func _f211(k, u, at, d, p, ab):
-	var D = (1.9 + (k[0] * 2.4))
+	var D = (1.9 + (k * 2.4))
 	for e in self.foes(u):
 		if _some(at, (func(q = null): return (hyp(((e.get("x", NAN) - u.get("x", NAN)) - (sin((d + q)) * D)), ((e.get("z", NAN) - u.get("z", NAN)) - (cos((d + q)) * D))) < (1.45 + e.get("r", NAN))))):
 			self.hit(u, e, {"dmg": (86.0 * p), "slow": 0.25, "slowT": 1.0, "ab": ab, "big": 1.0, "look": "fire"})
@@ -3721,10 +3721,10 @@ func _f209(F, a, u, d, p, ab):
 	_call(F, ["threedoors", {"len": a.get("range")}])
 	var at = [-0.46, 0.0, 0.46]
 	if true:
-		var k = [0.0]
-		while (k[0] < 3.0):
-			self.after((k[0] * 0.1), (func(): return _f211(k, u, at, d, p, ab)))
-			k[0] += 1.0
+		var k = 0.0
+		while (k < 3.0):
+			self.after((k * 0.1), (func(): return _f211(k, u, at, d, p, ab)))
+			k += 1.0
 
 func _f212(F, a, u, p, ab):
 	_call(F, ["anger", {"r": a.get("radius")}])
