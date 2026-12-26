@@ -74,3 +74,8 @@ Start with `AGENTS.md`. This file is the detail behind it.
 - **Speed**: `src/keep.js` keeps one material per shader program so nothing is compiled twice, and plays each hero's abilities once behind the loading screen. Compare before and after with `tools/budget.js` and `tools/compiles.js`.
 - **Light heroes**: after changing a hero's GLB, run `node tools/lighter/make.mjs` (needs `meshoptimizer`) and commit both files.
 - **Whole matches**: `tools/play-through.js` plays every arena to the end and prints errors.
+
+## The sky's soft light has always read zero (found 26 Dec 2026)
+`World.ambient()` (src/kit/d-sky.js) measures the sky with a flat camera, and the lens window in src/view.js throws that picture away because it lies "at the lens".
+So `AMBP`/`AMBN` are zero in every arena, on every device, and all ten arenas were tuned that way. Giving its material `defines = { WI_SOLID: '' }` would fix the
+measurement and brighten every shadow in the game: do it only together with a fresh look at each arena's light.

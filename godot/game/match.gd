@@ -3,14 +3,14 @@ class_name Match extends Node3D
 const STEP := 1.0 / 60.0
 signal over(won: bool)
 var s; var P: Dictionary; var o := {}; var arena: Arena; var views: Views; var fx: Fx; var hud: Hud; var snd: Snd; var cam: Camera3D
-var acc := 0.0; var job := -1; var al := 0.0; var clock := 0.0; var cost := 0.0; var paused := false; var slowT := 0.0; var slowK := 1.0; var camP := Vector3.ZERO; var zoomK := 1.0; var ultT := 0.0; var ultK := 0.0; var endT := -1.0; var won := false; var wake := 0.0
+var acc := 0.0; var job := -1; var work := 0.0; var al := 0.0; var clock := 0.0; var cost := 0.0; var paused := false; var slowT := 0.0; var slowK := 1.0; var camP := Vector3.ZERO; var zoomK := 1.0; var ultT := 0.0; var ultK := 0.0; var endT := -1.0; var won := false; var wake := 0.0
 var things := {}; var key_ := 0; var zonesV := {}; var shotsV := {}; var marks: Array[MeshInstance3D] = []; var used := 0; var hot: Array = []; var you: MeshInstance3D; var want = null; var lock = null; var openD := 9.5; var heartT := 0.0
 var stick := Vector2.ZERO; var hold := false; var dodge := false; var aiming = null # what the hands say (hud.gd fills these in)
 func begin(opts: Dictionary, a: Arena, S: Snd):
 	o = opts; arena = a; snd = S; fx = Fx.new(); add_child(fx); views = Views.new(); views.fx = fx; views.map = arena.id; add_child(views); cam = Camera3D.new(); cam.near = 0.5; cam.far = 420.0; add_child(cam); cam.make_current()
 	s = load("res://game/rules.gd").new(); s.tables(); s.start({"hero": o.hero, "mode": float(o.mode), "diff": float(o.diff), "map": arena.id, "seed": float(randi() % 100000), "auto": o.get("auto", false), "alts": []}); P = s.player; views.player = P; snd.me = P.id; camP = Vector3(P.x, 0, P.z)
 	you = MeshInstance3D.new(); you.mesh = fx.flat(); you.material_override = fx.mat("mark"); you.set_instance_shader_parameter("tint", Color("#8dffe8", 0.85)); you.set_instance_shader_parameter("form", Vector4(1, 1, 0.9, 0)); you.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(you)
-	props(); views.cam_at = camP; views.update(s.units, 0.0, 1.0); snd.tune("a_" + arena.id, true, -10.0); snd.scenery(arena.id)
+	props(); warm(); views.cam_at = camP; views.update(s.units, 0.0, 1.0); snd.tune("a_" + arena.id, true, -10.0); snd.scenery(arena.id)
 ## a dictionary cannot be a key: its contents change. So everything that needs a picture gets a number
 func id_of(q: Dictionary) -> int:
 	if not q.has("_k"): key_ += 1; q["_k"] = key_
@@ -19,6 +19,18 @@ func props():
 	for p in s.peaches:
 		var m := MeshInstance3D.new(); var b := SphereMesh.new(); b.radius = 0.42; b.height = 0.84; b.radial_segments = 16; b.rings = 8; m.mesh = b; var M := StandardMaterial3D.new(); M.albedo_color = Color("#ff9dbb"); M.emission_enabled = true; M.emission = Color("#ff6f9a"); M.emission_energy_multiplier = 0.5; m.material_override = M; m.position = Vector3(p.x, 1.1, p.z); add_child(m); things[id_of(p)] = m
 	for q in s.shrines: var m := MeshInstance3D.new(); m.mesh = fx.flat(); m.material_override = fx.mat("mark"); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = Vector3(q.x, 0.07, q.z); m.scale = Vector3(q.r, 1, q.r); add_child(m); things[id_of(q)] = m
+## every effect is shown once, unseen, behind the opening curtain: the phone builds its programs now and not in the middle of a fight
+func warm():
+	var L: Array = []
+	for f in ResourceLoader.list_directory("res://shaders/fx"):
+		if f.ends_with(".gdshader"): var m := fx.mesh(fx.flat(), f.get_basename(), Vector3.ONE, Vector3.ONE, camP + Vector3(0, 0.2, 0)); m.set_instance_shader_parameter("q_", Vector4(0.5, 0.02, 0, 0)); L.append(m)
+	for k in ["swoosh", "mark"]: L.append(fx.mesh(fx.flat(), k, Vector3.ONE, Vector3.ONE, camP + Vector3(0, 0.2, 0)))
+	var rod := MeshInstance3D.new(); rod.mesh = load("res://models/rod.res"); rod.material_override = Arts.iron(fx); rod.position = camP + Vector3(0, -30, 0); fx.add_child(rod)
+	for id in ["monkey", "monkeyB", "monkeyC", "imp", "impB", "impC"]: views.herd(id)
+	fx.burst({"x": camP.x, "z": camP.z, "n": 4, "c": "#ffffff"}); fx.dust(camP.x, camP.z, 1, 4); fx.debris(camP.x, camP.z, 3); fx.flash(camP.x, 1, camP.z, "#ffffff", 5); hud.curtain = 1.0
+	for i in 6: await get_tree().process_frame
+	for m in L: fx.free_mesh(m)
+	rod.queue_free()
 func finish(): 
 	if job != -1: WorkerThreadPool.wait_for_task_completion(job); job = -1
 func steps(n: int):
@@ -29,23 +41,21 @@ func steps(n: int):
 	cost = lerpf(cost, (Time.get_ticks_usec() - t) / 1000.0 / n, 0.05)
 func _process(raw: float):
 	if job != -1: WorkerThreadPool.wait_for_task_completion(job); job = -1
-	raw = minf(raw, 0.1); clock += raw; snd.clock = clock; snd.ear = camP
+	var u0 := Time.get_ticks_usec(); raw = minf(raw, 0.1); clock += raw; snd.clock = clock; snd.ear = camP
 	var dt := raw
 	if slowT > 0: slowT -= raw; dt *= slowK
 	if paused: dt = 0.0
 	var E: Array = s.ev; s.ev = []
 	for e in E: handle(e)
-	if OS.has_environment("DBG"): print("A ", s.t)
 	views.cam_at = camP; views.update(s.units, dt, al); ground(dt); shots(dt); extras(dt); fx.update(dt); camera(raw)
 	if endT >= 0: endT += raw
 	if not P.dead and P.hp < P.max * 0.27 and clock - heartT > 0.95 and s.over == null: heartT = clock; snd.play("heart", 0.9)
-	if OS.has_environment("DBG"): print("B ")
 	var L: Array = P.offers; hud.gather(self, raw, L[0] if L.size() > 0 else null); command(raw)
-	if OS.has_environment("DBG"): print("C ")
 	if endT > 4.5: endT = -1; over.emit(won); return
 	acc += dt; var n := mini(int(acc / STEP), 5)
 	if n > 0: acc = minf(acc - n * STEP, STEP); al = acc / STEP; job = WorkerThreadPool.add_task(steps.bind(n), true)
 	else: al = acc / STEP
+	work = lerpf(work, (Time.get_ticks_usec() - u0) / 1000.0, 0.05)
 func by(i):
 	for u in s.units: if u.id == i: return u
 	return null
@@ -100,10 +110,10 @@ func ground(dt: float):
 		if v == null:
 			var c: String = z.src.D.col if z.get("src") and z.src.get("D") else "#ffcf6a"; var foe: bool = z.team != P.team; var look: String = str(z.look); var mode := "sand_n" if look in ["sand", "whirlpool", "puddle", "flood", "pit"] else "rune"
 			if look == "none": zonesV[kz] = [null, null]; continue
-			var a := fx.mesh(fx.flat(), mode, fx.col(c, 1.4), fx.col("#ff4a22" if foe else c, 0.8), Vector3(z.x, 0.06, z.z), Vector3(z.r, 1, z.r)); var b := fx.mesh(fx.tube(1.1), "swirl", fx.col(c, 1.3), fx.col(c, 0.7), Vector3(z.x, 0, z.z), Vector3(z.r * 0.9, 1.8, z.r * 0.9)); v = [a, b]; zonesV[kz] = v
+			var a := fx.mesh(fx.flat(), mode, fx.col(c, 0.9), fx.col("#ff4a22" if foe else c, 0.5), Vector3(z.x, 0.06, z.z), Vector3(z.r, 1, z.r)); var b := fx.mesh(fx.tube(1.1), "swirl", fx.col(c, 0.8), fx.col(c, 0.4), Vector3(z.x, 0, z.z), Vector3(z.r * 0.95, 1.1, z.r * 0.95)); v = [a, b]; zonesV[kz] = v
 		if v[0] == null: continue
 		var dur: float = z.dur0 if z.get("dur0") != null else 0.0
-		for m in v: m.position = Vector3(z.x, m.position.y, z.z); m.set_instance_shader_parameter("q_", Vector4(0.4, 0.8 if m == v[0] else 0.55, m.get_meta("sd"), 0))
+		for m in v: m.position = Vector3(z.x, m.position.y, z.z); m.set_instance_shader_parameter("q_", Vector4(0.4, 0.6 if m == v[0] else 0.3, m.get_meta("sd"), 0))
 	for z in zonesV.keys():
 		if here.has(z): continue
 		for m in zonesV[z]: if m: fx.free_mesh(m)

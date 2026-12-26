@@ -34,7 +34,7 @@ static func sea(M: Match, x: float, z: float, d: float):
 	F.run(g, 1.75, func(p, _o):
 		var t: float = p * 1.75; var w: float = lerpf(0.08, 1.0, smoothstep(0.05, 0.12, t) * 0.34 + smoothstep(0.13, 0.2, t) * 0.33 + smoothstep(0.21, 0.28, t) * 0.33) * 1.3; var back := clampf((t - 1.25) / 0.4, 0, 1); w *= 1.0 - back * back; var h: float = smoothstep(0.0, 0.1, t); var fall := pow(clampf((t - 0.44) / 0.18, 0, 1), 2.6)
 		rod.scale = Vector3(maxf(w, 0.01), maxf(h * (1.0 - back * back), 0.01), maxf(w, 0.01)); P.rotation.x = fall * PI / 2.0; P.position.y = fall * 0.78 * w; rod.set_instance_shader_parameter("glow", 0.25 + 1.6 * exp(-maxf(0.0, t - 0.62) * 3.0) * (1.0 if t > 0.62 else 0.0)))
-	F.ring(x + S * 2.6, z + K * 2.6, 4.5, F.col("#fff0b8", 2.0), F.col("#4fd8ff", 1.2), 0.5); F.pillar(x + S * 2.6, z + K * 2.6, 2.4, 22, F.col("#dff6ff", 1.5), F.col("#2f9bff", 1.0), 0.6, "water_n", 1.0); F.dust(x + S * 2.6, z + K * 2.6, 2.6, 14); F.kick(0.3)
+	F.ring(x + S * 2.6, z + K * 2.6, 4.5, F.col("#fff0b8", 2.0), F.col("#4fd8ff", 1.2), 0.5); F.pillar(x + S * 2.6, z + K * 2.6, 2.4, 22, F.col("#dff6ff", 1.6), F.col("#2f9bff", 1.0), 0.6, "pillar", 1.0); F.dust(x + S * 2.6, z + K * 2.6, 2.6, 14); F.kick(0.3)
 	F.wait(0.62, func():
 		F.kick(1.2); F.flash(x + S * 13, 2.5, z + K * 13, "#ffb84a", 120, 0.6, 22.0)
 		for i in 9:
@@ -45,8 +45,8 @@ static func sea(M: Match, x: float, z: float, d: float):
 		for i in 5: var l := 2.9 + i * 5.2; F.ring(x + S * l, z + K * l, 6.5, F.col("#fff0b8", 2.0), F.col("#ffae2a", 1.2), 0.6, i * 0.04))
 ## stand-in: honest shapes in the hero's own colour, where and as large as the real thing
 static func plain(M: Match, e: Dictionary, u, x: float, z: float, d: float):
-	var F := M.fx; var h: String = u.D.col if u != null and u.get("D") else "#ffe0a0"; var a := F.col(h, 2.0); var b := F.col(h, 0.9); var w := F.col("#ffffff", 1.6)
+	var F := M.fx; var h: String = u.D.col if u != null and u.get("D") else "#ffe0a0"; var a := F.col(h, 1.4); var b := F.col(h, 0.6); var w := F.col(h, 2.0)
 	if e.get("len") != null: F.beam(x, z, d, 2.6, e.len, a, b, 0.5); F.wait(0.08, func(): F.impact(x + sin(d) * e.len, z + cos(d) * e.len, 2.0, h, h, 0.25, 6))
 	elif e.get("r") != null:
-		var r: float = e.r; F.ring(x, z, r * 1.15, w, a, 0.5); F.decal("rune", x, z, r, a, b, 0.9); F.pillar(x, z, r * 0.6, 4.5, a, b, 0.6, "swirl", 1.1); F.burst({"x": x, "z": z, "y": 0.4, "r": r * 0.5, "n": 26, "c": [h, "#ffffff"], "k": 2.0, "sp": 7.0, "up": 0.9, "l": 0.6, "s": 0.35, "sh": "star", "g": 6.0}); F.flash(x, 1.5, z, h, 40); if r > 4: F.impact(x, z, minf(r, 6.0) * 0.8, h, h, 0.5 * M.near(x, z), 16)
+		var r: float = e.r; F.ring(x, z, r * 1.15, w, a, 0.5); F.decal("rune", x, z, r, a, b, 0.9); F.pillar(x, z, r * 0.6, 3.0, b, b, 0.6, "swirl", 1.1); F.burst({"x": x, "z": z, "y": 0.4, "r": r * 0.5, "n": 26, "c": [h, "#ffffff"], "k": 2.0, "sp": 7.0, "up": 0.9, "l": 0.6, "s": 0.35, "sh": "star", "g": 6.0}); F.flash(x, 1.5, z, h, 40); if r > 4: F.impact(x, z, minf(r, 6.0) * 0.8, h, h, 0.5 * M.near(x, z), 16)
 	else: F.ring(x, z, 2.2, a, b, 0.4); F.slash(x, 0.9, z, d, 0.7, 3.2, 1.2, a, b, 0.32); F.burst({"x": x, "z": z, "y": 1.0, "n": 14, "c": [h, "#ffffff"], "k": 2.0, "sp": 5.0, "l": 0.5, "s": 0.35, "sh": "star"})

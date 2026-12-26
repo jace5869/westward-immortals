@@ -1,24 +1,28 @@
 class_name Hud extends Control
+signal leave
 ## Everything flat: bars, numbers, the small map, buttons, the stick, and the controller. gather() copies what it needs while the rules
 ## stand still; _draw() only paints the copy, because by then the next step is already running on another thread.
 var M: Match; var q := 1.0; var W := 0.0; var H := 0.0; var F5: Font; var F7: Font; var F8: Font; var FT: Font
-var bars: Array = []; var nums: Array = []; var texts: Array = []; var feeds: Array = []; var mates: Array = []; var dots: Array = []; var ab: Array = []; var boon = null; var said := ["", "", 9.0]; var hurt := 0.0; var red := 0.0; var top := {}; var bossB = null; var goal := {}; var fps := {"t": 0.0, "n": 0, "v": 0.0, "low": 0.0, "L": []}; var mine := {}
+var bars: Array = []; var nums: Array = []; var texts: Array = []; var feeds: Array = []; var mates: Array = []; var dots: Array = []; var ab: Array = []; var boon = null; var said := ["", "", 9.0]; var hurt := 0.0; var red := 0.0; var top := {}; var bossB = null; var goal := {}; var fps := {"t": 0.0, "n": 0, "v": 0.0, "low": 0.0, "L": []}; var mine := {}; var full := Vector2.ZERO; var curtain := 0.0; var res := 1.0
 var btn: Array = []; var press_ := {}; var stick0 := Vector2.ZERO; var stick1 := Vector2.ZERO; var stickId := -1; var touch := true; var pad := false; var pad_aim := Vector2.ZERO; var mini: ImageTexture; var box := Rect2(); var shown := {}
 const TEAL := Color("#35d6c4"); const FOE := Color("#ff4a3d"); const GOLD := Color("#ffcf6b"); const INK := Color("#1a0506"); const WINE := Color("#2b0709")
 func _ready():
-	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; F5 = load("res://fonts/alegreya-500.woff2"); F7 = load("res://fonts/alegreya-700.woff2"); F8 = load("res://fonts/alegreya-800.woff2"); FT = load("res://fonts/yuji.woff2"); touch = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	mouse_filter = MOUSE_FILTER_IGNORE; F5 = load("res://fonts/alegreya-500.woff2"); F7 = load("res://fonts/alegreya-700.woff2"); F8 = load("res://fonts/alegreya-800.woff2"); FT = load("res://fonts/yuji.woff2"); touch = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 func say(a: String, b := ""): said = [a, b, 0.0]
 func feed(t: String, good: bool): feeds.push_front([t, good, 0.0]); if feeds.size() > 3: feeds.resize(3)
 func text(x: float, y: float, z: float, s: String, c: String, k := 1.0, to = null): texts.append({"p": Vector3(x, y, z), "s": s, "c": Color(c), "k": k, "t": 0.0, "to": to})
 func number(e: Dictionary, own: bool, me: bool, heal := false):
 	for n in nums: if n.to == e.to and n.heal == heal and n.t < 0.14: n.n += e.n; return
 	nums.append({"to": e.to, "p": Vector3(e.x, 1.5, e.z), "n": e.n, "t": 0.0, "heal": heal, "me": me, "crit": (true if e.get("crit") else false), "c": Color("#8dff9a") if heal else (Color("#ff6a5a") if me else (Color("#ffd23f") if e.get("crit") else Color("#fff6e0")))})
-func scr(p: Vector3): return null if M.cam.is_position_behind(p) else M.cam.unproject_position(p)
+func scr(p: Vector3): return null if M.cam.is_position_behind(p) else M.cam.unproject_position(p) - position
 func gather(m: Match, dt: float, offer):
-	var full := get_viewport_rect().size; if size != full: size = full
+	curtain = maxf(0.0, curtain - dt * 1.1)
+	full = get_viewport_rect().size; var sc := full.x / maxf(1.0, DisplayServer.window_get_size().x); var sa := DisplayServer.get_display_safe_area(); var r := Rect2(Vector2.ZERO, full) # keep clear of the camera hole and round corners
+	if OS.has_feature("mobile") and sa.size.x > 0: r = Rect2(Vector2(sa.position) * sc, Vector2(sa.size) * sc).intersection(r)
+	if position != r.position or size != r.size: position = r.position; size = r.size
 	M = m; W = size.x; H = size.y; q = minf(W, H) / 400.0; var s = M.s; var P: Dictionary = M.P; bars.clear(); dots.clear(); mates.clear(); red = maxf(0, red - dt * 1.6); hurt = maxf(0, hurt - dt * 2); said[2] += dt
 	fps.t += dt; fps.n += 1; fps.L.append(dt)
-	if fps.t >= 1.0: fps.L.sort(); fps.v = fps.n / fps.t; fps.low = 1.0 / fps.L[int(fps.L.size() * 0.98) - 1 if fps.L.size() > 2 else 0]; fps.t = 0.0; fps.n = 0; fps.L.clear()
+	if fps.t >= 1.0: fps.L.sort(); fps.v = fps.n / fps.t; fps.low = 1.0 / fps.L[int(fps.L.size() * 0.98) - 1 if fps.L.size() > 2 else 0]; fps.t = 0.0; fps.n = 0; fps.L.clear(); suit()
 	for u in s.units:
 		if u.dead or u.kind == "pet" and u.team == P.team: continue
 		var str_: bool = u.kind == "tower" or u.kind == "core"; var big: bool = u.kind == "hero" or u.kind == "boss"; var foe: bool = u.team != P.team
@@ -44,6 +48,11 @@ func gather(m: Match, dt: float, offer):
 	goal = {} if t == null or P.dead else {"s": "March on the enemy pagoda" if t.kind == "core" else "March on the guardian", "p": Vector2(t.x, t.z), "d": M.dist(t, P), "at": scr(Vector3(t.x, 5, t.z))}
 	if mini == null: chart()
 	layout(); hands(); queue_redraw()
+## a phone that cannot keep up draws the field a little coarser; words and buttons stay sharp
+func suit():
+	var v := get_viewport(); if s_age < 3: s_age += 1; return
+	if fps.v < 50 and res > 0.5 and not M.paused: res = maxf(0.5, res - 0.1); v.scaling_3d_scale = res; s_age = 1
+var s_age := 0
 func chart(): # the small map, from the outline the rules walk on
 	var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/%s.json" % M.arena.id)); var P: Array = []
 	for r in j.outline:
@@ -63,7 +72,12 @@ func layout():
 	else: btn.append_array([["a0", Vector2(x - 135 * q, y - 34 * q), 32 * q], ["a1", Vector2(x - 128 * q, y - 106 * q), 32 * q], ["a2", Vector2(x - 72 * q, y - 156 * q), 32 * q], ["a3", Vector2(x - 180 * q, y - 178 * q), 36 * q], ["dod", Vector2(x - 6 * q, y - 190 * q), 27 * q]])
 # ---- hands: thumb, mouse and keys, controller ----
 func _input(e: InputEvent):
-	if M == null or not visible: return
+	if e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventMouseButton: e = e.duplicate(); e.position -= position
+	if M == null or not visible or e.device == InputEvent.DEVICE_ID_EMULATION: return # a finger already spoke for itself
+	if M.paused:
+		if e is InputEventScreenTouch and e.pressed or e is InputEventMouseButton and e.pressed or e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_START] or e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE: M.paused = false
+		elif e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B: leave.emit()
+		return
 	if e is InputEventScreenTouch:
 		touch = true; pad = false
 		if e.pressed:
@@ -74,12 +88,13 @@ func _input(e: InputEvent):
 			if e.index == stickId: stickId = -1
 			elif press_.has(e.index): let(press_[e.index]); press_.erase(e.index)
 	elif e is InputEventScreenDrag:
-		if e.index == stickId: stick1 = e.position; var d := stick1 - stick0; var m := 52 * q; if d.length() > m: stick0 += d * (1.0 - m / d.length()) * 0.5
+		if e.index == stickId: stick1 = e.position; var d := stick1 - stick0; var m := 52 * q; stick0 += d * maxf(0.0, 1.0 - m / maxf(1.0, d.length())) * 0.5
 		elif press_.has(e.index): press_[e.index][2] = e.position
 	elif e is InputEventKey and e.pressed and not e.echo:
 		pad = false; var k: int = e.physical_keycode
 		if k in [KEY_Q, KEY_E, KEY_R, KEY_F]: M.press([KEY_Q, KEY_E, KEY_R, KEY_F].find(k))
 		if k == KEY_SPACE: M.dodge = true
+		if k == KEY_ESCAPE: M.paused = true
 		if boon and k in [KEY_1, KEY_2, KEY_3]: choose(k - KEY_1)
 	elif e is InputEventMouseButton and not touch:
 		if e.button_index == MOUSE_BUTTON_LEFT: if e.pressed and tapBoon(e.position): return
@@ -93,6 +108,7 @@ func _input(e: InputEvent):
 			JOY_BUTTON_RIGHT_SHOULDER: M.press(1)
 			JOY_BUTTON_Y: M.press(2)
 			JOY_BUTTON_B: M.press(3)
+			JOY_BUTTON_START: M.paused = true
 var mouse := false
 func let(p: Array):
 	var n: String = p[0]
@@ -113,7 +129,8 @@ func hands():
 		var p: Array = press_[id]; if p[0] == "atk": M.hold = true
 		elif p[0] != "dod": var d: Vector2 = p[2] - p[1]; if d.length() > 14 * q: M.aiming = {"i": int(p[0].substr(1)), "a": atan2(d.x, -d.y), "k": clampf((d.length() / q - 10) / 70, 0.15, 1)}
 	pad_aim = Vector2.ZERO
-	for j in Input.get_connected_joypads():
+	var J := Input.get_connected_joypads(); if J.is_empty(): J = [0]
+	for j in J:
 		var a := Vector2(Input.get_joy_axis(j, JOY_AXIS_LEFT_X), Input.get_joy_axis(j, JOY_AXIS_LEFT_Y)); var b := Vector2(Input.get_joy_axis(j, JOY_AXIS_RIGHT_X), Input.get_joy_axis(j, JOY_AXIS_RIGHT_Y))
 		if a.length() > 0.18: v = a; pad = true; touch = false
 		if b.length() > 0.3: pad_aim = b; pad = true
@@ -126,7 +143,7 @@ func t(s: String, p: Vector2, px: float, c: Color, f: Font = F7, o := 3.0, mid :
 func plate(r: Rect2, c := Color("#2b0709c8"), e := Color("#b9812c"), k := 10.0): var S := StyleBoxFlat.new(); S.bg_color = c; S.border_color = e; S.set_border_width_all(maxi(1, int(1.5 * q))); S.set_corner_radius_all(int(k * q)); draw_style_box(S, r)
 func _draw():
 	if M == null or mine.is_empty() or q < 0.05: return
-	if red > 0.01: draw_rect(Rect2(0, 0, W, H), Color(0.75, 0.05, 0.02, red * 0.16))
+	if red > 0.01: draw_rect(Rect2(-position, full), Color(0.75, 0.05, 0.02, red * 0.16))
 	for b in bars:
 		var x: float = b.p.x - b.w / 2; var y: float = b.p.y; draw_rect(Rect2(x - 2 * q, y - 2 * q, b.w + 4 * q, b.h + 4 * q), Color(INK, 0.85)); draw_rect(Rect2(x, y, b.w * b.s, b.h), Color("#dfeaff")); draw_rect(Rect2(x, y, b.w * b.g, b.h), Color("#ffd9a0")); draw_rect(Rect2(x, y, b.w * b.a, b.h), Color("#8d9aa6") if b.ward else b.c); 
 		if b.k: draw_rect(Rect2(x, y, b.w, b.h * 0.33), Color(1, 1, 1, 0.13))
@@ -142,12 +159,16 @@ func _draw():
 	if touch: buttons()
 	else: keys()
 	me()
-	if said[2] < 2.6: var a := clampf(said[2] * 6, 0, 1) * clampf((2.6 - said[2]) * 2, 0, 1); t(said[0], Vector2(W / 2, H * 0.27), 40, Color("#ffe9b0"), FT, 6, true, a); if said[1] != "": t(said[1], Vector2(W / 2, H * 0.27 + 26 * q), 17, Color("#ffe2c0"), F7, 4, true, a)
+	if said[2] < 2.6: var a := clampf(said[2] * 6, 0, 1) * clampf((2.6 - said[2]) * 2, 0, 1); t(said[0], Vector2(W / 2, H * 0.27), minf(40.0, 40.0 * W * 0.9 / maxf(1.0, FT.get_string_size(said[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(40 * q)).x)), Color("#ffe9b0"), FT, 6, true, a); if said[1] != "": t(said[1], Vector2(W / 2, H * 0.27 + 26 * q), 17, Color("#ffe2c0"), F7, 4, true, a)
 	if boon: 
 		t("Choose a boon", Vector2(W / 2, (84 if W > H else 142) * q), 20, GOLD, F8, 4)
 		for i in boon.size(): var r := cards(i); plate(r, Color("#3a0c0ee8"), GOLD); t(boon[i][0], r.position + Vector2(10, 22) * q, 16, GOLD, F8, 0, false); draw_multiline_string(F5, r.position + Vector2(10, 40) * q, boon[i][1], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 18 * q, int(13 * q), 3, Color("#ffe9d0")); if pad: t(["◀", "▲", "▶"][i], r.position + Vector2(r.size.x - 14 * q, 20 * q), 14, Color.WHITE)
+	shade_()
 	if mine.dead: t("Back in %d" % mine.re, Vector2(W / 2, H * 0.45), 30, Color("#ffd0c0"), F8, 5)
-	t("%d fps   low %d   rules %.1f ms" % [roundi(fps.v), roundi(fps.low), M.cost], Vector2(W / 2, H - 6 * q), 12, Color("#fff4d8"), F7, 3, true, 0.8)
+	t("%d fps   low %d   sharpness %d%%   rules %.1f ms   show %.1f ms" % [roundi(fps.v), roundi(fps.low), roundi(res * 100), M.cost, M.work], Vector2(W / 2 if touch else 14 * q, H - 6 * q), 12, Color("#fff4d8"), F7, 3, touch, 0.8)
+func shade_():
+	if curtain > 0: draw_rect(Rect2(-position, full), Color(0.06, 0.02, 0.02, clampf(curtain * 2.0, 0, 1)))
+	if M.paused: draw_rect(Rect2(-position, full), Color(0, 0, 0, 0.55)); t("Paused", Vector2(W / 2, H * 0.44), 44, Color("#ffe9b0"), FT, 6); t("Tap or press A to go on. Back or B leaves the match.", Vector2(W / 2, H * 0.44 + 34 * q), 17, Color("#ffe2c0"))
 func score():
 	var c := W / 2; var w := 132 * q; plate(Rect2(c - w / 2, 8 * q, w, 30 * q)); t(str(top.k[0]), Vector2(c - 48 * q, 30 * q), 20, TEAL, F8, 0); t(str(top.k[1]), Vector2(c + 48 * q, 30 * q), 20, FOE, F8, 0); t("%d:%02d" % [int(top.t) / 60, int(top.t) % 60], Vector2(c, 29 * q), 17, Color("#ffe9c4"), F7, 0)
 	if goal.has("s") and not boon: var s: String = goal.s; var l := F7.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * q)).x + 26 * q; plate(Rect2(c - l / 2, 43 * q, l, 24 * q), Color("#5a1512d8"), Color("#5a151200"), 12); t(s, Vector2(c, 60 * q), 15, Color("#fff0d8"), F7, 0)
@@ -186,12 +207,12 @@ func buttons():
 	if stickId >= 0: draw_circle(stick0, 52 * q, Color(1, 0.95, 0.8, 0.12)); draw_arc(stick0, 52 * q, 0, TAU, 40, Color(1, 0.93, 0.75, 0.5), 2 * q, true); draw_circle(stick0 + (stick1 - stick0).limit_length(52 * q), 24 * q, Color(1, 0.93, 0.75, 0.55))
 	else: draw_arc(Vector2(84, 0) * q + Vector2(0, H - 84 * q), 40 * q, 0, TAU, 40, Color(1, 0.93, 0.75, 0.22), 2 * q, true)
 func keys(): # with a controller or a keyboard the buttons shrink to a row that names the button to press
-	var K := ["LB", "RB", "Y", "B", "A", "X"] if pad else ["Q", "E", "R", "F", "Space", "Click"]; var x := W / 2 + 118 * q; var y := H - 42 * q
+	var K := ["LB", "RB", "Y", "B", "A", "X"] if pad else ["Q", "E", "R", "F", "Space", "Click"]; var x := W / 2 + 34 * q; var y := H - 44 * q
 	for i in 6:
 		var p := Vector2(x + i * 52 * q, y)
 		if i < 4: var a: Array = ab[i]; orb(p, 22 * q, mine.col, "", a[1], a[2], a[3], a[4], false)
 		else: orb(p, 22 * q, Color("#8a8f9a") if i == 4 else Color("#c23a1e"), "", mine.dcd if i == 4 else 0.0, mine.dcd / 6.0 if i == 4 else 0.0, true, false, false)
 	for i in 6: var p := Vector2(x + i * 52 * q, y); t(K[i], p + Vector2(0, 4 * q), 13, Color.WHITE, F8, 3); t(ab[i][0] if i < 4 else ["Dodge", "Attack"][i - 4], p + Vector2(0, 34 * q), 11, Color("#ffe9c4"), F7, 3)
 func me():
-	var w := 210 * q; var L := W > H; var x := W / 2 - w / 2 if L else 14 * q; var y := H - 52 * q if L else H - 168 * q; if not L: w = 150 * q
+	var w := 210 * q; var L := W > H; var x := (W / 2 - w / 2 if touch else W / 2 - w - 14 * q) if L else 34 * q; var y := H - 52 * q if L else H - 168 * q; if not L: w = 150 * q
 	draw_rect(Rect2(x - 2 * q, y - 2 * q, w + 4 * q, 26 * q), Color(INK, 0.8)); var tot: float = maxf(mine.max, mine.hp + mine.sh); draw_rect(Rect2(x, y, w * (mine.hp + mine.sh) / tot, 14 * q), Color("#dfeaff")); draw_rect(Rect2(x, y, w * mine.hp / tot, 14 * q), Color("#5fd068") if mine.hp > mine.max * 0.35 else Color("#ff6a5a")); t("%d / %d" % [ceili(mine.hp), roundi(mine.max)], Vector2(x + w / 2, y + 12 * q), 13, Color.WHITE, F8, 3); draw_rect(Rect2(x, y + 16 * q, w * mine.res / 100.0, 6 * q), Color("#ffb52a")); t(str(mine.lvl), Vector2(x - 14 * q, y + 17 * q), 20, GOLD, F8, 4)

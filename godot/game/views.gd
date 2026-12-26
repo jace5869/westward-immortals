@@ -36,7 +36,7 @@ static func doing(u: Dictionary, R: RigData, mv: float) -> Array:
 	return ["run", 0.0, true] if mv > 0.3 else ["idle", 0.0, true]
 
 class One:
-	var u: Dictionary; var R: RigData; var m: MeshInstance3D; var d: MeshInstance3D; var x := 0.0; var z := 0.0; var dir := 0.0; var clip := ""; var f := 0.0; var was := 0.0; var mix := 0.0; var t := 0.0; var flash := 0.0; var dead := 0.0; var base := 1.2; var hero := false; var seen := true; var tint := 0.0; var y := 0.0; var trails := {}; var trail: MeshInstance3D; var gt := 0.0; var gone := false; var size := 1.0
+	var u: Dictionary; var R: RigData; var m: MeshInstance3D; var d: MeshInstance3D; var x := 0.0; var z := 0.0; var dir := 0.0; var clip := ""; var f := 0.0; var was := 0.0; var mix := 0.0; var t := 0.0; var flash := 0.0; var dead := 0.0; var base := 1.2; var hero := false; var seen := true; var tint := 0.0; var y := 0.0; var trails := {}; var trail: MeshInstance3D; var gt := 0.0; var gone := false; var size := 1.0; var parts: Array = []
 	func pose(dt: float, D: Array, rate: float):
 		if D[0] != clip: was = f; mix = 1.0 if clip != "" else 0.0; clip = D[0]; t = 0.0 if not D[2] else randf() * 2.0
 		var c: Dictionary = R.clips[clip]
@@ -73,7 +73,7 @@ func clear():
 	all.clear()
 	for k in troops: troops[k].mm.visible_instance_count = 0; troops[k].L.clear()
 func place(u: Dictionary): # a guardian or a pagoda
-	var o := One.new(); o.u = u; o.x = u.x; o.z = u.z; var tier = u.get("tier"); var n := Node3D.new(); add_child(n); n.position = Vector3(u.x, 0, u.z); var s: Node3D = load("res://arenas/%s_%s%d_%d.scn" % [map, u.kind, int(u.team), int(tier) if tier != null else 2]).instantiate(); n.add_child(s); o.m = MeshInstance3D.new(); n.add_child(o.m); o.size = 0.0; o.set_meta("n", n); all[u.id] = o
+	var o := One.new(); o.u = u; o.x = u.x; o.z = u.z; var tier = u.get("tier"); var n := Node3D.new(); add_child(n); n.position = Vector3(u.x, 0, u.z); var s: Node3D = load("res://arenas/%s_%s%d_%d.scn" % [map, u.kind, int(u.team), int(tier) if tier != null else 2]).instantiate(); n.add_child(s); o.m = MeshInstance3D.new(); n.add_child(o.m); o.size = 0.0; o.set_meta("n", n); o.parts = s.find_children("*", "GeometryInstance3D", true, false); all[u.id] = o
 func update(units: Array, dt: float, al: float):
 	var here := {}
 	for u in units:
@@ -139,5 +139,12 @@ func flourish(o: One, u: Dictionary, h: Dictionary, dt: float):
 	if h.get("cloud"): fx.burst({"x": o.x, "z": o.z, "y": maxf(0.1, u.y - 0.5), "n": 3, "c": ["#ffffff", "#ffe9b8"], "nor": 1, "sh": "smoke", "sp": 1.6, "l": 0.5, "s": 1.0, "grow": 1.5, "a": 0.6})
 	if h.get("dust") or h.get("fire"): fx.dust(o.x, o.z, 1, 4); fx.debris(o.x, o.z, 2, 3)
 	if h.get("water"): fx.burst({"x": o.x, "z": o.z, "y": 0.5, "n": 9, "c": ["#dff6ff", "#4fb8ff"], "k": 1.4, "sp": 6.0, "up": 0.8, "l": 0.6, "s": 0.5, "g": 11.0})
+## a guardian or a pagoda: glows when struck, sinks when it falls, and thins out while it hides the hero
 func building(o: One, dt: float):
-	var n: Node3D = o.get_meta("n"); if o.u.dead: o.dead += dt; n.position.y = -o.dead * o.dead * 4.0; n.visible = o.dead < 1.6
+	var n: Node3D = o.get_meta("n"); var u := o.u
+	if u.dead: o.dead += dt; n.position.y = -o.dead * o.dead * 4.0; n.visible = o.dead < 1.6; return
+	n.visible = absf(o.x - cam_at.x) < 40 and absf(o.z - cam_at.z) < 40
+	if not n.visible: return
+	var dx := o.x - cam_at.x; var dz := o.z - cam_at.z; var core: bool = u.kind == "core"; var hides := Vector2(dx, dz).length() < 14.0 if core and u.team == player.team else Vector2(dx, dz - clampf(dz, 0.0, 12.0)).length() < (4.4 if core else 2.2)
+	o.mix = clampf(o.mix + (4.5 if hides else -2.5) * dt, 0.0, 1.0)
+	for m in o.parts: m.set_instance_shader_parameter("lost", smoothstep(0.0, 1.0, o.mix)); m.set_instance_shader_parameter("flash", minf(o.flash, 0.3))
