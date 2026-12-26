@@ -117,11 +117,11 @@ const RIM = `vec3 rS=(viewMatrix*vec4(uSunD,0.)).xyz;float rV=clamp(dot(normal,n
       {float hk=uFlash*(.28+.72*rm);outgoingLight=outgoingLight*(1.+hk*.55)+vec3(1.,.40,.10)*hk*.62;}`;
 function heroMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: !!o.ghost, depthWrite: !o.ghost, blending: o.ghost ? THREE.AdditiveBlending : THREE.NormalBlending }); m.envMapIntensity = .8;
-  const U = m.userData.U = o.U || { uRim: { value: new THREE.Color(o.rim || '#ffe2b0') }, uRimS: { value: o.rimS ?? .5 }, uFlash: { value: 0 }, uTint: { value: new THREE.Color(o.tint || '#ffffff') }, uTintA: { value: o.tintA || 0 }, uFade: { value: o.fade ?? 1 }, uDis: { value: 0 }, uFace: { value: BLANK }, uMood: { value: 0 }, uEye: { value: .25 } };
+  const U = m.userData.U = o.U || { uRim: { value: new THREE.Color(o.rim || '#ffe2b0') }, uRimS: { value: o.rimS ?? .5 }, uFlash: { value: 0 }, uTint: { value: new THREE.Color(o.tint || '#ffffff') }, uTintA: { value: o.tintA || 0 }, uFade: { value: o.fade ?? 1 }, uDis: { value: 0 }, uFace: { value: BLANK }, uMood: { value: 0 }, uEye: { value: .25 } }; U.uMark ||= { value: 1 };
   m.onBeforeCompile = (s) => {
     LIT(s); s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 mre,fuv; varying vec3 vMre,vBind,vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=mre; vBind=position; vF=fuv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vMre,vBind,vF; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uFade,uDis,uMood,uEye; uniform sampler2D uFace; float gMetal;
+      varying vec3 vMre,vBind,vF; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uFade,uDis,uMood,uEye,uMark; uniform sampler2D uFace; float gMetal;
       float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       float nn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
       .replace('#include <lights_physical_pars_fragment>', () => TOON(THREE.ShaderChunk.lights_physical_pars_fragment))
@@ -136,7 +136,8 @@ function heroMaterial(o = {}) {
       .replace('#include <opaque_fragment>', `${RIM}
       ${o.ghost ? 'diffuseColor.a=uFade*(.18+rm); outgoingLight=uTint*(.35+rm*1.4);' : ''}
       if(uDis>0.) outgoingLight+=uTint*smoothstep(.1,0.,nn(vBind*9.)*.75+nn(vBind*30.)*.25-uDis)*2.;
-      #include <opaque_fragment>`);
+      #include <opaque_fragment>
+      ${o.ghost ? '' : 'gl_FragColor.a=uMark;'}`);
   }; m.customProgramCacheKey = () => 'hero' + (o.ghost ? 'g' : ''); return m;
 }
 /* a coloured ink line around each hero: the same mesh, pushed out and drawn inside-out */
@@ -150,4 +151,4 @@ attribute vec3 color; uniform float w; varying vec3 vC; void main(){
 #include <begin_vertex>
 #include <skinning_vertex>
 vec4 q=modelViewMatrix*vec4(transformed,1.);vec3 n=normalize(normalMatrix*objectNormal);q.xyz+=n*w*clamp(-q.z*.00115,.0026,.022);float l=max(color.r,max(color.g,color.b));vC=color*color*.2/max(l,.08)+vec3(.016,.006,.014);gl_Position=projectionMatrix*q;}`,
-  fragmentShader: 'varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);}' }));
+  fragmentShader: 'varying vec3 vC;void main(){gl_FragColor=vec4(vC,.5);}' }));

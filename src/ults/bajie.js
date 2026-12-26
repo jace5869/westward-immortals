@@ -28,7 +28,7 @@ const PIG_NN = `float hh3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x
 const PIG_WIN = `uniform vec4 wiF;float win(float z){float a=smoothstep(.6,3.4,z);if(wiF.w>0.&&z<wiF.w)a*=1.-.62*(1.-smoothstep(.55,1.25,length((gl_FragCoord.xy-wiF.xy)/wiF.z)));return a;}`;
 const PIG_V = `varying vec2 vUv;varying vec3 vN,vV,vW;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(viewMatrix)*(mat3(modelMatrix)*normal));vec4 m=viewMatrix*w;vV=-m.xyz;gl_Position=projectionMatrix*m;}`;
 const PIG_H = `varying vec2 vUv;varying vec3 vN,vV,vW;uniform float uT,p,a;uniform vec3 c1,c2;${NOISE_GLSL}${PIG_WIN}\n`;
-const PIG_BLEND = () => ({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+const PIG_BLEND = () => ({ transparent: true, depthWrite: false, side: THREE.DoubleSide, ...VEIL });
 
 const PIG = {
   T: .9, idle: 0, DEPTH: .95, live: [], pool: [], free: {}, q: Q4(), v: V3(), m4: new THREE.Matrix4(),

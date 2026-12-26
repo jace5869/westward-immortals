@@ -82,7 +82,7 @@
 
   /* ---------- wind: one way of writing every see-through layer ---------- */
   const LENSF = 'uniform vec4 wiF;float lens(float z){float k=smoothstep(.6,3.4,z);if(wiF.w>0.&&z<wiF.w)k*=1.-.62*(1.-smoothstep(.55,1.25,length((gl_FragCoord.xy-wiF.xy)/wiF.z)));return k;}';
-  const airMat = (vs, fs, u = {}, o = {}) => new THREE.ShaderMaterial(Object.assign({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'uniform float uT;\n' + vs, fragmentShader: `uniform float uT;uniform vec3 skD,skC;${NOISE_GLSL}${LENSF}\n` + fs, uniforms: Object.assign({ nzT: NZ, uT: FXT, wiF: { value: WF }, skD: SH.sunD, skC: SH.sunC }, u) }, o));
+  const airMat = (vs, fs, u = {}, o = {}) => new THREE.ShaderMaterial(Object.assign({ transparent: true, depthWrite: false, side: THREE.DoubleSide, ...VEIL, vertexShader: 'uniform float uT;\n' + vs, fragmentShader: `uniform float uT;uniform vec3 skD,skC;${NOISE_GLSL}${LENSF}\n` + fs, uniforms: Object.assign({ nzT: NZ, uT: FXT, wiF: { value: WF }, skD: SH.sunD, skC: SH.sunC }, u) }, o));
   /* carved air, for the hand and the dragons: vF = along, round, metal, glow */
   const GLASS = `varying vec3 vN,vV;varying vec4 vF;varying float vA;uniform float uA,uSc,uK;void main(){vec3 n=normalize(vN),v=normalize(vV);if(!gl_FrontFacing)n=-n;${SUNV}float f=1.-abs(dot(n,v)),r=pow(f,2.8),d=dot(n,sL)*.5+.5;
     float a=fbm(vec2(vF.y*9.,vF.x*.8-uT*2.4)),b=fbm(vec2(vF.y*26.+a*3.,vF.x*1.7-uT*4.2)),s=smoothstep(.38,.7,a*.6+b*.45),l=smoothstep(.035,.0,abs(a-.48))+smoothstep(.03,.0,abs(a-.6))*.6;

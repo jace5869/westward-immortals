@@ -54,7 +54,7 @@ const WK = {
   /* ---- shared shader parts ---- */
   FS: `uniform float t,amb;uniform vec3 sunC,sunD,skyC,dusC;uniform vec4 o,wiF;${NOISE_GLSL}
     float thin(float z){float k=smoothstep(.9,4.6,z);if(wiF.w>0.&&z<wiF.w)k*=1.-.62*(1.-smoothstep(.55,1.25,length((gl_FragCoord.xy-wiF.xy)/wiF.z)));return k;}`,
-  mat(u, vs, fs, x) { return new THREE.ShaderMaterial(Object.assign({ vertexShader: vs, fragmentShader: WK.FS + fs, uniforms: Object.assign({}, u), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }, x)); },
+  mat(u, vs, fs, x) { return new THREE.ShaderMaterial(Object.assign({ vertexShader: vs, fragmentShader: WK.FS + fs, uniforms: Object.assign({}, u), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...VEIL }, x)); },
   VS: `varying vec3 vL,vW,vN;varying float vZ;void main(){vL=position;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vec4 m=viewMatrix*w;vZ=-m.z;gl_Position=projectionMatrix*m;}`,
   /* the light drains away in a ring, on the ground and among the clouds, and comes back with the blow */
   dark: `varying vec3 vD;uniform float a;void main(){vec3 d=normalize(vD),C=cameraPosition;float k,s,rr=120.,b=max(0.,t-.62),fr=smoothstep(.02,.27,t)*1.3;
