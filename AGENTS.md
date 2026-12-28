@@ -48,6 +48,7 @@ Claude, Codex, Gemini and the owner all work in this repo, so:
 | Second versions of abilities, charms, sets, runs | `arts.js` (rules), `fx2.js` (looks); hero levels and what they unlock: `grow.js` |
 | Heroes | `heroes.js` (built from code), `models.js` (loads the GLB models), `anim.js`, `faces.js`, `sculpt.js` |
 | Outfits and trophies | `wear.js`, `wardrobe.js` |
+| Armors: the two highest outfits of each hero, with light of their own, shoulder guards, a back piece and an aura | `armor.js` (the glow itself is in `sculpt.js`: `GLOWF`) |
 | Ability effects | `fx.js`; ultimates in `ults/<hero>.js` (`docs/ULT-ART.md`) |
 | Bosses | `bosses/<arena>.js` (`docs/BOSS-ART.md`) |
 | Sound and music | `audio.js`, `music.js`; the scores are in `score/` |

@@ -20,3 +20,28 @@ float grain(vec3 p) { p = fract(p * 0.3183099 + 0.1) * 17.0; return fract(p.x * 
 // light from the edge, strongest on the side the sun is on, and a glow when struck
 vec3 edge(vec3 base, vec3 N, vec3 V, vec3 S, float lit, vec3 col, float k) { float v = clamp(dot(N, V), 0.0, 1.0), r = pow(1.0 - v, 3.2), l = smoothstep(-0.35, 0.75, dot(N, S)); return (col * 0.5 + sun_col * 0.5) * (base * 0.7 + 0.18) * r * k * (0.35 + 1.5 * l) * (0.35 + 0.65 * lit) + base * (0.07 + 0.13 * v); }
 vec3 struck(vec3 N, vec3 V, float f) { return vec3(1.0, 0.40, 0.10) * f * (0.28 + 0.72 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.2)) * 0.62; }
+
+// light that lives: everything that glows breathes, and a brighter band climbs through it now and then (as in src/sculpt.js)
+float wi_noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(grain(i), grain(i + vec3(1.0, 0.0, 0.0)), f.x), mix(grain(i + vec3(0.0, 1.0, 0.0)), grain(i + vec3(1.0, 1.0, 0.0)), f.x), f.y), mix(mix(grain(i + vec3(0.0, 0.0, 1.0)), grain(i + vec3(1.0, 0.0, 1.0)), f.x), mix(grain(i + vec3(0.0, 1.0, 1.0)), grain(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }
+float breath(vec3 p) { return 0.84 + 0.2 * sin(TIME * 2.1 + p.y * 4.0) + 0.55 * pow(max(0.0, sin(p.y * 2.5 - TIME * 1.3)), 16.0); }
+// the light an armour carries through its plates. gw: which kind (1 cracks, 2 seams between scales, 3 veins, 4 stars), strength, speed, fineness
+float plate_light(vec3 p, vec4 gw) {
+	float k = gw.x, s = gw.w, t = TIME * gw.z, g;
+	if (k < 1.5) { float n = wi_noise(p * s) * 0.7 + wi_noise(p * s * 2.3 + 7.0) * 0.3; g = smoothstep(0.06, 0.0, abs(n - 0.5)) * (0.6 + 0.4 * sin(t * 2.0 + n * 24.0)); }
+	else if (k < 2.5) { vec2 q = vec2((p.x + p.z * 0.4) * 1.5, p.y * 1.2) * s; q.x += 0.5 * floor(q.y); vec2 f = fract(q) - 0.5; g = smoothstep(0.075, 0.0, abs(length(vec2(f.x, f.y - 0.5)) - 0.52)) * (0.16 + 0.84 * pow(0.5 + 0.5 * sin(t * 1.6 - p.y * 5.0 + p.x * 2.0), 3.0)); }
+	else if (k < 3.5) { float w = sin(p.y * s * 2.0 + sin(p.x * s * 1.3 + t) * 1.6 + sin(p.z * s * 1.7 - t * 0.7) * 1.6 - t * 2.0); g = smoothstep(0.78, 1.0, w); }
+	else { vec3 c = floor(p * s * 3.0), f = fract(p * s * 3.0) - 0.5; float h = grain(c); g = step(0.84, h) * smoothstep(0.42, 0.04, length(f)) * (0.45 + 0.55 * sin(t * 3.0 + h * 50.0)); }
+	return g;
+}
+#ifdef PAINTED
+// a firmer, painted turn from light to shade that warms where it turns, and true highlights
+void light() {
+	float ndl = dot(NORMAL, LIGHT), wr = clamp((ndl + 0.22) / 1.22, 0.0, 1.0), bd = smoothstep(0.03, 0.4, wr), nl = max(ndl, 0.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * (vec3(mix(wr * wr * (1.6 - 0.6 * wr), bd * (0.8 + 0.2 * wr), 0.5)) + vec3(0.13, 0.03, 0.0) * smoothstep(-0.3, 0.0, ndl) * smoothstep(0.3, 0.0, ndl)) * (1.0 / PI);
+	if (nl > 0.0 && ROUGHNESS < 0.74) {
+		vec3 hv = normalize(VIEW + LIGHT); float ndh = max(dot(NORMAL, hv), 0.0), ndv = max(dot(NORMAL, VIEW), 0.001), a = ROUGHNESS * ROUGHNESS, a2 = a * a, d = ndh * ndh * (a2 - 1.0) + 1.0, kk = a * 0.5;
+		vec3 f0 = mix(vec3(0.04), ALBEDO, METALLIC), F = f0 + (1.0 - f0) * pow(1.0 - max(dot(VIEW, hv), 0.0), 5.0);
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT * F * (a2 / (PI * d * d) * nl / (4.0 * (ndv * (1.0 - kk) + kk) * (nl * (1.0 - kk) + kk)));
+	}
+}
+#endif

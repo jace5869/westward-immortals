@@ -13,7 +13,7 @@ func begin(opts: Dictionary, a: Arena, S: Snd):
 	props(); life = Life.new(); add_child(life); life.begin(self); ways = Ways.new(); add_child(ways); ways.begin(self); warm(); views.cam_at = camP; views.update(s.units, 0.0, 1.0); snd.hush(); snd.scenery(arena.id)
 ## the player as he left the wardrobe; everyone else in whatever he pleased
 func dressed():
-	for u in s.units: if u.kind == "hero": u.look = o.get("look", {}) if u.id == P.id else {"skin": 0 if randf() < 0.5 else 1 + randi() % 2, "weapon": 0 if randf() < 0.6 else 1 + randi() % 3, "cloud": 0 if randf() < 0.6 else 1 + randi() % 3}
+	for u in s.units: if u.kind == "hero": u.look = o.get("look", {}) if u.id == P.id else {"skin": [0, 0, 0, 0, 1, 1, 2, 2, 3, 4][randi() % 10], "weapon": 0 if randf() < 0.6 else 1 + randi() % 3, "cloud": 0 if randf() < 0.6 else 1 + randi() % 3}
 ## a dictionary cannot be a key: its contents change. So everything that needs a picture gets a number
 func id_of(q: Dictionary) -> int:
 	if not q.has("_k"): key_ += 1; q["_k"] = key_
