@@ -12,8 +12,9 @@ func say(a: String, b := ""): said = [a, b, 0.0]
 func feed(t: String, good: bool): feeds.push_front([t, good, 0.0]); if feeds.size() > 3: feeds.resize(3)
 func text(x: float, y: float, z: float, s: String, c: String, k := 1.0, to = null): texts.append({"p": Vector3(x, y, z), "s": s, "c": Color(c), "k": k, "t": 0.0, "to": to})
 func number(e: Dictionary, own: bool, me: bool, heal := false):
-	for n in nums: if n.to == e.to and n.heal == heal and n.t < 0.14: n.n += e.n; return
-	nums.append({"to": e.to, "p": Vector3(e.x, 1.5, e.z), "n": e.n, "t": 0.0, "heal": heal, "me": me, "crit": (true if e.get("crit") else false), "c": Color("#8dff9a") if heal else (Color("#ff6a5a") if me else (Color("#ffd23f") if e.get("crit") else Color("#fff6e0")))})
+	for n in nums: if n.to == e.to and n.heal == heal and n.me == me and n.t < 0.12: n.n += e.n; return
+	var c := Color("#8dff9a") if heal else (Color("#ff6a5a") if me else (Color("#ffd23f") if e.get("crit") else (Color("#ffb070") if e.get("dot") else Color("#fff6e0"))))
+	nums.append({"to": e.to, "p": Vector3(e.x, 1.5, e.z), "n": e.n, "t": 0.0, "heal": heal, "me": me, "crit": (true if e.get("crit") else false), "c": c, "small": false})
 func scr(p: Vector3): return null if M.cam.is_position_behind(p) else M.cam.unproject_position(p) - position
 func gather(m: Match, dt: float, offer):
 	curtain = maxf(0.0, curtain - dt * 1.1)
@@ -39,8 +40,12 @@ func gather(m: Match, dt: float, offer):
 			var n: Dictionary = L[i]; n.t += dt; if n.t > 0.95: L.remove_at(i); continue
 			var v = M.views.all.get(n.to) if n.to != null else null
 			if v != null: n.p.x = v.x; n.p.z = v.z
+			if v != null and n.has("small"): var vu = v.get("u"); n.small = vu != null and vu.get("kind") == "minion"
 			n.at = scr(n.p)
 	for i in range(feeds.size() - 1, -1, -1): feeds[i][2] += dt; if feeds[i][2] > 5: feeds.remove_at(i)
+	for i in 4:
+		if cd_was[i] > 0.05 and P.cds[i] <= 0.05: woke[i] = 0.0
+		woke[i] += dt; cd_was[i] = P.cds[i]
 	ab.clear(); for i in 4: var a: Dictionary = P.D.ab[i]; var cd: float = P.cds[i]; var why = s.canCast(P, float(i)); ab.append([a.s if a.get("s") else M.snd.names.short[P.hid][i], cd, cd / maxf(0.01, a.cd), not why, i == 3 and P.lvl < 4])
 	mine = {"hp": P.hp, "max": P.max, "sh": P.sh, "res": P.res, "lvl": int(P.lvl), "dead": P.dead, "re": ceili(P.respawn) if P.dead else 0, "dcd": P.dodgeCd if P.get("dodgeCd") else 0.0, "col": Color(M.snd.names.gold[P.hid]), "res_n": str(P.D.res)}; top = {"k": [int(s.kills[0]), int(s.kills[1])], "t": s.t}
 	boon = [] if offer == null else offer.map(func(b): return [b.n, b.d]); var B = s.boss; bossB = null if B == null or B.dead or B.get("sleep") or M.dist(B, P) > 24 else [B.name, B.hp / B.max, B.team]
@@ -49,11 +54,29 @@ func gather(m: Match, dt: float, offer):
 	marks(P)
 	if mini == null: chart()
 	layout(); hands(); queue_redraw()
-## a phone that cannot keep up draws the field a little coarser; words and buttons stay sharp
+## a phone that cannot keep up draws the field a little coarser; words and buttons stay sharp. Once it keeps up again the field
+## sharpens step by step: one slow moment used to leave the picture soft for the rest of the evening. A step that proved too much is
+## left alone for a while, and longer each time it fails.
 func suit():
-	var v := get_viewport(); if s_age < 3: s_age += 1; return
-	if fps.v < 50 and res > 0.5 and not M.paused and M.ready_ and M.intro == null: res = maxf(0.5, res - 0.1); v.scaling_3d_scale = res; s_age = 1
-var s_age := 0
+	if s_age < 3: s_age += 1; return
+	if M.paused or not M.ready_ or M.intro != null: return
+	var r := suited(res, s_top, fps.v, s_calm, s_wait)
+	s_calm = r[1]; s_wait = r[2]
+	if r[0] != res: res = r[0]; get_viewport().scaling_3d_scale = res; s_age = 1
+## sharpness now, the most it may be, frames a second, seconds of smooth play so far, [seconds to stay off the step above, how long
+## to stay off it after the next failure, 1 if the last change was a step up] -> [sharpness, smooth, the same three]
+static func suited(now: float, top: float, f: float, calm: float, wait: Array) -> Array:
+	var cool: float = maxf(0.0, wait[0] - 1.0); var back: float = wait[1]; var up: float = wait[2]
+	if up > 0.0 and calm >= 20.0: up = 0.0; back = 30.0 # the step up held
+	if f < 50.0 and now > 0.5:
+		if up > 0.0: return [maxf(0.5, now - 0.1), 0.0, [back, minf(600.0, back * 2.0), 0.0]] # the step up was too much
+		return [maxf(0.5, now - 0.1), 0.0, [maxf(cool, 20.0), back, 0.0]]
+	if f < 57.0: return [now, 0.0, [cool, back, up]]
+	if now > top - 0.01: return [now, calm + 1.0, [cool, back, up]]
+	if calm + 1.0 >= 6.0 and cool <= 0.0: return [minf(top, now + 0.1), 0.0, [cool, back, 1.0]]
+	return [now, calm + 1.0, [cool, back, up]]
+var woke: Array = [9.0, 9.0, 9.0, 9.0]; var cd_was: Array = [0.0, 0.0, 0.0, 0.0] ## seconds since each ability came back, for the flash on its button
+var s_age := 0; var s_top := 1.0; var s_calm := 0.0; var s_wait: Array = [0.0, 30.0, 0.0]
 ## one line that says what to do now, as advise() in src/hud.js
 func advise(P: Dictionary, T) -> Dictionary:
 	var s = M.s; if still or s.over != null or P.dead or boon.size() > 0: return {}
@@ -225,7 +248,13 @@ func _draw():
 		if b.l > 0: draw_circle(Vector2(x - 6 * q, y + b.h / 2), 10 * q, WINE); draw_arc(Vector2(x - 6 * q, y + b.h / 2), 10 * q, 0, TAU, 20, GOLD, 1.5 * q, true); t(str(b.l), Vector2(x - 6 * q, y + b.h / 2 + 5 * q), 13, Color.WHITE, F8, 0)
 		if b.n != "": t(b.n, Vector2(b.p.x, y - 5 * q), 13, Color("#ffb3aa") if b.foe else Color("#b6fff6"))
 		elif b.ward: t("Warded", Vector2(b.p.x, y - 5 * q), 12, Color("#dfe8ee"))
-	for n in nums: if n.at != null: var k: float = n.t / 0.95; var px := (20.0 if n.me or n.crit else 16.0) * (1.25 if n.t < 0.08 else 1.0); t(("+" if n.heal else "") + str(roundi(n.n)), n.at + Vector2((-1 if n.me else 1) * 42, -22 * sin(k * 1.6)) * q, px, n.c, F8, 4, true, 1.0 - k * k * k)
+	var rows := {} # the size says how hard it hit; newest first, and each older number stands on the one before it
+	for i in range(nums.size() - 1, -1, -1):
+		var n: Dictionary = nums[i]; if n.at == null: continue
+		var key := str(n.to) + ("a" if n.me else "b"); var row: int = rows.get(key, 0) + 1; rows[key] = row; if row > 4: continue
+		var k: float = n.t / 0.95; var px: float = clampf(13.0 + sqrt(float(n.n)) * 0.7, 14.0, 31.0) * (1.4 if n.crit else 1.0) * (1.6 - float(n.t) * 6.0 if n.t < 0.1 else 1.0)
+		var side: float = (-1.0 if n.me else 1.0) * ((20.0 if n.small else (52.0 if n.me else 40.0)) + px * 0.55 + 6.0 * k)
+		t(("+" if n.heal else "") + str(roundi(n.n)), n.at + Vector2(side, 6.0 - 16.0 * sin(k * 1.6) - (row - 1) * (px * 0.5 + 9.0)) * q, px, n.c, F8, 4, true, 1.0 - k * k * k)
 	for n in texts: if n.at != null: var k: float = n.t / 0.95; t(n.s, n.at + Vector2(0, -30 - 24 * sin(k * 1.9)) * q, 16 * n.k, n.c, F8, 4, true, 1.0 - k * k * k)
 	minimap(); score(); for m in pins: pin(m)
 	if goal.has("p"): point()
@@ -274,10 +303,22 @@ func point(): # an arrow to where the fight should go
 	var on: bool = a != null and a.x > 40 * q and a.x < W - 40 * q and a.y > 80 * q and a.y < H - 60 * q; if on: t("%d m" % roundi(goal.d), a + Vector2(0, -28 * q), 13, GOLD); return
 	var v: Vector2 = goal.p - Vector2(M.camP.x, M.camP.z); v = v.normalized(); var R := minf(W, H) * 0.32; var p := c + Vector2(v.x * minf(W * 0.36, R * 1.6), v.y * R); p.y = maxf(p.y, 100 * q); if said[2] < 2.4 and absf(p.x - W / 2) < 170 * q and p.y < H * 0.27 + 40 * q: return
 	draw_circle(p, 13 * q, WINE); draw_arc(p, 13 * q, 0, TAU, 24, GOLD, 2 * q, true); var n := v.orthogonal(); draw_colored_polygon(PackedVector2Array([p + v * 25 * q, p + v * 16 * q + n * 7 * q, p + v * 16 * q - n * 7 * q]), GOLD); draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6) * q, p + Vector2(6, 0) * q, p + Vector2(0, 6) * q, p + Vector2(-6, 0) * q]), GOLD)
-func orb(p: Vector2, r: float, c: Color, s: String, cd: float, frac: float, ready: bool, lock: bool, held: bool):
+## back = seconds since it came off its wait (a flash for the first third of a second), ult = the ultimate, which breathes while it is ready
+func orb(p: Vector2, r: float, c: Color, s: String, cd: float, frac: float, ready: bool, lock: bool, held: bool, back := 9.0, ult := false):
+	if ready and not lock and back < 9.0:
+		var breath: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004) if ult else 0.35
+		for k in 4: draw_circle(p, r * (1.07 + 0.07 * k), Color(c.lightened(0.2), (0.11 - 0.022 * k) * (0.6 + 0.9 * breath)))
+		if back < 0.35: var f: float = 1.0 - back / 0.35; draw_arc(p, r * (1.05 + 0.5 * (1.0 - f)), 0, TAU, 48, Color(1.0, 0.95, 0.75, f * 0.9), 3.0 * q * f + 1.0, true)
 	draw_circle(p, r * (1.06 if held else 1.0), Color(c.darkened(0.55), 0.92)); draw_circle(p - Vector2(0, r * 0.22), r * 0.72, Color(c, 0.55 if ready else 0.2)); draw_circle(p - Vector2(0, r * 0.34), r * 0.46, Color(c.lightened(0.25), 0.4 if ready else 0.1)); draw_arc(p, r, 0, TAU, 40, Color("#ffe9b0") if ready else Color("#8a7a68"), 2.2 * q, true)
 	if cd > 0.05: draw_arc(p, r * 0.92, -PI / 2, -PI / 2 + TAU * clampf(frac, 0, 1), 40, Color(0, 0, 0, 0.55), r * 0.16, true)
-	t(s, p + Vector2(0, 5 * q), 14 if r < 44 * q else 20, Color.WHITE if ready else Color("#c8b8a8"), F8, 3)
+	elif ready and back < 0.35: draw_circle(p, r, Color(1.0, 0.97, 0.85, 0.3 * (1.0 - back / 0.35)))
+	var px: float = 14.0 if r < 44 * q else 20.0; var ink := Color.WHITE if ready else Color("#c8b8a8"); var room: float = r * 1.7 # a name has to stay on its button: two words go on two lines, one long word shrinks
+	var wide: float = F8.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(8, int(px * q))).x
+	if wide <= room: t(s, p + Vector2(0, 5 * q), px, ink, F8, 3)
+	elif s.count(" ") == 1:
+		var two := s.split(" "); var most: float = maxf(F8.get_string_size(two[0], HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(8, int(px * q))).x, F8.get_string_size(two[1], HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(8, int(px * q))).x)
+		var k: float = minf(0.92, room / maxf(1.0, most)); t(two[0], p + Vector2(0, -1.5 * q), px * k, ink, F8, 3); t(two[1], p + Vector2(0, (-1.5 + px * k * 0.92) * q), px * k, ink, F8, 3)
+	else: t(s, p + Vector2(0, 5 * q), px * room / wide, ink, F8, 3)
 	if cd > 0.05: t(str(ceili(cd)), p + Vector2(0, 21 * q), 14, GOLD, F8, 3)
 	elif lock: t("Lv 4", p + Vector2(0, 21 * q), 12, GOLD, F8, 3)
 func buttons():
@@ -286,7 +327,7 @@ func buttons():
 		for id in press_: if press_[id][0] == n: held = true
 		if n == "atk": orb(b[1], b[2], Color("#c23a1e"), "Attack", 0, 0, true, false, held)
 		elif n == "dod": orb(b[1], b[2], Color("#8a8f9a"), "Dodge", mine.dcd, mine.dcd / 6.0, mine.dcd <= 0, false, held)
-		else: var a: Array = ab[int(n.substr(1))]; orb(b[1], b[2], mine.col, a[0], a[1], a[2], a[3], a[4], held)
+		else: var i := int(n.substr(1)); var a: Array = ab[i]; orb(b[1], b[2], mine.col, a[0], a[1], a[2], a[3], a[4], held, minf(woke[i], 8.9), i == 3)
 	if stickId >= 0: draw_circle(stick0, 52 * q, Color(1, 0.95, 0.8, 0.12)); draw_arc(stick0, 52 * q, 0, TAU, 40, Color(1, 0.93, 0.75, 0.5), 2 * q, true); draw_circle(stick0 + (stick1 - stick0).limit_length(52 * q), 24 * q, Color(1, 0.93, 0.75, 0.55))
 	else: draw_arc(Vector2(84, 0) * q + Vector2(0, H - 84 * q), 40 * q, 0, TAU, 40, Color(1, 0.93, 0.75, 0.22), 2 * q, true)
 func keys(): # with a controller or a keyboard the buttons shrink to a row that names the button to press
