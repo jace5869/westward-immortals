@@ -29,7 +29,7 @@ Start with `AGENTS.md`. This file is the detail behind it.
 ## Tests
 - `node test/test-round-1-fixes.js` must keep giving: misses 0, pillar kill credited to 1 team 1, spirit 0.0, siege 12.98 / 13.00.
 - `node test/test-win-rates.js 24` (casual bot, one arena; `MP=<arena id>`), `node test/test-match-length.js 16`.
-- `node tools/winrate-all-arenas-3v3.js 1` (0 easy, 1 normal, 2 hard) and `node tools/winrate-all-arenas-duel-and-length.js duel` or `len`. Baseline: 3v3 Easy 160, Normal 129, Hard 80 of 160; duel Normal 116, Hard 64 of 160.
+- `node tools/winrate-all-arenas-3v3.js 1` (0 easy, 1 normal, 2 hard) and `node tools/winrate-all-arenas-duel-and-length.js duel` or `len`. Those numbers are from before the tuning pass of 29 Dec; `node tools/tune.js curve 2 all` is the measure now, and its table is in `docs/SUPPORT.md` (casual player: 3v3 99, 68, 29; duel 99, 67, 30).
 - `tools/smoke.sh` opens the game offline: expect all 8 `packs` true, music true, and no `[err]` line. Picture: `shots/smoke.jpg`.
 - `tools/shoot.sh <scene.js> '<json>'` rebuilds and photographs the game with a stepped clock. Ready scenes: `tools/scene-ultimates.js`, `scene-attacks.js`, `scene-title-and-arenas.js`, `scene-triangles.js`. Write your own in `tools/`. Look at the pictures with the Read tool before you claim anything about looks.
 - Without a graphics card a picture takes 1 to 3 seconds a frame, so take few, and judge speed by comparing two versions, not by the clock.

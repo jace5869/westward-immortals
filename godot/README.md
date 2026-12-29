@@ -5,6 +5,7 @@ The whole game as an Android app: ten arenas and their bosses, eight heroes with
 | What | Comes from | Tool | Ends up in |
 |---|---|---|---|
 | Match rules | `src/sim.js`, `arts.js`, `support` | `node godot/tools/js2gd.js` | `game/rules.gd` (do not edit) |
+| Hero and ability numbers and texts for the menus | `src/sim.js`, `arts.js` | `node godot/tools/sync-numbers.js` (or the exporter of outfits below, which writes them too) | `heroes` and `alts` in `data/gear.json` |
 | Arenas, their shadows and light, the things in them | the running web game | `tools/export-arena.js`, `build_arena.gd` | `arenas/` |
 | Materials only one arena or boss has (water, lava, ice, silk) | the running web game | `tools/gl2gd.js` translates them | `shaders/arena/` |
 | Fighters, bosses and every movement | the running web game | `tools/export-rigs.js` (`"boss":"flame"` for a boss), `build_rigs.gd` | `models/*.res` |
@@ -36,6 +37,8 @@ godot --headless --path godot -s test/prizes.gd                               # 
 godot --path godot -s test/menus.gd -- out=/tmp/m w=540 h=1170 rich=1          # photographs of every sheet
 godot --path godot -s test/wear.gd -- out=/tmp/w.jpg "wear=sha:skin=1;tang:head=flame charm=heaven"
 godot --path godot -s test/play.gd -- out=/tmp/p at=20,60 w=1280 h=590        # photographs
+godot --path godot -s test/play.gd -- out=/tmp/c casts=0,1,2,3 hero=tang still=1 [alts=1]  # every ability beside a foe, two photographs each
+godot --headless --path godot -s test/suit.gd                                 # how sharp the field is drawn on a phone that is slow now and then
 ```
 
 ## The app
