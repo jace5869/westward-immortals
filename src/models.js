@@ -63,24 +63,29 @@ const Pack = {
 };
 /* silk, brocade and jade: woven threads, grain and packed roughness maps on top of the usual rim, flash and dissolve */
 function brocade(base) {
-  const T = Pack.textures(), U = base.userData.U; U.uThr ||= { value: new THREE.Color(1, .57, .14) }; const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, map: T.map, roughnessMap: T.orm, metalnessMap: T.orm, aoMap: T.orm, aoMapIntensity: .48, normalMap: LOW ? null : T.relief }); m.normalScale.setScalar(.5); m.envMapIntensity = .8; m.userData.U = U;
+  const T = Pack.textures(), U = base.userData.U; U.uThr ||= { value: new THREE.Color(1, .57, .14) }; U.uGlow ||= { value: new THREE.Vector4(0, 0, 1, 10) }; U.uGlowC ||= { value: new THREE.Color(1, 1, 1) }; const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, map: T.map, roughnessMap: T.orm, metalnessMap: T.orm, aoMap: T.orm, aoMapIntensity: .48, normalMap: LOW ? null : T.relief }); m.normalScale.setScalar(.5); m.envMapIntensity = .8; m.userData.U = U;
   m.onBeforeCompile = (s) => {
-    LIT(s); s.uniforms.nzT = NZ; s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre;varying vec4 vMre;varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec4(mre.xy,4.*mre.z,mre.w);vBind=position;');
+    LIT(s); s.uniforms.nzT = NZ; s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; s.uniforms.uT = SH.t; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre;varying vec4 vMre;varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec4(mre.xy,4.*mre.z,mre.w);vBind=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      ${LOW ? '' : 'uniform sampler2D nzT;'}varying vec4 vMre;varying vec3 vBind;uniform vec3 uRim,uTint,uSunD,uSunC,uThr;uniform float uRimS,uFlash,uTintA,uDis,uMark;
+      ${LOW ? '' : 'uniform sampler2D nzT;'}varying vec4 vMre;varying vec3 vBind;uniform vec3 uRim,uTint,uSunD,uSunC,uThr;uniform float uRimS,uFlash,uTintA,uDis,uMark;${GLOWU}
       float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       float nn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}
-      float holes(){return ${LOW ? 'hh(floor(vBind*25.))' : 'nn(vBind*9.)*.75+nn(vBind*30.)*.25'};}`)
+      float holes(){return ${LOW ? 'hh(floor(vBind*25.))' : 'nn(vBind*9.)*.75+nn(vBind*30.)*.25'};}${GLOWF}`)
+      .replace('#include <lights_physical_pars_fragment>', () => TOON(THREE.ShaderChunk.lights_physical_pars_fragment))
       .replace('#include <color_fragment>', `#include <color_fragment>
       if(uDis>0.&&holes()<uDis)discard;vec3 orm=texture2D(roughnessMap,vRoughnessMapUv).rgb;diffuseColor.rgb=mix(diffuseColor.rgb,uThr,.57*vMre.w*orm.b);
       float gr=${LOW ? '.5' : '(texture2D(nzT,vBind.xy*2.1+vBind.z*1.7).r*.6+texture2D(nzT,vBind.zy*5.7+vBind.x*3.3).r*.4-.47)*1.9+.5'};diffuseColor.rgb*=.86+.28*gr;diffuseColor.rgb=mix(diffuseColor.rgb,uTint,uTintA);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.64*vMre.y+.36*orm.g+(gr-.5)*.1,.08,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=clamp(.65*vMre.x+.35*orm.b,0.,1.);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMre.z;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance+=diffuseColor.rgb*vMre.z*gBreath(vBind);
+#ifdef USE_COLOR_ALPHA
+{float pm=(1.-vColor.a)*uGlow.y;if(pm>.004)totalEmissiveRadiance+=uGlowC*gPat(vBind)*pm;}
+#endif`)
       .replace('#include <opaque_fragment>', `${RIM}
       if(uDis>0.)outgoingLight+=uTint*smoothstep(.1,0.,holes()-uDis)*2.;
       #include <opaque_fragment>
       gl_FragColor.a=uMark;`);
-  }; m.customProgramCacheKey = () => 'brocade' + (LOW ? 'l' : ''); base.dispose(); return m;
+  }; m.customProgramCacheKey = () => 'brocade2' + (LOW ? 'l' : ''); base.dispose(); return m;
 }
 /* A troop uses the same packed GLB layout as the heroes, with one colour atlas per side.
    Never hold up a wave for a download. Keep the procedural rig until both parts are ready. */

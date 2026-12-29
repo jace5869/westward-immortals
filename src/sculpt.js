@@ -110,20 +110,31 @@ function sculpt(def) {
 /* ---- material: soft two-tone light, painted faces and cloth, crisp rim, hit flash ---- */
 const BLANK = (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; })();
 /* light on fighters: true highlights, and a diffuse edge that wraps a little and warms where it turns, as skin and silk do */
-const TOON = (c) => c.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `float ndl = dot( geometryNormal, directLight.direction ), wr = saturate( ( ndl + .22 ) / 1.22 );
-	reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor ) * ( wr * wr * ( 1.6 - .6 * wr ) + vec3( .10, .02, .0 ) * smoothstep( -.3, .0, ndl ) * smoothstep( .3, .0, ndl ) );`);
+const TOON = (c) => c.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `float ndl = dot( geometryNormal, directLight.direction ), wr = saturate( ( ndl + .22 ) / 1.22 ), bd = smoothstep( .03, .4, wr );
+	reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor ) * ( mix( wr * wr * ( 1.6 - .6 * wr ), bd * ( .8 + .2 * wr ), .5 ) + vec3( .13, .03, .0 ) * smoothstep( -.3, .0, ndl ) * smoothstep( .3, .0, ndl ) );`);
+/* light that lives: everything that glows breathes, and a brighter band climbs through it now and then. An armour can also carry light of its own
+   through its plates (uGlow: which kind, how strong, how fast, how fine): 1 cracks, 2 seams between scales, 3 veins, 4 stars */
+const GLOWU = 'uniform float uT;uniform vec4 uGlow;uniform vec3 uGlowC;', GLOWF = `
+      float gBreath(vec3 p){return .84+.2*sin(uT*2.1+p.y*4.)+.55*pow(max(0.,sin(p.y*2.5-uT*1.3)),16.);}
+      float gPat(vec3 p){float k=uGlow.x,s=uGlow.w,t=uT*uGlow.z,g;
+        if(k<1.5){float n=nn(p*s)*.7+nn(p*s*2.3+7.)*.3;g=smoothstep(.06,0.,abs(n-.5))*(.6+.4*sin(t*2.+n*24.));}
+        else if(k<2.5){vec2 q=vec2((p.x+p.z*.4)*1.5,p.y*1.2)*s;q.x+=.5*floor(q.y);vec2 f=fract(q)-.5;g=smoothstep(.075,0.,abs(length(vec2(f.x,f.y-.5))-.52))*(.16+.84*pow(.5+.5*sin(t*1.6-p.y*5.+p.x*2.),3.));}
+        else if(k<3.5){float w=sin(p.y*s*2.+sin(p.x*s*1.3+t)*1.6+sin(p.z*s*1.7-t*.7)*1.6-t*2.);g=smoothstep(.78,1.,w);}
+        else{vec3 c=floor(p*s*3.),f=fract(p*s*3.)-.5;float h=hh(c);g=step(.84,h)*smoothstep(.42,.04,length(f))*(.45+.55*sin(t*3.+h*50.));}
+        return g;}`;
 /* the edge light: strongest on the side the sun is on, so it belongs to the scene */
 const RIM = `vec3 rS=(viewMatrix*vec4(uSunD,0.)).xyz;float rV=clamp(dot(normal,normalize(vViewPosition)),0.,1.),rm=pow(1.-rV,3.2);float rL=smoothstep(-.35,.75,dot(normal,rS));outgoingLight+=(uRim*.5+uSunC*.5)*(diffuseColor.rgb*.7+.18)*rm*uRimS*(.35+1.5*rL)*(.35+.65*liF_);outgoingLight+=diffuseColor.rgb*(.07+.13*rV);
-      {float hk=uFlash*(.28+.72*rm);outgoingLight=outgoingLight*(1.+hk*.55)+vec3(1.,.40,.10)*hk*.62;}`;
+      {float hk=uFlash*(.28+.72*rm);outgoingLight=outgoingLight*(1.+hk*.55)+vec3(1.,.40,.10)*hk*.62;}
+      {float lu=dot(outgoingLight,vec3(.3,.59,.11));outgoingLight=max(mix(vec3(lu),outgoingLight,1.1),0.);}`;
 function heroMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: !!o.ghost, depthWrite: !o.ghost, blending: o.ghost ? THREE.AdditiveBlending : THREE.NormalBlending }); m.envMapIntensity = .8;
-  const U = m.userData.U = o.U || { uRim: { value: new THREE.Color(o.rim || '#ffe2b0') }, uRimS: { value: o.rimS ?? .5 }, uFlash: { value: 0 }, uTint: { value: new THREE.Color(o.tint || '#ffffff') }, uTintA: { value: o.tintA || 0 }, uFade: { value: o.fade ?? 1 }, uDis: { value: 0 }, uFace: { value: BLANK }, uMood: { value: 0 }, uEye: { value: .25 } }; U.uMark ||= { value: 1 };
+  const U = m.userData.U = o.U || { uRim: { value: new THREE.Color(o.rim || '#ffe2b0') }, uRimS: { value: o.rimS ?? .5 }, uFlash: { value: 0 }, uTint: { value: new THREE.Color(o.tint || '#ffffff') }, uTintA: { value: o.tintA || 0 }, uFade: { value: o.fade ?? 1 }, uDis: { value: 0 }, uFace: { value: BLANK }, uMood: { value: 0 }, uEye: { value: .25 } }; U.uMark ||= { value: 1 }; U.uGlow ||= { value: new THREE.Vector4(0, 0, 1, 10) }; U.uGlowC ||= { value: new THREE.Color(1, 1, 1) };
   m.onBeforeCompile = (s) => {
-    LIT(s); s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 mre,fuv; varying vec3 vMre,vBind,vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=mre; vBind=position; vF=fuv;');
+    LIT(s); s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; s.uniforms.uT = SH.t; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 mre,fuv; varying vec3 vMre,vBind,vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=mre; vBind=position; vF=fuv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vMre,vBind,vF; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uFade,uDis,uMood,uEye,uMark; uniform sampler2D uFace; float gMetal;
+      varying vec3 vMre,vBind,vF; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uFade,uDis,uMood,uEye,uMark; uniform sampler2D uFace; float gMetal; ${GLOWU}
       float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-      float nn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
+      float nn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}${GLOWF}`)
       .replace('#include <lights_physical_pars_fragment>', () => TOON(THREE.ShaderChunk.lights_physical_pars_fragment))
       .replace('#include <color_fragment>', `#include <color_fragment>
       gMetal=vMre.x; vec3 fEm=vec3(0.); if(uDis>0.&&nn(vBind*9.)*.75+nn(vBind*30.)*.25<uDis) discard;
@@ -132,7 +143,7 @@ function heroMaterial(o = {}) {
       if(!gl_FrontFacing) diffuseColor.rgb*=diffuseColor.rgb*.55+.12;
       diffuseColor.rgb=mix(diffuseColor.rgb,uTint,uTintA);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMre.y,.08,1.);\n#ifdef USE_ROUGHNESSMAP\nroughnessFactor=clamp(roughnessFactor*texture2D(roughnessMap,vRoughnessMapUv).g,.08,1.);\n#endif').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMre.x;\n#ifdef USE_METALNESSMAP\nmetalnessFactor*=texture2D(metalnessMap,vMetalnessMapUv).b;\n#endif\ngMetal=metalnessFactor;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMre.z+fEm;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMre.z*gBreath(vBind)+fEm;')
       .replace('#include <opaque_fragment>', `${RIM}
       ${o.ghost ? 'diffuseColor.a=uFade*(.18+rm); outgoingLight=uTint*(.35+rm*1.4);' : ''}
       if(uDis>0.) outgoingLight+=uTint*smoothstep(.1,0.,nn(vBind*9.)*.75+nn(vBind*30.)*.25-uDis)*2.;

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode ambient_light_disabled, cull_disabled;
+#define PAINTED
 #include "fighter.gdshaderinc"
 // what is worn: a stiff piece that rides on one bone. g0-g2 set it down on that bone (and let it flicker or sway), then the bone carries it
 instance uniform vec4 g0 = vec4(1.0, 0.0, 0.0, 0.0); instance uniform vec4 g1 = vec4(0.0, 1.0, 0.0, 0.0); instance uniform vec4 g2 = vec4(0.0, 0.0, 1.0, 0.0); instance uniform float bone = 0.0;
@@ -15,5 +16,5 @@ void fragment() {
 	float ro = clamp(mre.y, 0.08, 1.0), me = clamp(mre.x, 0.0, 1.0), sky = 1.0 - smoothstep(0.34, 0.46, ro);
 	NORMAL = N; ALBEDO = base; ROUGHNESS = ro; METALLIC = me; SPECULAR = ro < 0.74 ? 0.5 : 0.0; AO = 1.0;
 	vec3 e = base * (1.0 - me) * (soft_light(W) + lm.rgb); if (sky > 0.0) { vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, N), 0.0)).xyz; e += mix(vec3(0.04), base, me) * mix(hemi_b * 3.0, hz0.rgb, smoothstep(-0.3, 0.6, r.y)) * sky; }
-	e += base * mre.z + edge(base, N, VIEW, S, sh, rim, rim_k) + struck(N, VIEW, state.x); if (dis > 0.0) { e += tint * smoothstep(0.1, 0.0, h - dis) * 2.0; } EMISSION = e; ALBEDO *= sh; FOG = hz;
+	e += base * mre.z * breath(at) + edge(base, N, VIEW, S, sh, rim, rim_k) + struck(N, VIEW, state.x); if (dis > 0.0) { e += tint * smoothstep(0.1, 0.0, h - dis) * 2.0; } EMISSION = e; ALBEDO *= sh; FOG = hz;
 }

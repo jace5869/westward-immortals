@@ -1,7 +1,7 @@
 extends Node
 ## The stage behind the title, then a match, then the title again. Every button and sheet is in menu.gd.
 var snd: Snd; var arena: Arena; var M: Match; var hud: Hud; var menu: Menu; var world: Node3D; var args := {}; var res := 1.0
-var spot := Vector3(0, 0, 22); var lanes := {}; var cam: Camera3D; var hero: MeshInstance3D; var worn: Array = []; var on_ := {}; var who := ""; var fx: Fx; var t := 0.0; var show_t := -1.0; var turn := 0.0; var lift := 0.0; var view := Vector3(5.2, 0.5, 0.0) ## how tall a piece of the world the camera sees, at what height, how far to the side
+var spot := Vector3(0, 0, 22); var lanes := {}; var cam: Camera3D; var hero: MeshInstance3D; var worn: Array = []; var on_ := {}; var who := ""; var fx: Fx; var t := 0.0; var show_t := -1.0; var aura = null; var au := 0.0; var turn := 0.0; var lift := 0.0; var view := Vector3(5.2, 0.5, 0.0) ## how tall a piece of the world the camera sees, at what height, how far to the side
 func _ready():
 	for a in OS.get_cmdline_user_args(): var kv := a.split("="); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	if args.size() > 0: Keep.file = "user://keep_test.json"
@@ -14,7 +14,7 @@ func _ready():
 	if args.has("play"): start()
 ## what the settings say. Very fine screens gain nothing from drawing every point of the field: 1080 lines are plenty
 func apply():
-	var o: Dictionary = Keep.S.opt; snd.sound_on(o.sound); snd.music_on(o.music and o.sound); var s := DisplayServer.window_get_size(); res = (clampf(1080.0 / minf(s.x, s.y), 0.5, 1.0) if OS.has_feature("mobile") else 1.0) * o.sharp; get_viewport().scaling_3d_scale = res; hud.res = res; hud.s_age = 0; hud.numbers = o.numbers
+	var o: Dictionary = Keep.S.opt; snd.sound_on(o.sound); snd.music_on(o.music and o.sound); var s := DisplayServer.window_get_size(); res = (clampf(1080.0 / minf(s.x, s.y), 0.5, 1.0) if OS.has_feature("mobile") else 1.0) * o.sharp; get_viewport().scaling_3d_scale = res; hud.res = res; hud.s_top = res; hud.s_age = 0; hud.numbers = o.numbers; Views.lod = "lite" if o.sharp < 0.7 else "mid"
 	if M: M.fx.calm = o.calm
 # ---- the stage ----
 func visit(id: String):
@@ -34,7 +34,7 @@ func dress():
 	var h: String = Keep.S.sel.hero; var w := menu.look()
 	if h == who and w == on_: return
 	if h != who: show_t = -1.0
-	who = h; on_ = w; hero.scale = Vector3.ONE * Views.rig(h).base; hero.position = spot; worn = Dress.up(hero, h, w, worn)
+	who = h; on_ = w; hero.scale = Vector3.ONE * Views.rig(h).base; hero.position = spot; worn = Dress.up(hero, h, w, worn, "fine"); aura = Dress.look_of(h, w).aura
 func show_off(): show_t = 0.0; menu.turn = 0.0; var c: String = Dress.book().heroes[Keep.S.sel.hero].col; fx.pillar(spot.x, spot.z, 1.2, 6, fx.col(c, 1.4), fx.col("#ffffff", 0.8), 0.7); fx.ring(spot.x, spot.z, 3, fx.col(c, 1.8), fx.col(c, 1), 0.6); fx.burst({"x": spot.x, "z": spot.z, "y": 0.3, "r": 0.8, "n": 24, "c": c, "k": 2.0, "sp": 2.0, "vy": 3.0, "l": 0.9, "s": 0.3, "sh": "star"}); snd.play("swing_" + str(Keep.S.sel.hero), 1.4)
 func spark(): fx.ring(spot.x, spot.z, 1.3, fx.col("#fff0c0", 1.5), fx.col("#ffb84a", 1), 0.5)
 func strike(): # the hero's end, free the stage
@@ -47,7 +47,7 @@ func _process(dt: float):
 		if p >= 1.0: P = Vector4(f, a.at + a.n - 1, 1.0 - clampf((show_t - 0.75) / 0.25, 0, 1), 0); show_t = show_t if show_t < 1.0 else -1.0
 		else: P.x = a.at + p * (a.n - 1); P.y = f; P.z = 1.0 - clampf(show_t / 0.12, 0, 1)
 	var open: bool = menu.kind == "wear"; var tab := menu.tab if open else ""; var e := 1.0 - exp(-6.0 * dt); turn = lerpf(turn, (2.7 if tab == "back" else 0.0) + menu.turn, minf(1.0, e * 1.6)); lift = lerpf(lift, 0.42 if tab == "cloud" else 0.0, e)
-	hero.rotation.y = 0.15 + sin(t * 0.3) * 0.15 + turn; hero.position = spot + Vector3(0, lift, 0); hero.set_instance_shader_parameter("pose", P); Dress.live(worn, t, 0.0); Dress.both(worn, P, Vector4.ZERO)
+	hero.rotation.y = 0.15 + sin(t * 0.3) * 0.15 + turn; hero.position = spot + Vector3(0, lift, 0); hero.set_instance_shader_parameter("pose", P); Dress.live(worn, t, 0.0); Dress.both(worn, P, Vector4.ZERO); au = Dress.aura(fx, aura, au, spot.x, lift, spot.z, dt)
 	if lift > 0.17 and tab == "cloud": var q: Dictionary = Dress.book().clouds[int(on_.get("cloud", 0))]; fx.burst({"x": spot.x, "z": spot.z, "y": 0.18, "r": 0.95, "n": 2, "c": q.c, "nor": 1, "sh": "smoke", "sp": 0.8, "l": 0.7, "s": 1.1, "grow": 1.4, "a": 0.75}); if randf() < 0.25: fx.burst({"x": spot.x, "z": spot.z, "y": 0.3, "r": 1.0, "n": 1, "c": q.s, "k": 2.2, "sh": "star", "sp": 0.8, "vy": 0.7, "l": 0.8, "s": 0.3})
 	# the camera: the whole figure, or closer when something is tried on; always in the part of the screen the sheet leaves free
 	var tall := menu.tall; var big := 1.12 if who == "bull" else 1.0; var w := Vector3(5.2, 0.6, 0) if tall else Vector3(3.4, 1.25, 0)

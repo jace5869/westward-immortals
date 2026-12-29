@@ -28,7 +28,7 @@ Object.assign(Sim.prototype, {
       w.t -= dt; for (const e of this.units) {
         if (e.dead || e.kind === 'tower' || e.kind === 'core' || e.kind === 'boss' || e.dash && e.dash.h) continue; const dx = e.x - w.x, dz = e.z - w.z, s = dx * w.nx + dz * w.nz, b = dx * w.nz - dz * w.nx; if (Math.abs(s) > .8 + e.r * .5 || Math.abs(b) > w.half + .3 || this.t < (w.seen.get(e.id) || 0)) continue;
         if (e.team === w.team) { if (e.kind === 'hero') { w.seen.set(e.id, this.t + 1.2); this.aid(w.src, e, 'haste', .32, 1, 1.8); } continue; }
-        w.seen.set(e.id, this.t + .4); this.hit(w.src, e, { dmg: 30 * this.pow(w.src), kb: 1.5, kd: s >= 0 ? w.d : w.d + Math.PI, slow: .25, slowT: 1, ab: true });
+        w.seen.set(e.id, this.t + .4); this.hit(w.src, e, { dmg: 42 * this.pow(w.src), kb: 1.5, kd: s >= 0 ? w.d : w.d + Math.PI, slow: .25, slowT: 1, ab: true });
       }
     } if (this.walls.length) this.walls = this.walls.filter(w => w.t > 0);
   },

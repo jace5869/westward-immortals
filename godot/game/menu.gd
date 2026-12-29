@@ -125,7 +125,7 @@ func abilities(C: Control):
 # ---- wardrobe ----
 func cards() -> Array:
 	match tab:
-		"skin": return [0, 1, 2]
+		"skin": return range(B().looks[sel().hero].size())
 		"weapon", "cloud": return [0, 1, 2, 3]
 		"charm": return [null] + B().charms.keys()
 	return [null] + B().trophies.keys().filter(func(k): return B().trophies[k].slot == tab)
@@ -161,7 +161,7 @@ func wear(k):
 func say(C: Control):
 	var h: String = sel().hero; var v = chosen; var own := Keep.has(h, tab, v); var he := "she" if h in ["fan", "bone"] else "he"; C.add_theme_constant_override("separation", int(2 * q)); C.add_child(Look.lab(Keep.named(h, tab, v), 17, Look.GOLD, 800, true)); var n := int(v) if tab in ["skin", "weapon", "cloud"] and v else 0; var line := ""; var pow := false
 	match tab:
-		"skin": line = B().looks[h][n].d if n else "As %s set out." % he
+		"skin": line = ("Armor. " if B().looks[h][n].armor else "") + B().looks[h][n].d if n else "As %s set out." % he
 		"weapon": line = B().forge[n].d if n else "The one %s set out with." % he
 		"cloud": line = B().clouds[n].d if n else "It comes when you have been out of a fight for three seconds."
 		"charm": line = B().charms[v].d if v else "A charm circles you and completes a set. You win them by beating bosses on Hard."; pow = v != null
@@ -196,7 +196,7 @@ func result(C: Control, foot: Control):
 		var r := Look.row(10); var k: String = g[0]; var v = g[1]
 		if k in ["art", "title"]: var ic := Look.lab(B().heroes[R.hid].zh.left(1) if k == "title" else str(int(v) + 1), 28, Look.GOLD, 0 if k == "title" else 800); ic.custom_minimum_size = Vector2(56, 50) * q; ic.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ic.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; r.add_child(ic)
 		else: var old := tab; tab = k; var p := Look.pic(shot(R.hid, v), 50 * q); tab = old; p.custom_minimum_size.x = 56 * q; r.add_child(p)
-		var c := Look.col(0); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(Look.lab(g[2] if g.size() > 2 else Keep.named(R.hid, k, v), 16, Look.CREAM, 800, true)); c.add_child(Look.lab(g[3] if g.size() > 3 else ("New outfit" if k == "skin" else ("New charm. " + B().charms[v].d if k == "charm" else "New trophy. " + B().trophies[v].d)), 14, Look.TEAL, 500, true)); r.add_child(c)
+		var c := Look.col(0); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_child(Look.lab(g[2] if g.size() > 2 else Keep.named(R.hid, k, v), 16, Look.CREAM, 800, true)); c.add_child(Look.lab(g[3] if g.size() > 3 else (("New armor" if B().looks[R.hid][int(v)].armor else "New outfit") if k == "skin" else ("New charm. " + B().charms[v].d if k == "charm" else "New trophy. " + B().trophies[v].d)), 14, Look.TEAL, 500, true)); r.add_child(c)
 		if k != "title": var b := Look.btn("Use it" if k == "art" else "Wear it", 15, "plain", 42); b.pressed.connect(take.bind(b, R.hid, k, v)); r.add_child(b)
 		C.add_child(Look.plate(r, Color("#00000050"), Look.BRONZE, 8))
 	var T := Look.grid(5, 4); T.add_theme_constant_override("h_separation", int(10 * q)); for w in ["Hero", "Level", "K / D / A", "Damage", "Helped"]: var l := Look.lab(w, 13, Look.PALE, 700); T.add_child(l); if w == "Hero": l.size_flags_horizontal = SIZE_EXPAND_FILL

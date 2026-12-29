@@ -5,12 +5,13 @@ The whole game as an Android app: ten arenas and their bosses, eight heroes with
 | What | Comes from | Tool | Ends up in |
 |---|---|---|---|
 | Match rules | `src/sim.js`, `arts.js`, `support` | `node godot/tools/js2gd.js` | `game/rules.gd` (do not edit) |
+| Hero and ability numbers and texts for the menus | `src/sim.js`, `arts.js` | `node godot/tools/sync-numbers.js` (or the exporter of outfits below, which writes them too) | `heroes` and `alts` in `data/gear.json` |
 | Arenas, their shadows and light, the things in them | the running web game | `tools/export-arena.js`, `build_arena.gd` | `arenas/` |
 | Materials only one arena or boss has (water, lava, ice, silk) | the running web game | `tools/gl2gd.js` translates them | `shaders/arena/` |
 | Fighters, bosses and every movement | the running web game | `tools/export-rigs.js` (`"boss":"flame"` for a boss), `build_rigs.gd` | `models/*.res` |
 | Glowing effect programs | `src/fx.js` MODES | `tools/export-fx.js` | `shaders/fx/` |
 | Abilities: every shape, spark, stone, flash and sound of them | the running web game, filmed | `tools/export-fx-films.js`, `film-shaders.js`, `build_films.gd` | `films/*.res`, `shaders/film/` |
-| Outfits, weapon finishes, trophies, charms: shapes, colours, texts, pictures | `src/wear.js`, `grow.js` in the running web game | `tools/export-wear.js`, `build_wear.gd` | `models/wear/`, `data/gear.json`, `art/wear/` |
+| Outfits, armors, weapon finishes, trophies, charms: shapes, colours, texts, pictures; and every hero in three finenesses | `src/wear.js`, `armor.js`, `grow.js` in the running web game; `assets/models/<hero>.glb`, `-light`, `-close` | `tools/export-wear.js`, `build_wear.gd` | `models/wear/`, `models/lod/`, `data/gear.json`, `art/wear/` |
 | Sounds | `tools/sound.sh bench` | `tools/sounds.py` | `sound/` |
 
 Written for Godot: `match.gd` (one match: thread, camera, events), `views.gd` (who looks how), `fx.gd` (light, sparks, dust, stones), `arts.gd` (abilities) with `film_play.gd` (shows a film), `ways.gd` (shields, guarding skulls, stolen bones, one hero helping another),
@@ -36,6 +37,8 @@ godot --headless --path godot -s test/prizes.gd                               # 
 godot --path godot -s test/menus.gd -- out=/tmp/m w=540 h=1170 rich=1          # photographs of every sheet
 godot --path godot -s test/wear.gd -- out=/tmp/w.jpg "wear=sha:skin=1;tang:head=flame charm=heaven"
 godot --path godot -s test/play.gd -- out=/tmp/p at=20,60 w=1280 h=590        # photographs
+godot --path godot -s test/play.gd -- out=/tmp/c casts=0,1,2,3 hero=tang still=1 [alts=1]  # every ability beside a foe, two photographs each
+godot --headless --path godot -s test/suit.gd                                 # how sharp the field is drawn on a phone that is slow now and then
 ```
 
 ## The app
@@ -66,10 +69,16 @@ godot --path godot -s test/ability.gd -- wheel /tmp/x 0.1,0.3 # pictures of it, 
 
 ## A new or changed outfit, trophy or text
 ```
-node build.js && node tools/cap.js godot/tools/export-wear.js '{"touch":1,"w":390,"h":844}'
+node build.js && node tools/cap.js godot/tools/export-wear.js '{"w":960,"h":600}'      # not the phone setting: pictures and fine shapes want the full game
 godot --headless --path godot --import && godot --headless --path godot -s tools/build_wear.gd
 ```
 An outfit is the hero's own shape in other colours, so a changed hero needs `export-rigs.js` first. A trophy is one stiff piece on the head or chest bone (`shaders/gear.gdshader`); its flicker or sway is written in `Dress.live`.
+
+## How fine a hero is drawn
+`lite` (about 13,000 triangles) is the shape in `models/<hero>.res`, `mid` (32,000) is used in battle, `fine` (90,000, with the woven relief) on the title stage; Settings, Picture: Fast goes back to `lite` in battle. `Dress.shape` repaints whichever is asked for (`models/wear/<hero>_<fineness>.res` holds how each look repaints it).
+
+## Glow
+A phone's picture cannot carry real bloom (bright sky would bloom with it), so what glows on a hero is drawn a second time, a little larger, as light only: `shaders/hero_glow.gdshader`, `gear_glow.gdshader`, hung on as `next_pass` for armors and on the title stage. An armor's own light (cracks, scale seams, veins, stars) is `plate_light` in `shaders/fighter.gdshaderinc`, the same arithmetic as `GLOWF` in `src/sculpt.js`; where it shows is the fourth number of a corner's colour.
 
 ## Left out
 The view from behind the hero, a player's own battle music and own hero models. Progress of the web game is not carried over.

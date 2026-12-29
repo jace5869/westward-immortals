@@ -1,6 +1,6 @@
 class_name Views extends Node3D
 ## Everyone on the field, as they look. The rules (game/rules.gd) say where they are and what they do; this picks the picture.
-static var data := {}
+static var data := {}; static var lod := "mid" ## how fine the heroes are in battle: mid, or lite when the picture is set to Fast
 static func rig(id: String) -> RigData:
 	if not data.has(id): data[id] = load("res://models/%s.res" % id)
 	return data[id]
@@ -38,7 +38,7 @@ static func doing(u: Dictionary, R: RigData, mv: float) -> Array:
 	return ["run", 0.0, true] if mv > 0.3 else ["idle", 0.0, true]
 
 class One:
-	var u: Dictionary; var R: RigData; var m: MeshInstance3D; var d: MeshInstance3D; var x := 0.0; var z := 0.0; var dir := 0.0; var clip := ""; var f := 0.0; var was := 0.0; var mix := 0.0; var t := 0.0; var flash := 0.0; var dead := 0.0; var base := 1.2; var hero := false; var seen := true; var tint := 0.0; var y := 0.0; var trails := {}; var trail: MeshInstance3D; var gt := 0.0; var gone := false; var size := 1.0; var parts: Array = []; var worn: Array = []; var age := 0.0; var tall := 0.0
+	var u: Dictionary; var R: RigData; var m: MeshInstance3D; var d: MeshInstance3D; var x := 0.0; var z := 0.0; var dir := 0.0; var clip := ""; var f := 0.0; var was := 0.0; var mix := 0.0; var t := 0.0; var flash := 0.0; var dead := 0.0; var base := 1.2; var hero := false; var seen := true; var tint := 0.0; var y := 0.0; var trails := {}; var trail: MeshInstance3D; var gt := 0.0; var gone := false; var size := 1.0; var parts: Array = []; var worn: Array = []; var age := 0.0; var tall := 0.0; var aura = null; var au := 0.0
 	func pose(dt: float, D: Array, rate: float):
 		if D[0] != clip: was = f; mix = 1.0 if clip != "" else 0.0; clip = D[0]; t = 0.0 if not D[2] else randf() * 2.0
 		var c: Dictionary = R.clips[clip]
@@ -52,7 +52,7 @@ func add_one(u: Dictionary) -> One:
 	o.m.set_instance_shader_parameter("rim", Vector3(rim.r, rim.g, rim.b)); o.m.set_instance_shader_parameter("rim_k", 0.38 if u.kind == "boss" else (0.75 if o.hero else 0.5)); var ti := lin("#b88aff" if u.get("hid") in ["bone", "skel"] else "#ffd76a"); o.m.set_instance_shader_parameter("tint", Vector3(ti.r, ti.g, ti.b)); o.tint = 0.1 if u.get("hid") == "skel" else (0.28 if u.kind == "pet" else 0.0)
 	if o.R.dark: o.m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.d = MeshInstance3D.new(); o.d.mesh = o.R.dark; o.d.material_override = shade(id); o.d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; o.m.add_child(o.d)
 	var lk = u.get("look") if o.hero else (u.owner.get("look") if u.kind == "pet" and u.get("owner") is Dictionary else null)
-	if lk != null and Dress.book().looks.has(id): var w: Dictionary = lk.duplicate(); w.big = 1.2; o.worn = Dress.up(o.m, id, w); o.tall = Dress.tall(id, w) # seen from above, what is on the back may be a little larger
+	if lk != null and Dress.book().looks.has(id): var w: Dictionary = lk.duplicate(); w.big = 1.2; o.worn = Dress.up(o.m, id, w, [], lod); o.tall = Dress.tall(id, w); o.aura = Dress.look_of(id, w).aura # seen from above, what is on the back may be a little larger
 	var T := ribbon_of(u, o.R)
 	if T.size() == 2:
 		for i in 3: o.trails["atk%d" % i] = ribbon(o.R, "atk%d" % i); o.trails["atk%dm" % i] = ribbon(o.R, "atk%dm" % i)
@@ -144,6 +144,7 @@ func fighter(o: One, dt: float):
 	var w := Vector4(minf(o.flash, 0.24 if boss else 0.32), dis, 0.72 if u.get("ghostT") != null and u.get("ghostT") > 0 else o.tint, 0); m.set_instance_shader_parameter("state", w)
 	for q in o.parts: q.set_instance_shader_parameter("pose", v); q.set_instance_shader_parameter("state", w)
 	if o.worn.size() > 0: o.age += dt; Dress.live(o.worn, o.age, mv); Dress.both(o.worn, v, w)
+	if o.aura != null and o.seen and not u.dead: o.au = Dress.aura(fx, o.aura, o.au, o.x, o.y, o.z, dt, 0.6)
 	if o.trail:
 		var a = u.get("act"); var on: bool = o.dead <= 0 and a != null and o.trails.has(o.clip); var p: float = a.t / a.d if on else 0.0; on = on and p > 0.18 and p < 0.95; o.trail.visible = on
 		if on: o.trail.mesh = o.trails[o.clip]; o.trail.set_instance_shader_parameter("q_", Vector4((p - 0.18) / 0.54, 1.0 - clampf((p - 0.72) / 0.23, 0, 1), 0, 0))

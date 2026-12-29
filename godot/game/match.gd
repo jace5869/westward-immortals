@@ -8,12 +8,12 @@ var things := {}; var key_ := 0; var zonesV := {}; var shotsV := {}; var marks: 
 var ready_ := false; var bossOn := false; var tuneT := 0.0; var surge_ := 60.05; var intro = null; var land := 0.0; var from_ := []; var stick := Vector2.ZERO; var hold := false; var dodge := false; var aiming = null # what the hands say (hud.gd fills these in)
 func begin(opts: Dictionary, a: Arena, S: Snd):
 	o = opts; arena = a; snd = S; fx = Fx.new(); fx.snd = S; fx.arena = a; add_child(fx); views = Views.new(); views.fx = fx; views.map = arena.id; add_child(views); cam = Camera3D.new(); cam.near = 0.5; cam.far = 420.0; add_child(cam); cam.make_current()
-	s = load("res://game/rules.gd").new(); s.tables(); s.start({"hero": o.hero, "mode": float(maxi(1, int(o.mode))), "diff": float(o.diff), "map": arena.id, "seed": float(randi() % 100000), "auto": o.get("auto", false), "practice": o.mode == 0, "gear": o.get("gear", []), "charm": o.get("charm"), "kit": o.get("kit") if o.get("kit") != null else [], "alts": 0.35 if o.mode == 3 else 0.0}); P = s.player; dressed(); views.player = P; snd.me = P.id; camP = Vector3(P.x, 0, P.z)
+	s = load("res://game/rules.gd").new(); s.tables(); s.start({"hero": o.hero, "mode": float(maxi(1, int(o.mode))), "diff": float(o.diff), "map": arena.id, "seed": float(randi() % 100000), "auto": o.get("auto", false), "practice": o.mode == 0, "gear": o.get("gear", []), "charm": o.get("charm"), "kit": o.get("kit") if o.get("kit") != null else [], "alts": 0.0 if o.mode == 0 else 0.35}); P = s.player; dressed(); views.player = P; snd.me = P.id; camP = Vector3(P.x, 0, P.z)
 	you = MeshInstance3D.new(); you.mesh = fx.flat(); you.material_override = fx.mat("mark"); you.set_instance_shader_parameter("tint", Color("#8dffe8", 0.85)); you.set_instance_shader_parameter("form", Vector4(1, 1, 0.9, 0)); you.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(you)
 	props(); life = Life.new(); add_child(life); life.begin(self); ways = Ways.new(); add_child(ways); ways.begin(self); warm(); views.cam_at = camP; views.update(s.units, 0.0, 1.0); snd.hush(); snd.scenery(arena.id)
 ## the player as he left the wardrobe; everyone else in whatever he pleased
 func dressed():
-	for u in s.units: if u.kind == "hero": u.look = o.get("look", {}) if u.id == P.id else {"skin": 0 if randf() < 0.5 else 1 + randi() % 2, "weapon": 0 if randf() < 0.6 else 1 + randi() % 3, "cloud": 0 if randf() < 0.6 else 1 + randi() % 3}
+	for u in s.units: if u.kind == "hero": u.look = o.get("look", {}) if u.id == P.id else {"skin": [0, 0, 0, 0, 1, 1, 2, 2, 3, 4][randi() % 10], "weapon": 0 if randf() < 0.6 else 1 + randi() % 3, "cloud": 0 if randf() < 0.6 else 1 + randi() % 3}
 ## a dictionary cannot be a key: its contents change. So everything that needs a picture gets a number
 func id_of(q: Dictionary) -> int:
 	if not q.has("_k"): key_ += 1; q["_k"] = key_

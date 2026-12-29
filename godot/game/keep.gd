@@ -56,6 +56,7 @@ static func gifts(h: String, l: int) -> Array:
 	if i >= 0: G.append(["art", i, B().alts[h][i].n, "A second version of " + B().heroes[h].ab[i].n])
 	for q in [["weapon", B().forge, "New look for your jewels" if bare else "New look for your weapon"], ["cloud", B().clouds, "New cloud to ride"]]: for k in q[1].size(): if q[1][k].get("lv", 0) == l: G.append([q[0], k, q[1][k].n, q[2]])
 	if l == 5 or l == 10: G.append(["title", 2 if l == 10 else 1, B().titles[h][1 if l == 10 else 0], "New title"])
+	if l == 10 and B().looks[h].size() > 4: G.append(["skin", 4, B().looks[h][4].n, "New armor"])
 	return G
 static func next(h: String) -> Array:
 	for l in range(lvl(h) + 1, MAX + 1): var G := gifts(h, l); if G.size() > 0: return [l, G]
@@ -74,7 +75,7 @@ static func has(h: String, slot: String, v) -> bool:
 		"charm": return S.wear.charm.has(v)
 		"weapon": return lvl(h) >= int(B().forge[int(v)].lv)
 		"cloud": return lvl(h) >= int(B().clouds[int(v)].lv)
-		"skin": return S.wear.wins.get(h, 0) >= B().looks[h][int(v)].need or int(v) == 2 and S.wear.hard.get(h, 0) > 0
+		"skin": return lvl(h) >= MAX if int(v) == 4 else (S.wear.wins.get(h, 0) >= B().looks[h][int(v)].need or int(v) == 2 and S.wear.hard.get(h, 0) > 0 or int(v) == 3 and S.wear.hard.get(h, 0) > 1)
 	return S.wear.won.has(v)
 static func on(h: String) -> Dictionary:
 	var o: Dictionary = S.wear.on.get(h, {}); var r := {}
@@ -93,7 +94,10 @@ static func how(h: String, slot: String, v) -> String:
 	match slot:
 		"charm": var q: Dictionary = B().sets[v]; return "Beat %s in %s or %s in %s, on Hard." % [the(M[q.head].boss), M[q.head].n, the(M[q.back].boss), M[q.back].n]
 		"weapon", "cloud": return "Reach level %d with %s. You are at %d." % [B()["forge" if slot == "weapon" else "clouds"][int(v)].lv, N, lvl(h)]
-		"skin": return "Win a match as %s." % N if int(v) == 1 else "Win 3 matches as %s (%d of 3), or one on Hard." % [N, mini(int(S.wear.wins.get(h, 0)), 3)]
+		"skin":
+			if int(v) == 4: return "Reach level 10 with %s. You are at %d." % [N, lvl(h)]
+			if int(v) == 3: return "Win 6 matches as %s (%d of 6), or two on Hard (%d of 2)." % [N, mini(int(S.wear.wins.get(h, 0)), 6), mini(int(S.wear.hard.get(h, 0)), 2)]
+			return "Win a match as %s." % N if int(v) == 1 else "Win 3 matches as %s (%d of 3), or one on Hard." % [N, mini(int(S.wear.wins.get(h, 0)), 3)]
 	return "Beat %s in %s. Your team must land the last blow." % [the(M[v].boss), M[v].n]
 static func named(h: String, slot: String, v) -> String:
 	match slot:
@@ -115,17 +119,17 @@ static func charm(map: String) -> String:
 			S.wear.charm[k] = 1; fresh.append(["charm", k]); save(); return k
 	return ""
 static func matched(h: String, won: bool, hard: bool) -> Array:
-	var had := [has(h, "skin", 1), has(h, "skin", 2)]
+	var had := [has(h, "skin", 1), has(h, "skin", 2), has(h, "skin", 3)]
 	if won:
 		S.wear.wins[h] = S.wear.wins.get(h, 0) + 1
 		if hard: S.wear.hard[h] = S.wear.hard.get(h, 0) + 1
 	save(); var N := fresh; fresh = []
-	for i in 2: if not had[i] and has(h, "skin", i + 1): N.append(["skin", i + 1])
+	for i in 3: if not had[i] and has(h, "skin", i + 1): N.append(["skin", i + 1])
 	return N
 ## won, but not looked at yet
 static func news(h: String) -> Array:
 	var n := 0; var m := 0; var e: Dictionary = S.wear.seen
-	for s in [["skin", 3], ["weapon", 4], ["cloud", 4]]: for i in range(1, s[1]): if has(h, s[0], i) and not e.has(key(h, s[0], i)): n += 1
+	for s in [["skin", 5], ["weapon", 4], ["cloud", 4]]: for i in range(1, s[1]): if has(h, s[0], i) and not e.has(key(h, s[0], i)): n += 1
 	for k in S.wear.won: if not e.has(slot_of(k) + k): n += 1
 	for k in S.wear.charm: if not e.has("charm" + k): n += 1
 	for i in 4: if knows(h, i) and not S.grow.seen.has(h + str(i)): m += 1

@@ -7,12 +7,14 @@ func _initialize():
 	Keep.file = "user://keep_play.json"; Keep.load_(); main = load("res://game/main.tscn").instantiate(); root.add_child(main); await process_frame
 	if args.has("touch"): await fingers(); quit(); return
 	main.args = {"auto": "1"} if not args.has("still") else {}; Keep.S.sel = {"map": args.get("map", "terrace"), "hero": args.get("hero", "wukong"), "mode": int(args.get("mode", "3")), "diff": int(args.get("diff", "1"))}; Keep.S.opt.numbers = true; 
+	if args.has("skin"): Keep.S.grow.xp[args.get("hero", "wukong")] = 9999.0; Keep.S.wear.wins[args.get("hero", "wukong")] = 9; Keep.S.wear.on[args.get("hero", "wukong")] = {"skin": int(args.skin)}
 	if args.has("alts"): Keep.S.grow.xp[args.get("hero", "wukong")] = 9999.0; Keep.S.grow.kit[args.get("hero", "wukong")] = [1, 1, 1, 1]
 	main.start(); var M = main.M; main.hud.touch = not args.has("keys"); M.o.auto = not args.has("still"); var at := Array(args.get("at", "20").split(",")).map(func(x): return float(x)); t0 = Time.get_ticks_msec()
 	while not M.ready_: await process_frame
 	if args.has("flight"): await flight(M); M.finish(); quit(); return
 	M.intro = null
 	if args.has("pad"): await controller(); M.finish(); quit(); return
+	if args.has("casts"): await casts(M); M.finish(); quit(); return
 	while at.size() > 0 and is_instance_valid(main.M) and main.M:
 		if not args.has("slow") and M.s.t < at[0] - 1.5: M.finish(); M.steps(30); pass
 		await process_frame; n += 1
@@ -28,6 +30,25 @@ func _initialize():
 			main.hud.skip = k; for i in 3: await process_frame
 			print("t flat without ", k, ": ", root.get_render_info(2, 2))
 	M.finish(); quit()
+## every ability in turn, beside the nearest foes: casts=0,1,2,3 [alts=1 gap=0.3,0.9] gives a photograph at each moment after the press
+func casts(M):
+	var gaps := Array(args.get("gap", "0.3,0.9").split(",")).map(func(x): return float(x))
+	while M.s.t < 14.0: M.finish(); M.steps(30); await process_frame
+	for k in args.casts.split(","):
+		M.finish(); M.P.lvl = 9.0; M.P.res = 100.0; M.P.hp = M.P.max; M.P.dead = false
+		for i in 4: M.P.cds[i] = 0.0
+		var e = null; var far := 1e9
+		for u in M.s.units:
+			if u.team == M.P.team or u.get("dead") or not (u.kind == "minion" or u.kind == "hero"): continue
+			var d: float = absf(u.x - M.P.x) + absf(u.z - M.P.z) - (60.0 if u.kind == "hero" else 0.0)
+			if d < far: far = d; e = u
+		if e: M.P.x = e.x; M.P.z = e.z + 5.5; M.P.dir = PI
+		M.press(int(k)); var t1: float = M.s.t
+		for g in gaps:
+			while is_instance_valid(main.M) and main.M and M.s.t < t1 + g: await process_frame
+			if main.M == null: print("t match over"); return
+			await shot("%s_%s" % [k, str(g)]); print("t cast ", k, " +", g, " recharging ", snappedf(M.P.cds[int(k)], 0.1))
+		M.finish(); M.steps(240); await process_frame
 ## the opening scene, at moments counted from the first drum
 func flight(M):
 	for k in args.flight.split(","):
