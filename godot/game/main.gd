@@ -14,7 +14,7 @@ func _ready():
 	if args.has("play"): start()
 ## what the settings say. Very fine screens gain nothing from drawing every point of the field: 1080 lines are plenty
 func apply():
-	var o: Dictionary = Keep.S.opt; snd.sound_on(o.sound); snd.music_on(o.music and o.sound); var s := DisplayServer.window_get_size(); res = (clampf(1080.0 / minf(s.x, s.y), 0.5, 1.0) if OS.has_feature("mobile") else 1.0) * o.sharp; get_viewport().scaling_3d_scale = res; hud.res = res; hud.s_age = 0; hud.numbers = o.numbers; Views.lod = "lite" if o.sharp < 0.7 else "mid"
+	var o: Dictionary = Keep.S.opt; snd.sound_on(o.sound); snd.music_on(o.music and o.sound); var s := DisplayServer.window_get_size(); res = (clampf(1080.0 / minf(s.x, s.y), 0.5, 1.0) if OS.has_feature("mobile") else 1.0) * o.sharp; get_viewport().scaling_3d_scale = res; hud.res = res; hud.s_top = res; hud.s_age = 0; hud.numbers = o.numbers; Views.lod = "lite" if o.sharp < 0.7 else "mid"
 	if M: M.fx.calm = o.calm
 # ---- the stage ----
 func visit(id: String):

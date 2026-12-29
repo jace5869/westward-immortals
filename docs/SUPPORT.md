@@ -68,17 +68,17 @@ Team picks give each side one supporter, never three soft mages, and keep the pl
 - `OV='{"TUNE.duel.dragon":1.4}'` in front tries a number without editing.
 - `tools/shoot.sh tools/scene-support.js '{"shots":[["tang",2,[0.4,0.65]]]}'` photographs an ability among hurt friends.
 
-## Where the balance stands (29 Dec, after the tuning pass, all ten arenas)
-Win rate in %, from `node tools/tune.js curve 2 all`: 160 matches a number, good to about 4 either way. Three stand-ins play: a beginner (slow, aims badly, seldom casts), the casual player of the older tables, and a good player (as quick and exact as the computer on Hard). In brackets: the same before the pass, 80 matches each.
+## Where the balance stands (29 Dec, after the tuning pass and the final pass, all ten arenas)
+Win rate in %, from `node tools/tune.js curve`. Three stand-ins play: a beginner (slow, aims badly, seldom casts), the casual player of the older tables, and a good player (as quick and exact as the computer on Hard). Casual and good: 240 matches a number (160 before the last small changes to five heroes, 80 after; the two runs agree within 6), good to about 3 either way. Beginner: 80 matches, good to about 5. In brackets: before the two passes, 80 matches each.
 
 | | Beginner | Casual | Good |
 |---|---|---|---|
-| 3v3 Easy | 91 (100) | 100 (100) | 100 (100) |
-| 3v3 Normal | 43 (43) | 66 (65) | 87 (78) |
-| 3v3 Hard | | 27 (44) | 54 (74) |
-| Duel Easy | 91 (99) | 99 (100) | 100 (100) |
-| Duel Normal | 20 (25) | 66 (66) | 96 (96) |
-| Duel Hard | | 30 (51) | 69 (88) |
+| 3v3 Easy | 94 (100) | 99 (100) | 99 (100) |
+| 3v3 Normal | 38 (43) | 68 (65) | 85 (78) |
+| 3v3 Hard | 11 | 29 (44) | 55 (74) |
+| Duel Easy | 90 (99) | 99 (100) | 99 (100) |
+| Duel Normal | 23 (25) | 67 (66) | 94 (96) |
+| Duel Hard | 6 | 30 (51) | 73 (88) |
 
 What was wrong before: on Easy with two friends even the beginner never lost and died 0.4 times a match, and Hard was hardly a step up from Normal for a good player. Easy in 3v3 now has its own `team` line.
 
@@ -86,14 +86,14 @@ Each hero on Normal, casual player, 60 matches with the first versions of the ab
 
 | | Wukong | Tang | Sha | Bajie | Longma | Iron Fan | Bull | White Bone |
 |---|---|---|---|---|---|---|---|---|
-| 3v3, first / second | 78 / 85 | 67 / 90 | 63 / 72 | 83 / 75 | 83 / 72 | 70 / 80 | 80 / 83 | 72 / 83 |
+| 3v3, first / second | 80 / 78 | 68 / 75 | 77 / 70 | 78 / 82 | 58 / 70 | 63 / 73 | 82 / 72 | 75 / 73 |
 | 3v3 before | 73 / 93 | 60 / 68 | 78 / 83 | 78 / 68 | 50 / 55 | 60 / 70 | 80 / 75 | 83 / 78 |
-| Duel, first / second | 63 / 87 | 67 / 70 | 50 / 77 | 68 / 73 | 72 / 88 | 58 / 72 | 53 / 82 | 75 / 73 |
+| Duel, first / second | 65 / 85 | 65 / 77 | 70 / 75 | 60 / 85 | 73 / 85 | 68 / 75 | 73 / 87 | 70 / 58 |
 | Duel before | 68 / 98 | 85 / 75 | 33 / 53 | 58 / 48 | 78 / 88 | 43 / 83 | 60 / 95 | 80 / 75 |
 
 Read these with care:
 - One line of 40 to 60 matches moves by 7 to 10 points when anything else in the rules changes, because one changed blow sends the whole match another way. Judge a hero over several runs, not one.
-- The stand-in picks abilities in a fixed order (ultimate, second, first, third), so it seldom leaps with Wukong when it can throw the staff first. Kits made of abilities around oneself (most second versions) look better in its hands than they would in a player's, above all in duels. Wukong's, the Bull's and Sha's second kits still come out ahead there.
+- In 3v3 no hero's two kits are more than 12 apart now. In duels the second kits still do better in the stand-in's hands (68 against 78 on average): most of them act around the hero, so nothing has to be aimed.
 - In duels the hero's health is set per hero (`TUNE.duel`); it cannot close a gap between a hero's two kits.
 
 ### What the pass changed
@@ -103,5 +103,14 @@ Read these with care:
 - **Versions that were plainly behind**: Nine Hungry Mouths, Eighteen Thousand Li on Foot, Carry Me Little Wife, Downhill All the Way, Second Supper, A Fence of Ribs, Three Small Souls, Leaf on a High Wind, and Iron Fan's first versions (gust, wall, leaf, ultimate).
 - **Duel health** (`TUNE.duel`) set again for every hero after all that.
 - The app gave duel foes no second versions; the web game gave them 35%. Both do now.
+
+### What the final pass changed (the same day)
+- **The computer uses its leaps and charges inside a fight**, not only to catch up. An ability marked `hit: 1` lands a blow worth using up close: Leap to World's Edge, Thief of a Thousand Peaches, Runaway Bridegroom, Carry Me Little Wife, Meet the Horns, Come Along Little Brother, Drowned Man's Stride. Wukong's leap went from 3.7 to 5.9 casts a match. This is what closed Wukong's and the Bull's gap between kits: the stand-in threw the staff first and never leapt.
+- **Weakest ultimates up**: The Pillar 200 to 225, Downhill All the Way 200 to 220. Graveyard Bouquet 58 to 64.
+- **Second kits that were still ahead**: Wukong's (Thief's shield 16% to 12% at most, One Good Hair's health 60% to 50%, Equal of Heaven 8 to 7 seconds), Tang's (the heals of Eighteen Thousand Li and The Bell Stays), White Bone's (Three Small Souls 70 to 66, A Fence of Ribs holds 1 second).
+- **Bajie**: Heaven Drops a Pig stuns 1.25 seconds (was 1.4), Second Supper's shield 40% (was 36%). **Bull and Bajie**: blows 3% lighter, they gained most from charging in a fight. **Sha**: health 800.
+- **Two texts were wrong since the tuning pass**: Equal of Heaven said 10 seconds and The Great White Bull 8. Both are 7 seconds now, text and rule (the Bull's burning ground too).
+- Duel health set again. Difficulty settings did not need to move.
+- **App**: damage numbers are sized by the hit, pop, and stack over their target as in the web game (they were one size). Ability buttons glow in the hero's colour when ready, flash when they come back, and a ready ultimate breathes; a long name goes on two lines instead of running off its button. The field sharpens again once the phone keeps up (`Hud.suited`, `test/suit.gd`): before, one slow moment left the picture soft until the app was closed.
 
 The knobs: `TUNE.diff` (strength of the other side; `team` is for 3v3), `TUNE.duel` (health in duels, both sides), then the hero's own numbers. `node test-support.js` checks the rules one by one.

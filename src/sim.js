@@ -142,7 +142,7 @@ const TUNE = {
       team: { think: .36, cast: .6, dmg: .87, hp: .985, toYou: .89, ally: .89, wall: [.62, .48] } }, // team games had no resistance at all
     { think: .3, err: .18, dmg: .915, hp: .99, dodge: .32, cast: .7, toYou: .92, focus: 1, ally: .92, wall: [.9, .8],
       team: { dmg: .935, hp: 1.02, toYou: .915, ally: .905 } }], // hard has to be a step up for a good player too
-  duel: { wukong: .88, tang: .73, sha: 1.1, bajie: 1.08, dragon: .98, fan: 1.16, bull: 1.04, bone: 1.12 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
+  duel: { wukong: .86, tang: .73, sha: 1.1, bajie: 1.05, dragon: .98, fan: 1.23, bull: 1.04, bone: 1.09 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
   allySkill: { think: .28, err: .15, dodge: .4, cast: .8 },
   /* helping friends. tire = how much less the last of many heals is worth, full = share of their health in recent heals that counts as many, calm = how fast that wears off a second,
      late = what all help is worth at the end, fading from the surge on; guard = the share of a blow Bajie takes for a friend below guardAt health; weak = damage lost to a curse, wilt = healing lost to it */
@@ -190,7 +190,7 @@ const HEROES = {
     ab: [
       { n: 'Sea-Splitter', d: 'Tell the staff to grow. It shoots out the length of the lane and shoves whatever it meets.', cd: 6, cost: 22, wind: .16, dur: .5, aim: 'line', range: 12, width: 1.5, ai: 'dmg' },
       { n: 'A Fistful of Kings', d: 'Pluck a tuft of hair and blow: three more Monkey Kings fight for 7 seconds.', cd: 14, cost: 30, wind: .2, dur: .45, aim: 'self', range: 9, ai: 'summon' },
-      { n: 'Leap to World\u2019s Edge', d: 'Somersault to a spot on your cloud and slam down, slowing foes.', cd: 9, cost: 22, wind: .05, dur: .7, aim: 'spot', range: 10, radius: 3.2, ai: 'gap' },
+      { n: 'Leap to World\u2019s Edge', d: 'Somersault to a spot on your cloud and slam down, slowing foes.', cd: 9, cost: 22, wind: .05, dur: .7, aim: 'spot', range: 10, radius: 3.2, ai: 'gap', hit: 1 },
       { n: 'The Pillar That Pinned the Sea', d: 'Grow into a giant for 7 seconds and bring down the staff that once held the ocean floor. It crushes the whole lane.', cd: 46, cost: 0, wind: .3, dur: 1.15, aim: 'line', range: 22, width: 4.6, ai: 'ultline' }],
   },
   tang: {
@@ -203,21 +203,21 @@ const HEROES = {
       { n: 'Nine Tolls for the Wicked', d: 'A temple bell the size of a hall drops from the sky. Your shadows strike it eight times, and Buddha\u2019s palm breaks it on the ninth. You cannot be harmed.', cd: 44, cost: 0, wind: .2, dur: 1.9, aim: 'spot', range: 9, radius: 6, ai: 'ultspot' }],
   },
   sha: {
-    name: 'Sha Wujing', zh: '沙悟淨', title: 'Friar of the Flowing Sands', role: 'Protector', sup: 1, help: 'Stand between your friends and the foe. The harder you are hit, the more you can do, and your river decides where the fight happens.', res: 'tide', hp: 765, hpL: 60, atk: 40, atkL: 4, spd: 6.2, as: .64, range: 3.7, arc: 1.45, lunge: 1.8, col: '#3f9bff',
+    name: 'Sha Wujing', zh: '沙悟淨', title: 'Friar of the Flowing Sands', role: 'Protector', sup: 1, help: 'Stand between your friends and the foe. The harder you are hit, the more you can do, and your river decides where the fight happens.', res: 'tide', hp: 800, hpL: 62, atk: 41, atkL: 4.1, spd: 6.2, as: .64, range: 3.7, arc: 1.45, lunge: 1.8, col: '#3f9bff',
     passive: ['General of the Broken Cup', 'Blows on you and on friends near you raise your Tide. The higher it stands, the less you are hurt, up to 25%.'],
     ab: [
       { n: 'The Nine Who Came Before', d: 'Nine skulls leave your necklace to guard you and the friend who needs it most. Each one takes a blow for you and bites whoever struck it.', cd: 12, cost: 36, wind: .05, dur: .4, aim: 'self', range: 9, radius: 9, ai: 'ward', aid: { k: 'shield', r: 0 } },
       { n: 'Where No Feather Floats', d: 'Open a sinking pit. It slows whoever stands in it, then swallows them whole and spits them out.', cd: 9, cost: 36, wind: .2, dur: .5, aim: 'spot', range: 9, radius: 3.8, ai: 'zone' },
-      { n: 'Drowned Man\u2019s Stride', d: 'Surge forward as a wave, knocking foes aside. Friends you pass get a water shield, and the river stays behind you: it slows foes, hurries friends and heals you.', cd: 8, cost: 28, wind: 0, dur: .4, aim: 'dash', range: 8, width: 2, ai: 'gap', aid: { k: 'shield', r: 2.4 } },
+      { n: 'Drowned Man\u2019s Stride', d: 'Surge forward as a wave, knocking foes aside. Friends you pass get a water shield, and the river stays behind you: it slows foes, hurries friends and heals you.', cd: 8, cost: 28, wind: 0, dur: .4, aim: 'dash', range: 8, width: 2, ai: 'gap', hit: 1, aid: { k: 'shield', r: 2.4 } },
       { n: 'The River With No Far Shore', d: 'Call the whole river. A towering wave, and the giant who lives in it, carry enemies away. The lane stays flooded.', cd: 46, cost: 0, wind: .45, dur: .9, aim: 'line', range: 22, width: 6, ai: 'ultline' }],
   },
   bajie: {
-    name: 'Zhu Bajie', zh: '豬八戒', title: 'Marshal of the Heavenly Canopy', role: 'Tank', help: 'Stand beside hurt friends and take part of every blow for them. Your buns feed them too.', res: 'qi', hp: 950, hpL: 84, atk: 55, atkL: 5.1, spd: 6, as: .68, range: 3.2, arc: 1.3, lunge: 1, col: '#ff8fa3', dr: .1,
+    name: 'Zhu Bajie', zh: '豬八戒', title: 'Marshal of the Heavenly Canopy', role: 'Tank', help: 'Stand beside hurt friends and take part of every blow for them. Your buns feed them too.', res: 'qi', hp: 950, hpL: 84, atk: 53.5, atkL: 4.95, spd: 6, as: .68, range: 3.2, arc: 1.3, lunge: 1, col: '#ff8fa3', dr: .1,
     passive: ['Lard Armour', 'Take 10% less damage and heal quickly out of a fight. When a friend beside you is badly hurt, you take a quarter of each blow for them.'],
     ab: [
       { n: 'Plough the Battlefield', d: 'Hook the ground with your rake, dragging foes in front towards you.', cd: 7, cost: 22, wind: .22, dur: .6, aim: 'cone', range: 6.5, angle: .75, ai: 'dmg' },
       { n: 'A Hundred Buns, No Regrets', d: 'Wolf down steamed buns: heal over 2 seconds and gain a shield. Friends near you get a bun too.', cd: 12, cost: 28, wind: .1, dur: .7, aim: 'self', range: 0, ai: 'heal', aid: { k: 'heal', r: 7 } },
-      { n: 'Runaway Bridegroom', d: 'Barrel forward, bowling over everything in the way and stunning briefly.', cd: 10, cost: 25, wind: .12, dur: .6, aim: 'dash', range: 9.5, width: 2.1, ai: 'gap' },
+      { n: 'Runaway Bridegroom', d: 'Barrel forward, bowling over everything in the way and stunning briefly.', cd: 10, cost: 25, wind: .12, dur: .6, aim: 'dash', range: 9.5, width: 2.1, ai: 'gap', hit: 1 },
       { n: 'Heaven Drops a Pig', d: 'Leap out of sight, swell to the size of a hill, and land belly-first. Long stun.', cd: 45, cost: 0, wind: .1, dur: 1.1, aim: 'spot', range: 12, radius: 5.6, ai: 'ultspot' }],
   },
   dragon: {
@@ -239,12 +239,12 @@ const HEROES = {
       { n: 'Forty-Nine Beats of the Fan', d: 'The true fan opens, taller than a temple. Each beat blows foes further down the lane.', cd: 46, cost: 0, wind: .4, dur: .9, aim: 'cone', range: 16, angle: .62, ai: 'ultline' }],
   },
   bull: {
-    name: 'Bull Demon King', zh: '牛魔王', title: 'Great Sage Who Pacifies Heaven', role: 'Tank', help: 'Go in first. Your roar and your horns stop foes, so friends can strike or get away.', res: 'qi', hp: 960, hpL: 85, atk: 56, atkL: 5.2, spd: 6, as: .74, range: 3.4, arc: 1.25, lunge: 1.2, col: '#ff5a36', dr: .06,
+    name: 'Bull Demon King', zh: '牛魔王', title: 'Great Sage Who Pacifies Heaven', role: 'Tank', help: 'Go in first. Your roar and your horns stop foes, so friends can strike or get away.', res: 'qi', hp: 960, hpL: 85, atk: 54.5, atkL: 5.05, spd: 6, as: .74, range: 3.4, arc: 1.25, lunge: 1.2, col: '#ff5a36', dr: .06,
     passive: ['Sees Only Red', 'Attack faster the more hurt you are.'],
     ab: [
       { n: 'Crack Hell\u2019s Roof', d: 'Your axe opens a molten crack that erupts down its length.', cd: 7, cost: 24, wind: .28, dur: .6, aim: 'line', range: 11, width: 2, ai: 'dmg' },
       { n: 'Roar of Seven Sages', d: 'A roar stuns those close by and wraps you in a shield.', cd: 12, cost: 28, wind: .15, dur: .6, aim: 'self', range: 5, radius: 5, ai: 'near' },
-      { n: 'Meet the Horns', d: 'Lower your horns, charge and toss whoever you hit.', cd: 10, cost: 24, wind: .12, dur: .5, aim: 'dash', range: 9, width: 2, ai: 'gap' },
+      { n: 'Meet the Horns', d: 'Lower your horns, charge and toss whoever you hit.', cd: 10, cost: 24, wind: .12, dur: .5, aim: 'dash', range: 9, width: 2, ai: 'gap', hit: 1 },
       { n: 'Eight Hundred Miles of Fire', d: 'Raise the burning mountain under your enemies. It erupts, then keeps burning.', cd: 46, cost: 0, wind: .4, dur: .8, aim: 'spot', range: 11, radius: 5.6, ai: 'ultspot' }],
   },
   bone: {
@@ -475,7 +475,7 @@ class Sim {
         () => { F('pillar', { len: a.range }); this.line(u, d, a.range, a.width, { dmg: 120 * p, kb: 2.6, kd: d, ab, big: 1 }); },
         () => { F('hair'); for (let k = -1; k < 2; k++) { const s = d + k * 1.5; this.unit({ kind: 'pet', hid: 'wukong', D: u.D, owner: u, team: u.team, lvl: u.lvl, life: 7, x: u.x + Math.sin(s) * 1.8, z: u.z + Math.cos(s) * 1.8, dir: d, hp: u.max * .25, max: u.max * .25, spd: 7.4, r: .5, atk: this.atkd(u) * .4, res: 0, boons: [] }); } },
         () => { const D = Math.max(2, hyp(x - u.x, z - u.z)); this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .55, { h: 4.2, inv: false, cloud: 1, end: () => { F('slam', { x: u.x, z: u.z, r: a.radius, c: '#ffd76a' }); this.circle(u, u.x, u.z, a.radius, { dmg: 115 * p, slow: .4, slowT: 1.6, ab, big: 1 }); } }); },
-        () => { F('giant'); u.st.giant = 7; this.shield(u, u.max * .32, 7); this.circle(u, u.x, u.z, 4, { dmg: 50 * p, kb: 1.2, ab }); const o = { x: u.x, z: u.z, team: u.team, owner: u, D: u.D, r: 0 }; F('seapillar', { len: a.range, w: a.width }); this.after(.62, () => { this.line(o, d, a.range, a.width, { dmg: 200 * p, air: .7, ab, big: 1, look: 'wukong' }); }); }],
+        () => { F('giant'); u.st.giant = 7; this.shield(u, u.max * .32, 7); this.circle(u, u.x, u.z, 4, { dmg: 50 * p, kb: 1.2, ab }); const o = { x: u.x, z: u.z, team: u.team, owner: u, D: u.D, r: 0 }; F('seapillar', { len: a.range, w: a.width }); this.after(.62, () => { this.line(o, d, a.range, a.width, { dmg: 225 * p, air: .7, ab, big: 1, look: 'wukong' }); }); }],
       tang: [
         () => { F('vajra'); this.dash(u, d, a.range, 34, { w: a.width, o: { dmg: 56 * p, ab, look: 'tang' }, ghost: 1 }); },
         () => { F('wheel', { r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 40 * p, pull: 1, slow: .5, slowT: .8, ab }); const X = u.x + Math.sin(d) * 1.1, Z = u.z + Math.cos(d) * 1.1; F('palm', { x: X, z: Z, r: 4.3 }); this.after(.4, () => { this.circle(u, X, Z, 4.3, { dmg: 70 * p, stun: .3, ab, big: 1, look: 'tang' }); }); },
@@ -491,7 +491,7 @@ class Sim {
         () => { F('rake', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 90 * p, pull: 1, slow: .35, slowT: 1.4, ab, big: 1 }); },
         () => { F('feast'); this.shield(u, u.max * .16, 4); for (let k = 0; k < 5; k++) this.after(k * .4, () => this.heal(u, u.max * .046)); for (const e of this.friends(u, a.aid.r)) for (let k = 0; k < 3; k++) this.after(.3 + k * .5, () => { if (!u.dead) this.aid(u, e, 'heal', 32 * p, 1); }); },
         () => { F('charge'); this.dash(u, d, a.range, 18, { w: a.width, o: { dmg: 90 * p, stun: .7, kb: 1.6, ab, big: 1 }, dust: 1 }); },
-        () => { const D = Math.max(2, hyp(x - u.x, z - u.z)); F('mark', { x, z, r: a.radius, t: .9, foe: 1 }); u.st.inv = .75; u.st.huge = 1.15; this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .9, { h: 10, end: () => { F('belly', { x: u.x, z: u.z, r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 215 * p, stun: 1.4, ab, big: 1 }); } }); }],
+        () => { const D = Math.max(2, hyp(x - u.x, z - u.z)); F('mark', { x, z, r: a.radius, t: .9, foe: 1 }); u.st.inv = .75; u.st.huge = 1.15; this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .9, { h: 10, end: () => { F('belly', { x: u.x, z: u.z, r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 215 * p, stun: 1.25, ab, big: 1 }); } }); }],
       dragon: [
         () => this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 28, cover: 1, range: a.range, r: a.width / 2, look: 'lance', pierce: 1, o: { dmg: 122 * p, slow: .4, slowT: 1.6, ab, big: 1 } }),
         () => this.zone({ src: u, team: u.team, x, z, look: 'rain', r: a.radius, dur: 2.4, tick: .4, o: { dmg: 37 * p, slow: .25, slowT: .6, ab }, aidR: a.aid.r, aid: e => this.aid(u, e, 'heal', (e === u ? 22 : 32) * p, 1) }),
@@ -508,7 +508,7 @@ class Sim {
         () => { F('charge'); this.dash(u, d, a.range, 19, { w: a.width, o: { dmg: 90 * p, air: .7, kb: 1, ab, big: 1 }, fire: 1 }); },
         () => { F('mark', { x, z, r: a.radius, t: .55, foe: 1 }); this.after(.55, () => { F('volcano', { x, z, r: a.radius }); this.circle(u, x, z, a.radius, { dmg: 165 * p, air: .7, ab, big: 1, look: 'fire' }); this.zone({ src: u, team: u.team, x, z, look: 'fire', r: a.radius, dur: 4, tick: .5, o: { dmg: 24 * p, slow: .2, slowT: .6, ab, look: 'fire' } }); }); }],
       bone: [
-        () => { const n = Math.min(5, 1 + Math.floor((u.res + .01) / 20)); u.res -= (n - 1) * 20; F('bouquet', { x, z, r: a.radius, k: n }); this.circle(u, x, z, a.radius, { dmg: 58 * p, slow: .3, slowT: 1.2, ab, big: 1, look: 'bone' }); this.raise(u, x, z, n); },
+        () => { const n = Math.min(5, 1 + Math.floor((u.res + .01) / 20)); u.res -= (n - 1) * 20; F('bouquet', { x, z, r: a.radius, k: n }); this.circle(u, x, z, a.radius, { dmg: 64 * p, slow: .3, slowT: 1.2, ab, big: 1, look: 'bone' }); this.raise(u, x, z, n); },
         () => { const T = this.bestTarget(u, a.range, d, 1.2); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 15, cover: 1, range: a.range + 5, r: .7, look: 'skull', home: T && T.kind !== 'tower' && T.kind !== 'core' ? T : null, turn: 9, o: { dmg: 116 * p, heal: .5, weak: 3, ab, big: 1 } }); },
         () => { F('disguise'); this.unit({ kind: 'pet', hid: 'bone', D: u.D, owner: u, team: u.team, lvl: u.lvl, life: 3.5, decoy: 1, x: u.x, z: u.z, dir: u.dir, hp: u.max * .3, max: u.max * .3, spd: 0, r: .5, atk: 0, res: 0, boons: [] }); u.st.guise = 5; u.st.inv = .35; this.haste(u, .28, 5); this.emit('fx', { n: 'mask', u: u.id, x: u.x, z: u.z, d, team: u.team }); },
         () => { F('cage', { x, z, r: a.radius }); this.after(.35, () => { this.circle(u, x, z, a.radius, { dmg: 95 * p, root: 1.5, ab, big: 1 }); this.zone({ src: u, team: u.team, x, z, look: 'cage', r: a.radius, dur: 1.8, tick: .4, o: { dmg: 38 * p, ab, slow: .3, slowT: .6 } }); }); }],
@@ -831,7 +831,7 @@ class Sim {
       const a = u.D.ab[i]; if (this.canCast(u, i) || i < 2 && u.hid === 'tang' && u.res - a.cost < 40 && this.friends(u, 12, e => e.hp < e.max * .6).length || !open && i < 3 && a.aim === 'line' || a.ai === 'gap' && a.aim === 'dash' && !clearLine(u.x, u.z, T.x, T.z, .3)) continue; let ok = false;
       switch (a.ai) {
         case 'dmg': ok = d < a.range * .92; break; case 'zone': ok = d < a.range + 1; break; case 'near': ok = d < (a.reach || a.radius * .95); break; case 'pull': ok = d < a.radius && d > 1; break; case 'summon': ok = d < 8; break; case 'raise': ok = d < a.range + 1 && (u.res >= 58 || T.hp < T.max * .4); break; case 'ward': ok = d < 7 && (u.hp < u.max * .92 || H.length > 1); break; case 'wall': ok = d < 8 && d > 1.5; break;
-        case 'gap': ok = safe && (d > u.D.range + 1 || u.D.res === 'spirit' && u.res > 60) && d < a.range + 2; break; case 'flee': ok = d < 3.6 && u.hp < u.max * .7; if (a.hops && u.hp > u.max * .4 && (u.hopN > 0 ? d < 7 : safe && d < 6)) { const n = Math.atan2(T.x - u.x, T.z - u.z) + (d > 3 ? 0 : (u.id + this.n & 1 ? 1 : -1) * 1.9), q = { x: u.x + Math.sin(n) * a.range, z: u.z + Math.cos(n) * a.range }; if (walkDist(q.x, q.z) < 0) { c.ax = Math.sin(n); c.az = Math.cos(n); c.ad = a.range; c.cast = i; return; } } break; case 'heal': ok = u.hp < u.max * .55; break;
+        case 'gap': ok = safe && (d > u.D.range + 1 || u.D.res === 'spirit' && u.res > 60 || a.hit && T.kind === 'hero' && u.res > 45) && d < a.range + 2; break; // hit = it lands a blow worth using up close too, not only to catch up case 'flee': ok = d < 3.6 && u.hp < u.max * .7; if (a.hops && u.hp > u.max * .4 && (u.hopN > 0 ? d < 7 : safe && d < 6)) { const n = Math.atan2(T.x - u.x, T.z - u.z) + (d > 3 ? 0 : (u.id + this.n & 1 ? 1 : -1) * 1.9), q = { x: u.x + Math.sin(n) * a.range, z: u.z + Math.cos(n) * a.range }; if (walkDist(q.x, q.z) < 0) { c.ax = Math.sin(n); c.az = Math.cos(n); c.ad = a.range; c.cast = i; return; } } break; case 'heal': ok = u.hp < u.max * .55; break;
         case 'ultself': ok = d < 7 && T.hp > T.max * .25; break; case 'ultnear': ok = d < (a.reach || 6) && T.hp > T.max * .15; break; case 'ultline': ok = d < 10 && (H.length > 1 || T.hp < T.max * .75); break; case 'ultspot': ok = d < a.range && (H.length > 1 || T.hp < T.max * .75); break;
       }
       if (ok) { aimAt(T, a.aim === 'line' ? 24 : a.aim === 'spot' ? 18 : 0); if (a.ai === 'flee') { c.ax *= -1; c.az *= -1; c.ad = a.range; } if (a.wall) c.ad = Math.max(2, d * .6); c.cast = i; return; }
