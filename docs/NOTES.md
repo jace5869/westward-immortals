@@ -29,7 +29,7 @@ Start with `AGENTS.md`. This file is the detail behind it.
 ## Tests
 - `node test/test-round-1-fixes.js` must keep giving: misses 0, pillar kill credited to 1 team 1, spirit 0.0, siege 12.98 / 13.00.
 - `node test/test-win-rates.js 24` (casual bot, one arena; `MP=<arena id>`), `node test/test-match-length.js 16`.
-- `node tools/winrate-all-arenas-3v3.js 1` (0 easy, 1 normal, 2 hard) and `node tools/winrate-all-arenas-duel-and-length.js duel` or `len`. Baseline: 3v3 Easy 160, Normal 129, Hard 80 of 160; duel Normal 116, Hard 64 of 160.
+- `node tools/winrate-all-arenas-3v3.js 1` (0 easy, 1 normal, 2 hard) and `node tools/winrate-all-arenas-duel-and-length.js duel` or `len`. Those numbers are from before the tuning pass of 29 Dec; `node tools/tune.js curve 2 all` is the measure now, and its table is in `docs/SUPPORT.md` (casual player: 3v3 99, 68, 29; duel 99, 67, 30).
 - `tools/smoke.sh` opens the game offline: expect all 8 `packs` true, music true, and no `[err]` line. Picture: `shots/smoke.jpg`.
 - `tools/shoot.sh <scene.js> '<json>'` rebuilds and photographs the game with a stepped clock. Ready scenes: `tools/scene-ultimates.js`, `scene-attacks.js`, `scene-title-and-arenas.js`, `scene-triangles.js`. Write your own in `tools/`. Look at the pictures with the Read tool before you claim anything about looks.
 - Without a graphics card a picture takes 1 to 3 seconds a frame, so take few, and judge speed by comparing two versions, not by the clock.
@@ -74,3 +74,8 @@ Start with `AGENTS.md`. This file is the detail behind it.
 - **Speed**: `src/keep.js` keeps one material per shader program so nothing is compiled twice, and plays each hero's abilities once behind the loading screen. Compare before and after with `tools/budget.js` and `tools/compiles.js`.
 - **Light heroes**: after changing a hero's GLB, run `node tools/lighter/make.mjs` (needs `meshoptimizer`) and commit both files.
 - **Whole matches**: `tools/play-through.js` plays every arena to the end and prints errors.
+
+## The sky's soft light has always read zero (found 26 Dec 2026)
+`World.ambient()` (src/kit/d-sky.js) measures the sky with a flat camera, and the lens window in src/view.js throws that picture away because it lies "at the lens".
+So `AMBP`/`AMBN` are zero in every arena, on every device, and all ten arenas were tuned that way. Giving its material `defines = { WI_SOLID: '' }` would fix the
+measurement and brighten every shadow in the game: do it only together with a fresh look at each arena's light.

@@ -15,6 +15,7 @@ Read [AGENTS.md](AGENTS.md) first. It is written for AI helpers (Codex reads it 
 ## What is in here
 - `src/` the game, `assets/` hero models and music, `score/` the scripts that compose the music
 - `test/` checks of the rules, `tools/` scripts that photograph the game and measure speed and balance
+- `godot/` the same game as an Android app, made in Godot from what the web game exports ([how](godot/README.md)). `android/` is the older app that shows the web game
 - `docs/` how to make arenas, bosses and ultimates
 
 ## Made with

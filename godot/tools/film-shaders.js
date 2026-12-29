@@ -1,0 +1,9 @@
+/* Translates the materials of every recorded film into Godot shaders: node godot/tools/film-shaders.js
+   godot/import/film_*.json (from export-fx-films.js) -> shaders/film/<hash>.gdshader, and says in import/films.json which film uses which */
+const { gl2gd } = require('./gl2gd.js'), crypto = require('crypto'), fs = require('fs'), path = require('path'), D = path.join(__dirname, '../import'), SD = path.join(__dirname, '../shaders/film');
+fs.mkdirSync(SD, { recursive: true }); const used = new Set(), out = {}; let bad = 0;
+for (const f of fs.readdirSync(D)) { const m = /^film_(.*)\.json$/.exec(f); if (!m) continue; const J = JSON.parse(fs.readFileSync(path.join(D, f)));
+  out[m[1]] = J.mats.map(q => { if (q.floor) return { floor: 1 }; try { const has = k => q.tex[k] >= 0, g = gl2gd({ ...q, film: 1, from: 'the web game', srgb: Object.keys(q.tex).filter(k => has(k) && J.tex[q.tex[k]].srgb), rep: Object.keys(q.tex).filter(k => has(k) && J.tex[q.tex[k]].rep) }), code = g.code.replace(/s1_g\.w\/-m\.z/, 'VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1])*0.5/-m.z').replace(/^\/\/ made by.*$/m, '// made by godot/tools/film-shaders.js from src/fx*.js and src/ults: do not edit here'), h = crypto.createHash('md5').update(code).digest('hex').slice(0, 10);
+      if (!used.has(h)) { used.add(h); const p = `${SD}/${h}.gdshader`; if (!fs.existsSync(p)) fs.writeFileSync(p, code); } return { shader: h, pack: g.pack, ins: g.ins, uni: g.uni, u: q.u, tex: q.tex, tr: q.tr, side: q.side, ck: q.ck, rig: q.rig }; } catch (e) { bad++; console.log(m[1], q.ck, e.message); return null; } }); }
+for (const f of fs.readdirSync(SD)) if (!used.has(f.split('.')[0])) fs.unlinkSync(path.join(SD, f));
+fs.writeFileSync(path.join(D, 'films.json'), JSON.stringify(out)); console.log(Object.keys(out).length, 'films,', used.size, 'shaders,', bad, 'not translated');

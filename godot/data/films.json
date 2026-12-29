@@ -1,0 +1,149 @@
+{
+ "all": [
+  "webcut",
+  "launch",
+  "blaze",
+  "recharge",
+  "proj_orb",
+  "proj_orb1",
+  "proj_tower",
+  "proj_tower1",
+  "saved",
+  "lastwalk"
+ ],
+ "alt": {
+  "wukong": [
+   "whirlstaff",
+   "onehair",
+   "thief",
+   "stolen",
+   "stamp_0",
+   "stamp_1",
+   "stamp_2"
+  ],
+  "tang": [
+   "palm_great",
+   "footsteps",
+   "bellroof",
+   "roofend",
+   "zone_belltower",
+   "belltoll"
+  ],
+  "sha": [
+   "mouths",
+   "poolburst",
+   "banks",
+   "spout",
+   "spoutfall",
+   "zone_whirlpool",
+   "proj_mouth"
+  ],
+  "bajie": [
+   "rakespin",
+   "pigdrop",
+   "downhill"
+  ],
+  "dragon": [
+   "hail",
+   "owncloud",
+   "sink",
+   "surface",
+   "fourseas",
+   "icespear",
+   "zone_rain",
+   "zone_puddle",
+   "proj_hail"
+  ],
+  "fan": [
+   "comehere",
+   "lastword",
+   "gustdown",
+   "bigstorm",
+   "stormend",
+   "zone_twist"
+  ],
+  "bull": [
+   "threedoors",
+   "anger",
+   "throwdown",
+   "whitebull",
+   "zone_embers"
+  ],
+  "bone": [
+   "ribs",
+   "funeral",
+   "graves",
+   "zone_bonestorm",
+   "proj_soul"
+  ]
+ },
+ "wukong": [
+  "ult_wukong",
+  "hair",
+  "slam",
+  "pillar",
+  "stone"
+ ],
+ "tang": [
+  "ult_tang",
+  "vajra",
+  "wheel",
+  "bell",
+  "palm",
+  "toll",
+  "proj_peal"
+ ],
+ "sha": [
+  "ult_sha",
+  "river",
+  "wards",
+  "skullblock",
+  "pitend",
+  "zone_stream",
+  "zone_sand",
+  "proj_skull"
+ ],
+ "bajie": [
+  "ult_bajie",
+  "rake",
+  "feast",
+  "charge"
+ ],
+ "dragon": [
+  "ult_dragon",
+  "steed",
+  "splash",
+  "zone_rain",
+  "proj_water",
+  "proj_water1",
+  "proj_lance"
+ ],
+ "fan": [
+  "ult_fan",
+  "gust",
+  "leaf",
+  "windwall",
+  "windwall_1",
+  "sentback",
+  "proj_gale",
+  "proj_wind"
+ ],
+ "bull": [
+  "ult_bull",
+  "fissure",
+  "roar",
+  "wallslam",
+  "zone_fire"
+ ],
+ "bone": [
+  "ult_bone",
+  "bouquet",
+  "mask",
+  "disguise",
+  "bonepick",
+  "claws",
+  "zone_cage",
+  "proj_bone",
+  "proj_soul"
+ ]
+}
