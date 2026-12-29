@@ -5,6 +5,7 @@ The whole game as an Android app: ten arenas and their bosses, eight heroes with
 | What | Comes from | Tool | Ends up in |
 |---|---|---|---|
 | Match rules | `src/sim.js`, `arts.js`, `support` | `node godot/tools/js2gd.js` | `game/rules.gd` (do not edit) |
+| Hero and ability numbers and texts for the menus | `src/sim.js`, `arts.js` | `node godot/tools/sync-numbers.js` (or the exporter of outfits below, which writes them too) | `heroes` and `alts` in `data/gear.json` |
 | Arenas, their shadows and light, the things in them | the running web game | `tools/export-arena.js`, `build_arena.gd` | `arenas/` |
 | Materials only one arena or boss has (water, lava, ice, silk) | the running web game | `tools/gl2gd.js` translates them | `shaders/arena/` |
 | Fighters, bosses and every movement | the running web game | `tools/export-rigs.js` (`"boss":"flame"` for a boss), `build_rigs.gd` | `models/*.res` |

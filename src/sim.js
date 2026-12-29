@@ -136,12 +136,13 @@ const TUNE = {
      ally = your CPU team-mates' damage, wall = how fast enemy guardians fall early on (keeps easy
      wins from ending in two minutes). */
   diff: [ // easy, normal, hard
-    { think: .65, err: .45, dmg: .68, hp: .86, dodge: .05, cast: .3, toYou: .68, focus: 6, ally: .88, wall: [.34, .13], wallT: 205 }, // wallT = when the guardians' early resistance starts to fade
-    { think: .46, err: .28, dmg: .855, hp: .975, dodge: .16, cast: .5, toYou: .885, focus: 3, ally: .92, wall: [.62, .36],
-      team: { think: .36, cast: .6, dmg: .88, hp: .985, toYou: .9, ally: .89, wall: [.62, .48] } }, // team games had no resistance at all
-    { think: .3, err: .18, dmg: .86, hp: .965, dodge: .32, cast: .7, toYou: .87, focus: 1, ally: .92, wall: [.9, .8],
-      team: { dmg: .9, hp: 1.005, toYou: .885, ally: .92 } }],
-  duel: { wukong: .87, tang: .88, sha: .88, bajie: .98, dragon: 1.3, fan: 1.2, bull: 1.11, bone: 1.22 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
+    { think: .65, err: .45, dmg: .7, hp: .86, dodge: .05, cast: .34, toYou: .76, focus: 6, ally: .88, wall: [.34, .13], wallT: 205, // wallT = when the guardians' early resistance starts to fade
+      team: { think: .5, err: .37, dmg: .78, hp: .92, dodge: .1, cast: .45, toYou: .79, focus: 4 } }, // with two friends beside you the easy foe was no match at all: a beginner never died
+    { think: .46, err: .28, dmg: .862, hp: .975, dodge: .16, cast: .5, toYou: .888, focus: 3, ally: .92, wall: [.62, .36],
+      team: { think: .36, cast: .6, dmg: .87, hp: .985, toYou: .89, ally: .89, wall: [.62, .48] } }, // team games had no resistance at all
+    { think: .3, err: .18, dmg: .915, hp: .99, dodge: .32, cast: .7, toYou: .92, focus: 1, ally: .92, wall: [.9, .8],
+      team: { dmg: .935, hp: 1.02, toYou: .915, ally: .905 } }], // hard has to be a step up for a good player too
+  duel: { wukong: .88, tang: .73, sha: 1.1, bajie: 1.08, dragon: .98, fan: 1.16, bull: 1.04, bone: 1.12 }, // health in duels: more for the fragile casters, who have nobody to stand in front of them, and less for the monks, who heal as they fight
   allySkill: { think: .28, err: .15, dodge: .4, cast: .8 },
   /* helping friends. tire = how much less the last of many heals is worth, full = share of their health in recent heals that counts as many, calm = how fast that wears off a second,
      late = what all help is worth at the end, fading from the surge on; guard = the share of a blow Bajie takes for a friend below guardAt health; weak = damage lost to a curse, wilt = healing lost to it */
@@ -184,7 +185,7 @@ const TROPHIES = {
    by hitting things and spend it freely on short cooldowns. */
 const HEROES = {
   wukong: {
-    name: 'Sun Wukong', zh: '孫悟空', title: 'The Monkey King', role: 'Fighter', help: 'You make space. Your staff shoves foes off your friends, and your clones draw the blows.', res: 'qi', hp: 880, hpL: 74, atk: 60, atkL: 6, spd: 6.7, as: .52, range: 3.1, arc: 1.15, lunge: 1.4, col: '#ffc53d', dr: .1,
+    name: 'Sun Wukong', zh: '孫悟空', title: 'The Monkey King', role: 'Fighter', help: 'You make space. Your staff shoves foes off your friends, and your clones draw the blows.', res: 'qi', hp: 860, hpL: 72, atk: 54, atkL: 5.4, spd: 6.7, as: .52, range: 3.1, arc: 1.15, lunge: 1.4, col: '#ffc53d', dr: .1,
     passive: ['Stone-Born', 'Dropping below 30% health hardens you, granting a shield. Once every 35s.'],
     ab: [
       { n: 'Sea-Splitter', d: 'Tell the staff to grow. It shoots out the length of the lane and shoves whatever it meets.', cd: 6, cost: 22, wind: .16, dur: .5, aim: 'line', range: 12, width: 1.5, ai: 'dmg' },
@@ -193,7 +194,7 @@ const HEROES = {
       { n: 'The Pillar That Pinned the Sea', d: 'Grow into a giant for 7 seconds and bring down the staff that once held the ocean floor. It crushes the whole lane.', cd: 46, cost: 0, wind: .3, dur: 1.15, aim: 'line', range: 22, width: 4.6, ai: 'ultline' }],
   },
   tang: {
-    name: 'Tang Sanzang', zh: '唐三藏', title: 'The Golden Cicada', role: 'Healer', sup: 1, help: 'Stay near your friends. Your aura heals them, and your bell heals everyone it passes.', res: 'spirit', hp: 745, hpL: 59, atk: 36, atkL: 3.9, spd: 6.5, as: .36, range: 2.9, arc: 1.2, lunge: 4.2, col: '#ffd873',
+    name: 'Tang Sanzang', zh: '唐三藏', title: 'The Golden Cicada', role: 'Healer', sup: 1, help: 'Stay near your friends. Your aura heals them, and your bell heals everyone it passes.', res: 'spirit', hp: 825, hpL: 63, atk: 36, atkL: 3.9, spd: 6.5, as: .36, range: 2.9, arc: 1.2, lunge: 4.2, col: '#ffd873',
     passive: ['Cicada\u2019s Grace', 'You and friends near you steadily regain health.'],
     ab: [
       { n: 'Sandals of Thunder', d: 'Dash straight through your enemies, striking each one. Very short recharge.', cd: 2.6, cost: 20, wind: 0, dur: .3, aim: 'dash', range: 7.5, width: 1.7, ai: 'gap' },
@@ -202,7 +203,7 @@ const HEROES = {
       { n: 'Nine Tolls for the Wicked', d: 'A temple bell the size of a hall drops from the sky. Your shadows strike it eight times, and Buddha\u2019s palm breaks it on the ninth. You cannot be harmed.', cd: 44, cost: 0, wind: .2, dur: 1.9, aim: 'spot', range: 9, radius: 6, ai: 'ultspot' }],
   },
   sha: {
-    name: 'Sha Wujing', zh: '沙悟淨', title: 'Friar of the Flowing Sands', role: 'Protector', sup: 1, help: 'Stand between your friends and the foe. The harder you are hit, the more you can do, and your river decides where the fight happens.', res: 'tide', hp: 780, hpL: 61, atk: 41, atkL: 4.1, spd: 6.2, as: .64, range: 3.7, arc: 1.45, lunge: 1.8, col: '#3f9bff',
+    name: 'Sha Wujing', zh: '沙悟淨', title: 'Friar of the Flowing Sands', role: 'Protector', sup: 1, help: 'Stand between your friends and the foe. The harder you are hit, the more you can do, and your river decides where the fight happens.', res: 'tide', hp: 765, hpL: 60, atk: 40, atkL: 4, spd: 6.2, as: .64, range: 3.7, arc: 1.45, lunge: 1.8, col: '#3f9bff',
     passive: ['General of the Broken Cup', 'Blows on you and on friends near you raise your Tide. The higher it stands, the less you are hurt, up to 25%.'],
     ab: [
       { n: 'The Nine Who Came Before', d: 'Nine skulls leave your necklace to guard you and the friend who needs it most. Each one takes a blow for you and bites whoever struck it.', cd: 12, cost: 36, wind: .05, dur: .4, aim: 'self', range: 9, radius: 9, ai: 'ward', aid: { k: 'shield', r: 0 } },
@@ -220,7 +221,7 @@ const HEROES = {
       { n: 'Heaven Drops a Pig', d: 'Leap out of sight, swell to the size of a hill, and land belly-first. Long stun.', cd: 45, cost: 0, wind: .1, dur: 1.1, aim: 'spot', range: 12, radius: 5.6, ai: 'ultspot' }],
   },
   dragon: {
-    name: 'Bai Longma', zh: '白龍馬', title: 'White Dragon Prince', role: 'Healing mage', sup: 1, help: 'Let it rain where your friends are fighting. It heals them while it hurts the foe.', res: 'qi', hp: 775, hpL: 60, atk: 47, atkL: 4.7, spd: 6.4, as: .62, range: 9.5, col: '#8fe6ff', shot: 'water',
+    name: 'Bai Longma', zh: '白龍馬', title: 'White Dragon Prince', role: 'Healing mage', sup: 1, help: 'Let it rain where your friends are fighting. It heals them while it hurts the foe.', res: 'qi', hp: 870, hpL: 66, atk: 53, atkL: 5.3, spd: 6.4, as: .62, range: 9.5, col: '#8fe6ff', shot: 'water',
     passive: ['Third Prince\u2019s Temper', 'Every third attack splashes nearby foes and chills them, slowing them down.'],
     ab: [
       { n: 'Winter\u2019s Antler', d: 'Hurl a piercing antler of ice that slows everything it passes through.', cd: 5, cost: 20, wind: .16, dur: .42, aim: 'line', range: 15, width: 1.3, ai: 'dmg' },
@@ -233,7 +234,7 @@ const HEROES = {
     passive: ['Wind at Her Heels', 'Striking never slows you down. Moving builds Gale, and with a full Gale your next blow flies on down the lane.'],
     ab: [
       { n: 'Begone, Monkey', d: 'One beat of the fan throws back everyone in front of you, and whoever hits a wall is stunned. Your friends get the wind at their backs.', cd: 7, cost: 22, wind: .16, dur: .45, aim: 'cone', range: 8, angle: .6, ai: 'dmg', aid: { k: 'haste', r: 9 } },
-      { n: 'A Wife\u2019s Opinion', d: 'Raise a wall of wind. It throws enemy shots back where they came from, shoves foes away, and hurries friends who step through.', cd: 10, cost: 28, wind: .14, dur: .5, aim: 'spot', range: 7, radius: 3.8, wall: 1, ai: 'wall', aid: { k: 'haste', r: 0 } },
+      { n: 'A Wife\u2019s Opinion', d: 'Raise a wall of wind. It throws enemy shots back where they came from, shoves foes away, and hurries friends who step through.', cd: 9, cost: 28, wind: .14, dur: .5, aim: 'spot', range: 7, radius: 3.8, wall: 1, ai: 'wall', aid: { k: 'haste', r: 0 } },
       { n: 'Leaf Under the Tongue', d: 'Ride a leaf in any direction, up to three times in a row, cutting whoever you pass. Nothing can touch you in the air.', cd: 10, cost: 20, wind: 0, dur: .3, aim: 'dash', range: 4.8, width: 1.8, hops: 3, ai: 'flee' },
       { n: 'Forty-Nine Beats of the Fan', d: 'The true fan opens, taller than a temple. Each beat blows foes further down the lane.', cd: 46, cost: 0, wind: .4, dur: .9, aim: 'cone', range: 16, angle: .62, ai: 'ultline' }],
   },
@@ -312,7 +313,7 @@ class Sim {
   }
   restat(u) { const D = u.D, m = (D.hp + D.hpL * (u.lvl - 1)) * u.maxB, f = u.max ? u.hp / u.max : 1; u.max = m; u.hp = clamp(f, 0, 1) * m; u.spd = D.spd * u.spdB; }
   pow(u) { return u.owner ? this.pow(u.owner) * .5 : u.D ? (1 + .085 * (u.lvl - 1)) * u.powB * u.dmgMul * (u.st.peach ? 1.2 : 1) : 1; }
-  atkd(u) { return (u.D.atk + u.D.atkL * (u.lvl - 1)) * u.atkB * u.dmgMul * (u.st.peach ? 1.2 : 1) * (u.st.giant ? 1.4 : 1); }
+  atkd(u) { return (u.D.atk + u.D.atkL * (u.lvl - 1)) * u.atkB * u.dmgMul * (u.st.peach ? 1.2 : 1) * (u.st.giant ? 1.3 : 1); }
 
   /* ---------- queries and damage ---------- */
   foes(u, f) { return this.units.filter(e => !e.dead && e.team !== u.team && !e.sleep && (!f || f(e))); }
@@ -435,7 +436,7 @@ class Sim {
     let T = (c.tid && this.units.find(e => e.id === c.tid && !e.dead && dist(u, e) - e.r < range + (D.lunge || 0) + .5)) || this.bestTarget(u, range + (D.lunge || 0), c.free ? null : aim, 1.1);
     const dir = T ? Math.atan2(T.x - u.x, T.z - u.z) : aim; u.dir = dir; u.actT = this.t;
     const step = u.combo % 3; u.combo++; u.comboT = 1.6; const fin = step === 2;
-    let spd = 1 + u.asB + (u.st.rage > 0 ? .4 : 0); if (u.hid === 'bull') spd *= 1 + .45 * (1 - u.hp / u.max); const per = D.as / spd * (fin && melee ? 1.35 : 1); u.atkCd = per; u.act = { n: 'atk' + step, t: 0, d: Math.max(.26, per * 1.05) }; u.atkSlow = D.glide ? 0 : per * .7; if (D.drain) { if (T) this.drain(u, T, per, range, fin); else u.atkCd = .15; return; }
+    let spd = 1 + u.asB + (u.st.rage > 0 ? .34 : 0); if (u.hid === 'bull') spd *= 1 + .45 * (1 - u.hp / u.max); const per = D.as / spd * (fin && melee ? 1.35 : 1); u.atkCd = per; u.act = { n: 'atk' + step, t: 0, d: Math.max(.26, per * 1.05) }; u.atkSlow = D.glide ? 0 : per * .7; if (D.drain) { if (T) this.drain(u, T, per, range, fin); else u.atkCd = .15; return; }
     if (melee) {
       let land = per * .32; if (T && D.lunge) { const gap = dist(u, T) - T.r - D.range * .62; if (gap > .3) { const go = Math.min(gap, D.lunge + .6); this.dash(u, dir, go, 20); land = Math.max(land, go / 20 + .02); } } // never punch before arriving
       this.after(land, () => {
@@ -453,7 +454,7 @@ class Sim {
     } else this.after(per * .3, () => {
       if (u.dead || u.st.stun > 0) return; const o = { dmg: this.atkd(u), look: D.shot };
       if (u.burn) { o.burn = 9 * u.burn * this.pow(u); o.burnT = 2.5; }
-      this.proj({ src: u, team: u.team, x: u.x + Math.sin(u.dir) * .7, z: u.z + Math.cos(u.dir) * .7, dir: u.dir, spd: 24, range: range + 2.5, look: D.shot, home: T, r: .35, o, cover: 1, splash: u.hid === 'dragon' && fin ? 2.4 : 0, basic: true });
+      this.proj({ src: u, team: u.team, x: u.x + Math.sin(u.dir) * .7, z: u.z + Math.cos(u.dir) * .7, dir: u.dir, spd: 24, range: range + 2.5, look: D.shot, home: T, r: .35, o, cover: 1, splash: u.hid === 'dragon' && fin ? 3 : 0, basic: true });
       this.emit('shoot', { u: u.id, look: D.shot }); if (fin && u.set3 === 'beast') this.after(.1, () => { if (!u.dead) { this.proj({ src: u, team: u.team, x: u.x + Math.sin(u.dir) * .7, z: u.z + Math.cos(u.dir) * .7, dir: u.dir, spd: 24, range: range + 2.5, look: D.shot, home: T, r: .35, o: { dmg: this.atkd(u) * .85, look: D.shot }, cover: 1, basic: true }); this.emit('shoot', { u: u.id, look: D.shot }); } });
     });
   }
@@ -471,14 +472,14 @@ class Sim {
     pushIn(c, 0); if (a.alt) return this.fireAlt(u, i, c); const { x, z } = c;
     const AB = {
       wukong: [
-        () => { F('pillar', { len: a.range }); this.line(u, d, a.range, a.width, { dmg: 105 * p, kb: 2.6, kd: d, ab, big: 1 }); },
-        () => { F('hair'); for (let k = -1; k < 2; k++) { const s = d + k * 1.5; this.unit({ kind: 'pet', hid: 'wukong', D: u.D, owner: u, team: u.team, lvl: u.lvl, life: 7, x: u.x + Math.sin(s) * 1.8, z: u.z + Math.cos(s) * 1.8, dir: d, hp: u.max * .22, max: u.max * .22, spd: 7.4, r: .5, atk: this.atkd(u) * .34, res: 0, boons: [] }); } },
-        () => { const D = Math.max(2, hyp(x - u.x, z - u.z)); this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .55, { h: 4.2, inv: false, cloud: 1, end: () => { F('slam', { x: u.x, z: u.z, r: a.radius, c: '#ffd76a' }); this.circle(u, u.x, u.z, a.radius, { dmg: 95 * p, slow: .4, slowT: 1.6, ab, big: 1 }); } }); },
-        () => { F('giant'); u.st.giant = 7; this.shield(u, u.max * .32, 7); this.circle(u, u.x, u.z, 4, { dmg: 40 * p, kb: 1.2, ab }); const o = { x: u.x, z: u.z, team: u.team, owner: u, D: u.D, r: 0 }; F('seapillar', { len: a.range, w: a.width }); this.after(.62, () => { this.line(o, d, a.range, a.width, { dmg: 150 * p, air: .7, ab, big: 1, look: 'wukong' }); }); }],
+        () => { F('pillar', { len: a.range }); this.line(u, d, a.range, a.width, { dmg: 120 * p, kb: 2.6, kd: d, ab, big: 1 }); },
+        () => { F('hair'); for (let k = -1; k < 2; k++) { const s = d + k * 1.5; this.unit({ kind: 'pet', hid: 'wukong', D: u.D, owner: u, team: u.team, lvl: u.lvl, life: 7, x: u.x + Math.sin(s) * 1.8, z: u.z + Math.cos(s) * 1.8, dir: d, hp: u.max * .25, max: u.max * .25, spd: 7.4, r: .5, atk: this.atkd(u) * .4, res: 0, boons: [] }); } },
+        () => { const D = Math.max(2, hyp(x - u.x, z - u.z)); this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .55, { h: 4.2, inv: false, cloud: 1, end: () => { F('slam', { x: u.x, z: u.z, r: a.radius, c: '#ffd76a' }); this.circle(u, u.x, u.z, a.radius, { dmg: 115 * p, slow: .4, slowT: 1.6, ab, big: 1 }); } }); },
+        () => { F('giant'); u.st.giant = 7; this.shield(u, u.max * .32, 7); this.circle(u, u.x, u.z, 4, { dmg: 50 * p, kb: 1.2, ab }); const o = { x: u.x, z: u.z, team: u.team, owner: u, D: u.D, r: 0 }; F('seapillar', { len: a.range, w: a.width }); this.after(.62, () => { this.line(o, d, a.range, a.width, { dmg: 200 * p, air: .7, ab, big: 1, look: 'wukong' }); }); }],
       tang: [
         () => { F('vajra'); this.dash(u, d, a.range, 34, { w: a.width, o: { dmg: 56 * p, ab, look: 'tang' }, ghost: 1 }); },
         () => { F('wheel', { r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 40 * p, pull: 1, slow: .5, slowT: .8, ab }); const X = u.x + Math.sin(d) * 1.1, Z = u.z + Math.cos(d) * 1.1; F('palm', { x: X, z: Z, r: 4.3 }); this.after(.4, () => { this.circle(u, X, Z, 4.3, { dmg: 70 * p, stun: .3, ab, big: 1, look: 'tang' }); }); },
-        () => { F('bell'); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 17, cover: 1, range: a.range, r: a.width / 2, look: 'peal', pierce: 1, o: { dmg: 90 * p, kb: .8, kd: d, ab, big: 1 }, aidR: a.aid.r, aid: e => { this.aid(u, e, 'cleanse', 0, 2); this.aid(u, e, 'heal', 75 * p, 2); } }); },
+        () => { F('bell'); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 17, cover: 1, range: a.range, r: a.width / 2, look: 'peal', pierce: 1, o: { dmg: 90 * p, kb: .8, kd: d, ab, big: 1 }, aidR: a.aid.r, aid: e => { this.aid(u, e, 'cleanse', 0, 2); this.aid(u, e, 'heal', 88 * p, 2); } }); },
         () => { u.st.inv = 2.35; u.st.hide = 2.3; F('mark', { x, z, r: a.radius, t: .42, foe: 1 }); F('greatbell', { x, z, r: a.radius }); const live = () => !this.over; this.after(.42, () => { this.circle(u, x, z, a.radius, { dmg: 70 * p, stun: .7, ab, big: 1, look: 'tang' }); });
           this.after(1.62, () => live() && F('palm', { x, z, r: a.radius + 1.5, great: 1 })); for (let k = 0; k < 9; k++) this.after(.62 + k * .18 - (k === 8 ? .02 : 0), () => { if (!live()) return; const s = d + k * 2.4, last = k === 8; u.x = x + Math.sin(s) * 2.9; u.z = z + Math.cos(s) * 2.9; pushIn(u, .5); u.dir = s + Math.PI; F('toll', { x, z, sx: u.x, sz: u.z, d: u.dir, k, r: a.radius }); this.circle(u, x, z, a.radius + (last ? 1.5 : 0), last ? { dmg: 120 * p, kb: 3, air: .5, ab, big: 1, look: 'tang' } : { dmg: 27 * p, slow: .45, slowT: .4, ab, look: 'tang' }); }); }],
       sha: [
@@ -492,15 +493,15 @@ class Sim {
         () => { F('charge'); this.dash(u, d, a.range, 18, { w: a.width, o: { dmg: 90 * p, stun: .7, kb: 1.6, ab, big: 1 }, dust: 1 }); },
         () => { const D = Math.max(2, hyp(x - u.x, z - u.z)); F('mark', { x, z, r: a.radius, t: .9, foe: 1 }); u.st.inv = .75; u.st.huge = 1.15; this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / .9, { h: 10, end: () => { F('belly', { x: u.x, z: u.z, r: a.radius }); this.circle(u, u.x, u.z, a.radius, { dmg: 215 * p, stun: 1.4, ab, big: 1 }); } }); }],
       dragon: [
-        () => this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 28, cover: 1, range: a.range, r: a.width / 2, look: 'lance', pierce: 1, o: { dmg: 106 * p, slow: .4, slowT: 1.6, ab, big: 1 } }),
-        () => this.zone({ src: u, team: u.team, x, z, look: 'rain', r: a.radius, dur: 2.4, tick: .4, o: { dmg: 34 * p, slow: .25, slowT: .6, ab }, aidR: a.aid.r, aid: e => this.aid(u, e, 'heal', (e === u ? 14 : 22) * p, 1) }),
-        () => { F('steed'); this.haste(u, .4, 2.6); this.dash(u, d, a.range, 24, { w: a.width, o: { dmg: 45 * p, ab }, water: 1 }); },
+        () => this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 28, cover: 1, range: a.range, r: a.width / 2, look: 'lance', pierce: 1, o: { dmg: 122 * p, slow: .4, slowT: 1.6, ab, big: 1 } }),
+        () => this.zone({ src: u, team: u.team, x, z, look: 'rain', r: a.radius, dur: 2.4, tick: .4, o: { dmg: 37 * p, slow: .25, slowT: .6, ab }, aidR: a.aid.r, aid: e => this.aid(u, e, 'heal', (e === u ? 22 : 32) * p, 1) }),
+        () => { F('steed'); this.haste(u, .4, 2.6); this.dash(u, d, a.range, 24, { w: a.width, o: { dmg: 60 * p, ab }, water: 1 }); },
         () => { F('truedragon', { len: a.range, w: a.width }); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 24, range: a.range, r: a.width / 2, look: 'dragonhit', pierce: 1, hidden: 1, o: { dmg: 235 * p, slow: .5, slowT: 2, air: .5, ab, big: 1 } }); }],
       fan: [
-        () => { F('gust', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 100 * p, kb: 3.9, slow: .2, slowT: 1, slam: 60 * p, ab, big: 1 }); for (const e of this.friends(u, a.aid.r)) this.aid(u, e, 'haste', .3, 0, 2.5); },
+        () => { F('gust', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 110 * p, kb: 3.9, slow: .2, slowT: 1, slam: 60 * p, ab, big: 1 }); for (const e of this.friends(u, a.aid.r)) this.aid(u, e, 'haste', .3, 0, 2.5); },
         () => this.windWall(u, x, z, d),
-        () => { F('leaf'); this.haste(u, .25, 1.2); u.st.inv = Math.max(u.st.inv, .26); this.dash(u, d, a.range, 21, { h: 1.2, w: a.width, o: { dmg: 38 * p, ab }, leaf: 1 }); },
-        () => { F('tempest', { r: a.range, half: a.angle }); for (let k = 0; k < 4; k++) this.after(k * .22, () => { if (u.dead) return; F('fanbeat', { r: a.range, half: a.angle, k }); this.cone(u, d, a.range, a.angle, { dmg: 78 * p, kb: 2.6, kd: d, slow: .4, slowT: 1.2, ab, big: k === 3 }); if (!k) for (const e of this.friends(u, 10)) this.aid(u, e, 'haste', .3, 3, 3.5); }); }],
+        () => { F('leaf'); this.haste(u, .25, 1.2); u.st.inv = Math.max(u.st.inv, .26); this.dash(u, d, a.range, 21, { h: 1.2, w: a.width, o: { dmg: 46 * p, ab }, leaf: 1 }); },
+        () => { F('tempest', { r: a.range, half: a.angle }); for (let k = 0; k < 4; k++) this.after(k * .22, () => { if (u.dead) return; F('fanbeat', { r: a.range, half: a.angle, k }); this.cone(u, d, a.range, a.angle, { dmg: 82 * p, kb: 2.6, kd: d, slow: .4, slowT: 1.2, ab, big: k === 3 }); if (!k) for (const e of this.friends(u, 10)) this.aid(u, e, 'haste', .3, 3, 3.5); }); }],
       bull: [
         () => { F('fissure', { len: a.range }); for (let k = 0; k < 4; k++) this.after(k * .1, () => { const D = 1.8 + k * 2.9; this.circle(u, u.x + Math.sin(d) * D, u.z + Math.cos(d) * D, 1.5, { dmg: 88 * p, slow: .3, slowT: 1, ab, big: 1, look: 'fire' }); }); },
         () => { F('roar', { r: a.radius }); this.shield(u, u.max * .18, 4); this.circle(u, u.x, u.z, a.radius, { dmg: 60 * p, stun: .8, ab, big: 1 }); },
@@ -508,7 +509,7 @@ class Sim {
         () => { F('mark', { x, z, r: a.radius, t: .55, foe: 1 }); this.after(.55, () => { F('volcano', { x, z, r: a.radius }); this.circle(u, x, z, a.radius, { dmg: 165 * p, air: .7, ab, big: 1, look: 'fire' }); this.zone({ src: u, team: u.team, x, z, look: 'fire', r: a.radius, dur: 4, tick: .5, o: { dmg: 24 * p, slow: .2, slowT: .6, ab, look: 'fire' } }); }); }],
       bone: [
         () => { const n = Math.min(5, 1 + Math.floor((u.res + .01) / 20)); u.res -= (n - 1) * 20; F('bouquet', { x, z, r: a.radius, k: n }); this.circle(u, x, z, a.radius, { dmg: 58 * p, slow: .3, slowT: 1.2, ab, big: 1, look: 'bone' }); this.raise(u, x, z, n); },
-        () => { const T = this.bestTarget(u, a.range, d, 1.2); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 15, cover: 1, range: a.range + 5, r: .7, look: 'skull', home: T && T.kind !== 'tower' && T.kind !== 'core' ? T : null, turn: 9, o: { dmg: 120 * p, heal: .6, weak: 3, ab, big: 1 } }); },
+        () => { const T = this.bestTarget(u, a.range, d, 1.2); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 15, cover: 1, range: a.range + 5, r: .7, look: 'skull', home: T && T.kind !== 'tower' && T.kind !== 'core' ? T : null, turn: 9, o: { dmg: 116 * p, heal: .5, weak: 3, ab, big: 1 } }); },
         () => { F('disguise'); this.unit({ kind: 'pet', hid: 'bone', D: u.D, owner: u, team: u.team, lvl: u.lvl, life: 3.5, decoy: 1, x: u.x, z: u.z, dir: u.dir, hp: u.max * .3, max: u.max * .3, spd: 0, r: .5, atk: 0, res: 0, boons: [] }); u.st.guise = 5; u.st.inv = .35; this.haste(u, .28, 5); this.emit('fx', { n: 'mask', u: u.id, x: u.x, z: u.z, d, team: u.team }); },
         () => { F('cage', { x, z, r: a.radius }); this.after(.35, () => { this.circle(u, x, z, a.radius, { dmg: 95 * p, root: 1.5, ab, big: 1 }); this.zone({ src: u, team: u.team, x, z, look: 'cage', r: a.radius, dur: 1.8, tick: .4, o: { dmg: 38 * p, ab, slow: .3, slowT: .6 } }); }); }],
     };
@@ -595,7 +596,7 @@ class Sim {
     u.scale = lerp(u.scale, u.st.giant > 0 ? 1.85 : u.st.huge > 0 ? 3.1 : 1, 1 - Math.exp(-(u.st.huge > 0 ? 5 : 7) * dt)); u.r = .6 * Math.min(1.75, u.scale);
     this.meter(u, dt); this.xp(u, dt * 1.6); if (u.fed > 0) u.fed -= TUNE.aid.calm * dt;
     if (hyp(u.x, u.z - -fwd(u.team) * MAP.core) < 11) this.heal(u, u.max * .16 * dt, true); const ooc = this.t - u.dmgT > 5; this.heal(u, u.max * (ooc ? (u.hid === 'bajie' ? .035 : .012) : .002) * dt, true);
-    if (u.hid === 'tang') for (const a of this.units) if (a.kind === 'hero' && a.team === u.team && !a.dead && dist(a, u) < 9) { const b = a.hp; this.heal(a, a.max * .009 * dt, true); if (a !== u) u.stats.heal += a.hp - b; }
+    if (u.hid === 'tang') for (const a of this.units) if (a.kind === 'hero' && a.team === u.team && !a.dead && dist(a, u) < 9) { const b = a.hp; this.heal(a, a.max * (a === u ? .009 : .013) * dt, true); if (a !== u) u.stats.heal += a.hp - b; }
     if (!u.isPlayer || this.o.auto) { this.think(u, dt); this.lookAfter(u); this.walk(u, dt); }
     this.cloud(u, dt);
     if (u.casting) { if (u.st.stun > 0) u.casting = null; else if ((u.casting.t -= dt) <= 0) this.fire(u); }
@@ -696,7 +697,7 @@ class Sim {
       const s = p.spd * dt, x0 = p.x, z0 = p.z; p.x += Math.sin(p.dir) * s; p.z += Math.cos(p.dir) * s; p.trav += s; if (this.walls.length && this.sendBack(p, x0, z0)) continue;
       for (const e of this.units) {
         if (e.dead || e.sleep || e.team === p.team || p.hit.has(e.id) || (e.st.hide > 0 && !p.pierce)) continue; if (p.sure && e !== p.home) continue; if (p.basic && p.home && !p.home.dead && e !== p.home) continue; if (dist(p, e) > p.r + e.r) continue; if (p.cap) { const n = p.cap.get(e.id) || 0; if (n >= p.most) { p.hit.add(e.id); continue; } p.cap.set(e.id, n + 1); }
-        p.hit.add(e.id); this.hit(p.src, e, p.o); if (p.splash) { this.circle(p.src, p.x, p.z, p.splash, { dmg: p.o.dmg * .5, slow: .3, slowT: 1.3, look: 'water' }); this.emit('fx', { n: 'splash', x: p.x, z: p.z, r: p.splash }); } if (!p.pierce) { p.dead = true; break; }
+        p.hit.add(e.id); this.hit(p.src, e, p.o); if (p.splash) { this.circle(p.src, p.x, p.z, p.splash, { dmg: p.o.dmg * .7, slow: .3, slowT: 1.3, look: 'water' }); this.emit('fx', { n: 'splash', x: p.x, z: p.z, r: p.splash }); } if (!p.pierce) { p.dead = true; break; }
       }
       if (p.aid) for (const e of this.friends(p.src, 99)) if (!p.hit.has(e.id) && dist(p, e) < p.r + p.aidR) { p.hit.add(e.id); p.aid(e); }
       if (p.trav > p.range || (p.home && p.home.dead && p.sure)) p.dead = true; if (p.cover && !p.dead && tallAt(p.x, p.z)) { p.dead = true; this.emit('block', { x: p.x, z: p.z, look: p.look }); }

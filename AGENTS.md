@@ -63,4 +63,4 @@ More detail, test tools and what we learned the hard way: `docs/NOTES.md`.
 - A frame: up to 2.5 million triangles and 350 draw calls on a computer, 1.1 million and 180 on a phone (`LOW`, `world.low`).
 - Loading an arena must not freeze the page: spread heavy work over frames.
 - No downloads while playing except what is in `assets/`. The online version may load Three.js and fonts from a CDN only.
-- After a change to the rules run `npm run test:balance`. On Normal a casual player should win about two matches in three.
+- After a change to the rules run `npm run test:balance`, and for anything about strength `node tools/tune.js curve 2 all` (20 minutes). On Normal a casual player should win about two matches in three; on Easy a beginner about nine in ten; on Hard a good player about half in 3v3. Then `node godot/tools/js2gd.js` and `node godot/tools/sync-numbers.js` carry the numbers into the app.
