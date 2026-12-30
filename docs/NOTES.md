@@ -62,6 +62,8 @@ Start with `AGENTS.md`. This file is the detail behind it.
 - **An ultimate's blows are marked**: `ab` is 2 for an ultimate and 1 for any other ability (never `true`: the Godot rules compare it), so a `dmg` event carries `ult: 1`. Those numbers are gold, a little bigger, drawn above everything else that is said, and gathered on their target for 0.45 s so that nine tolls do not make nine numbers. The running total stands above the health bar (`tally`).
 - **Sounds**: `cutin` (your ultimate), `warn` (a foe's), `ulthit` (yours lands on a hero), and `ready`, which the app never played before. New sounds: draw them with `tools/sound.sh bench '{"only":"^(cutin|warn)$"}'`, add them to `sfx` in `godot/data/names.json`, then `python3 godot/tools/sounds.py cutin warn`.
 - The old banner across the top third covered the very numbers it announced. `say` is still used for the arena's name, kill streaks and the like.
+- **A signature for every ultimate** (`assets/music/u_<hero>.mp3`, written in `score/ults.py`): `Snd.motif(hero, who)` in `src/music.js` and `Snd.motif` in `godot/game/snd.gd`. who 0 = you, 1 = a friend near you, 2 = a foe near you (played three semitones lower). The score steps back 6 dB under it. A friend's or foe's is skipped while another is still playing. With music off, the old gong plays instead. `godot/test/sig.gd` checks it.
+- **The endings** (`win.mp3` 20 s, `lose.mp3` 16 s) are new, also from `score/ults.py`. The short ones they replace are in the git history.
 - `test/play.gd casts=3 shout=1` photographs the cut-in and the warning held still; `flight=0.2,0.8,1.4` the opening's posters.
 
 ## Three heroes with their own way of fighting (25 Dec, evening)

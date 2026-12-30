@@ -198,9 +198,11 @@ func handle(e: Dictionary):
 			if i == 3:
 				Arts.windup(self, u); if near(u.x, u.z) > 0.25: ultT = 2.1
 				fx.burst({"x": u.x, "z": u.z, "y": 1.0, "n": 26, "r": 2.0, "c": u.D.col, "k": 2.2, "sp": 1.0, "vy": 5.0, "l": 0.6, "s": 0.4, "sh": "star"}); fx.ring(u.x, u.z, 3, fx.col(u.D.col, 2), fx.col(u.D.col, 1), 0.5)
-				if u.id == P.id: slowT = 0.38; slowK = 0.28; snd.play("gong"); snd.play("cutin"); hud.cut(u)
-				elif near(u.x, u.z) > 0.2 and u.team != P.team: snd.play("warn"); hud.warn(u)
-				elif near(u.x, u.z) > 0.2: hud.feed(str(u.D.name) + ": " + str(u.D.ab[3].n), true)
+				if u.id == P.id:
+					slowT = 0.38; slowK = 0.28; snd.play("cutin"); hud.cut(u)
+					if not snd.motif(str(u.get("hid")), 0): snd.play("gong")
+				elif near(u.x, u.z) > 0.2 and u.team != P.team: snd.play("warn"); hud.warn(u); snd.motif(str(u.get("hid")), 2)
+				elif near(u.x, u.z) > 0.2: hud.feed(str(u.D.name) + ": " + str(u.D.ab[3].n), true); snd.motif(str(u.get("hid")), 1)
 			elif u.id == P.id: hud.text(u.x, 3.1, u.z, u.D.ab[i].n, "#ffe7a8", 0.92, null)
 		"swing":
 			var u = by(e.u); if u == null: return
