@@ -95,7 +95,7 @@ Object.assign(Sim.prototype, {
 
   /* ---------- the second version of ability i goes off ---------- */
   fireAlt(u, i, c) {
-    const { d, x, z } = c, a = u.D.ab[i], p = this.pow(u), F = (n, o = {}) => this.emit('fx', Object.assign({ n, u: u.id, x: u.x, z: u.z, d, team: u.team }, o)), ab = true, ok = () => !u.dead && !this.over, S = Math.sin(d), C = Math.cos(d);
+    const { d, x, z } = c, a = u.D.ab[i], p = this.pow(u), F = (n, o = {}) => this.emit('fx', Object.assign({ n, u: u.id, x: u.x, z: u.z, d, team: u.team }, o)), ab = i === 3 ? 2 : 1, ok = () => !u.dead && !this.over, S = Math.sin(d), C = Math.cos(d);
     const leap = (h, t, end) => { const D = Math.max(1.5, hyp(x - u.x, z - u.z)); this.dash(u, Math.atan2(x - u.x, z - u.z), D, D / t, { h, cloud: 0, end }); };
     const spread = (n, half, o) => { const cap = new Map(); for (let k = 0; k < n; k++) this.proj(Object.assign({ src: u, team: u.team, x: u.x + S * .6, z: u.z + C * .6, dir: d + (n > 1 ? lerp(-half, half, k / (n - 1)) : 0), cap, most: 3 }, o)); };
     const ALT = {

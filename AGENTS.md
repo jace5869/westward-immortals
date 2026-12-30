@@ -52,6 +52,7 @@ Claude, Codex, Gemini and the owner all work in this repo, so:
 | Ability effects | `fx.js`; ultimates in `ults/<hero>.js` (`docs/ULT-ART.md`) |
 | Bosses | `bosses/<arena>.js` (`docs/BOSS-ART.md`) |
 | Sound and music | `audio.js`, `music.js`; the scores are in `score/` |
+| Posters (title, opening, ultimates) | `assets/art/`, `ART` and `cut` in `main.js`; in the app `godot/art/poster/` and `Hud.strip` |
 | Camera and controls | `view.js` |
 | Match screen, menus | `main.js`, `hud.js`, `wardrobe.js` (wardrobe and abilities sheets), `index.html` |
 

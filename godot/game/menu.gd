@@ -21,6 +21,10 @@ func ui(v := 1.0): main.snd.play("ui", v)
 # ---- the title ----
 func title(r: Rect2):
 	home = Control.new(); home.position = r.position; home.size = r.size; home.mouse_filter = MOUSE_FILTER_IGNORE; add_child(home); move_child(home, 0); var h: String = sel().hero; var P := 14 * q; var D: Dictionary = B().heroes[h]; var N := Keep.news(h)
+	var art := "res://art/poster/%s.jpg" % h # the chosen hero's poster down the left edge, behind the words (painted for the game by Codex)
+	if not tall and ResourceLoader.exists(art):
+		var pr := TextureRect.new(); pr.texture = load(art); pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; pr.mouse_filter = MOUSE_FILTER_IGNORE
+		var fh: float = get_viewport_rect().size.y; pr.size = Vector2(fh * 0.44, fh); pr.position = -r.position; var pm := ShaderMaterial.new(); pm.shader = load("res://shaders/poster_fade.gdshader"); pr.material = pm; home.add_child(pr)
 	var t := Look.rim(Look.lab("Westward Immortals", 24 if tall else 28, Color("#ffe9c0"), 0), 7); put(t, P, 12 * q); var x := W - P
 	for k in ["set", "help"]: var b := Look.btn("?" if k == "help" else "", 22, "pill"); b.custom_minimum_size = Vector2(44, 44) * q; b.pressed.connect(open.bind(k)); b.tooltip_text = "Help" if k == "help" else "Settings"; x -= 44 * q; put(b, x, 8 * q); x -= 8 * q; if k == "set": b.draw.connect(gear.bind(b))
 	var gh := 58.0 * q; var goW := W - 2 * P if tall else 372 * q; var go := Look.row(8); go.custom_minimum_size = Vector2(goW, gh); var mb := Look.btn("", 17, "plain"); mb.size_flags_horizontal = SIZE_EXPAND_FILL; mb.pressed.connect(open.bind("match")); go.add_child(mb); var mv := Look.col(0); mv.alignment = BoxContainer.ALIGNMENT_CENTER; mv.set_anchors_preset(PRESET_FULL_RECT); mv.offset_left = 14 * q; mv.offset_right = -24 * q; mv.mouse_filter = MOUSE_FILTER_IGNORE; mb.add_child(mv)

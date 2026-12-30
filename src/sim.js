@@ -339,7 +339,7 @@ class Sim {
     e.hp -= left; e.dmgT = this.t; e.lastBy = S || e.lastBy; if (e.kind === 'boss' && S && S.team < 2) { e.agT = this.t; e.byT = S.team; } if (S && S.kind === 'hero') { if (!o.dot) S.actT = this.t; e.lastHero = S; e.lastHeroT = this.t; S.dmgDone += amt; if (e.kind === 'hero') { S.agg = this.t; (e.assist ||= {})[S.id] = this.t; } }
     if (S && S.ls && !str && S.kind === 'hero') this.heal(S, amt * S.ls * (e.kind === 'hero' ? 1 : .5), true);
     if (o.heal && S && !str) this.heal(S, amt * o.heal);
-    this.emit('dmg', { x: e.x, z: e.z, to: e.id, from: S ? S.id : 0, n: amt, crit: o.isCrit, dot: o.dot, k: e.kind });
+    this.emit('dmg', { x: e.x, z: e.z, to: e.id, from: S ? S.id : 0, n: amt, crit: o.isCrit, dot: o.dot, k: e.kind, ult: o.ab === 2 ? 1 : 0 });
         if (e.hid === 'wukong' && !e.owner && e.hp < e.max * .3 && e.hp > 0 && this.t > e.stoneT) { e.stoneT = this.t + 35; this.shield(e, e.max * .22, 4); this.emit('fx', { n: 'stone', u: e.id }); }
     if (e.hp <= 0 && !(e.set3 && this.cheat(e, S))) { if (e.kind === 'boss' && e.team === 2) this.tame(e, S); else this.kill(e, S); }
     return amt;
@@ -468,7 +468,7 @@ class Sim {
     u.act = { n: 'ab' + i, t: 0, d: a.dur }; u.casting = { i, t: a.wind, d, ad, x: u.x + Math.sin(d) * ad, z: u.z + Math.cos(d) * ad }; this.emit('cast', { u: u.id, i }); if (a.wind <= 0) this.fire(u); return true;
   }
   fire(u) {
-    const c = u.casting; u.casting = null; if (!c || u.dead) return; const { i, d } = c, a = u.D.ab[i], p = this.pow(u), F = (n, o = {}) => this.emit('fx', Object.assign({ n, u: u.id, x: u.x, z: u.z, d, team: u.team }, o)), ab = true;
+    const c = u.casting; u.casting = null; if (!c || u.dead) return; const { i, d } = c, a = u.D.ab[i], p = this.pow(u), F = (n, o = {}) => this.emit('fx', Object.assign({ n, u: u.id, x: u.x, z: u.z, d, team: u.team }, o)), ab = i === 3 ? 2 : 1; // 2 = a blow of the ultimate: its numbers are shown apart. Always a number, so that the Godot rules can compare it
     pushIn(c, 0); if (a.alt) return this.fireAlt(u, i, c); const { x, z } = c;
     const AB = {
       wukong: [

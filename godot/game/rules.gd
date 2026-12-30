@@ -552,7 +552,7 @@ func hurt(src = null, e = null, amt = null, o = null):
 		self.heal(S, ((amt * S.get("ls", NAN)) * (1.0 if (e.get("kind") == "hero") else 0.5)), true)
 	if ((o.get("heal") and S) and (not str_)):
 		self.heal(S, (amt * o.get("heal", NAN)))
-	self.emit("dmg", {"x": e.get("x"), "z": e.get("z"), "to": e.get("id"), "from": (S.get("id") if S else 0.0), "n": amt, "crit": o.get("isCrit"), "dot": o.get("dot"), "k": e.get("kind")})
+	self.emit("dmg", {"x": e.get("x"), "z": e.get("z"), "to": e.get("id"), "from": (S.get("id") if S else 0.0), "n": amt, "crit": o.get("isCrit"), "dot": o.get("dot"), "k": e.get("kind"), "ult": (1.0 if (o.get("ab") == 2.0) else 0.0)})
 	if (((((e.get("hid") == "wukong") and (not e.get("owner"))) and (e.get("hp", NAN) < (e.get("max", NAN) * 0.3))) and (e.get("hp", NAN) > 0.0)) and (self.t > e.get("stoneT", NAN))):
 		e.stoneT = (self.t + 35.0)
 		self.shield(e, (e.get("max", NAN) * 0.22), 4.0)
@@ -1032,7 +1032,7 @@ func fire(u = null):
 	var a = _g(u.get("D").get("ab"), i)
 	var p = self.pow(u)
 	var F = (func(n = null, o = null): return _f58(u, d, n, o))
-	var ab = true
+	var ab = (2.0 if (i == 3.0) else 1.0)
 	pushIn(c, 0.0)
 	if a.get("alt"):
 		return self.fireAlt(u, i, c)
@@ -2575,7 +2575,7 @@ func skull(e = null, S = null, amt = null):
 		_put(e.get("aided"), by.get("id"), self.t)
 	self.emit("fx", {"n": "skullblock", "u": e.get("id"), "x": e.get("x"), "z": e.get("z"), "d": atan2((S.get("x", NAN) - e.get("x", NAN)), (S.get("z", NAN) - e.get("z", NAN))), "team": e.get("team"), "left": e.get("ward")})
 	if ((((not S.get("dead")) and (not (S.get("kind") == "tower"))) and (not (S.get("kind") == "core"))) and (dist(S, e) < 13.0)):
-		self.proj({"src": by, "team": e.get("team"), "x": e.get("x"), "z": e.get("z"), "dir": atan2((S.get("x", NAN) - e.get("x", NAN)), (S.get("z", NAN) - e.get("z", NAN))), "spd": 20.0, "range": 16.0, "r": 0.5, "look": "mouth", "home": S, "turn": 12.0, "o": {"dmg": (32.0 * self.pow(by)), "slow": 0.2, "slowT": 1.0, "ab": true}})
+		self.proj({"src": by, "team": e.get("team"), "x": e.get("x"), "z": e.get("z"), "dir": atan2((S.get("x", NAN) - e.get("x", NAN)), (S.get("z", NAN) - e.get("z", NAN))), "spd": 20.0, "range": 16.0, "r": 0.5, "look": "mouth", "home": S, "turn": 12.0, "o": {"dmg": (32.0 * self.pow(by)), "slow": 0.2, "slowT": 1.0, "ab": 1.0}})
 	return n
 
 func guardWith(u = null, e = null, n = null, t = null):
@@ -2588,7 +2588,7 @@ func guardWith(u = null, e = null, n = null, t = null):
 
 func pour(u = null, x = null, z = null, r = null, dur = null):
 	var p = self.pow(u)
-	self.zone({"src": u, "team": u.get("team"), "x": x, "z": z, "look": "stream", "r": r, "dur": dur, "tick": 0.4, "wet": 1.0, "o": {"dmg": (5.0 * p), "slow": 0.2, "slowT": 0.6, "ab": true, "look": "stream"}, "aidR": 0.0, "aid": (func(e = null): return _f158(u, p, e))})
+	self.zone({"src": u, "team": u.get("team"), "x": x, "z": z, "look": "stream", "r": r, "dur": dur, "tick": 0.4, "wet": 1.0, "o": {"dmg": (5.0 * p), "slow": 0.2, "slowT": 0.6, "ab": 1.0, "look": "stream"}, "aidR": 0.0, "aid": (func(e = null): return _f158(u, p, e))})
 
 func windWall(u = null, x = null, z = null, d = null):
 	var w = {"x": x, "z": z, "d": d, "nx": sin(d), "nz": cos(d), "half": 3.8, "t": 4.5, "team": u.get("team"), "src": u, "seen": JMap.new()}
@@ -2613,7 +2613,7 @@ func tickWalls(dt = null):
 					self.aid(w.get("src"), e, "haste", 0.32, 1.0, 1.8)
 				continue
 			w.get("seen").set_(e.get("id"), (self.t + 0.4))
-			self.hit(w.get("src"), e, {"dmg": (42.0 * self.pow(w.get("src"))), "kb": 1.5, "kd": (w.get("d") if (s >= 0.0) else (w.get("d", NAN) + PI)), "slow": 0.25, "slowT": 1.0, "ab": true})
+			self.hit(w.get("src"), e, {"dmg": (42.0 * self.pow(w.get("src"))), "kb": 1.5, "kd": (w.get("d") if (s >= 0.0) else (w.get("d", NAN) + PI)), "slow": 0.25, "slowT": 1.0, "ab": 1.0})
 	if float(self.walls.size()):
 		self.walls = _filter(self.walls, (func(w = null): return (w.get("t", NAN) > 0.0)))
 
@@ -2643,7 +2643,7 @@ func sendBack(p = null, x0 = null, z0 = null):
 		p.hit = JMap.new()
 		p.trav = 0.0
 		_put(p, "range", maxf(p.get("range", NAN), 13.0))
-		p.o = _assign({}, [p.get("o"), {"ab": true, "heal": 0.0, "crit": false}])
+		p.o = _assign({}, [p.get("o"), {"ab": 1.0, "heal": 0.0, "crit": false}])
 		return true
 	return false
 
@@ -2654,7 +2654,7 @@ func crash(u = null):
 	u.kz = _t160
 	u.kx = _t160
 	self.emit("fx", {"n": "wallslam", "x": u.get("x"), "z": u.get("z"), "u": u.get("id"), "d": 0.0, "team": by.get("team")})
-	self.hurt(by, u, u.get("slamN"), {"ab": true})
+	self.hurt(by, u, u.get("slamN"), {"ab": 1.0})
 	if (not u.get("dead")):
 		self.status(by, u, {"stun": 0.9})
 
@@ -2755,7 +2755,7 @@ func fireAlt(u = null, i = null, c = null):
 	var a = _g(u.get("D").get("ab"), i)
 	var p = self.pow(u)
 	var F = (func(n = null, o = null): return _f164(u, d, n, o))
-	var ab = true
+	var ab = (2.0 if (i == 3.0) else 1.0)
 	var ok = (func(): return ((not u.get("dead")) and (not self.over)))
 	var S = sin(d)
 	var C = cos(d)
