@@ -57,7 +57,7 @@ func gather(m: Match, dt: float, offer):
 	for i in 4:
 		if cd_was[i] > 0.05 and P.cds[i] <= 0.05: woke[i] = 0.0
 		woke[i] += dt; cd_was[i] = P.cds[i]
-	ab.clear(); for i in 4: var a: Dictionary = P.D.ab[i]; var cd: float = P.cds[i]; var why = s.canCast(P, float(i)); ab.append([a.s if a.get("s") else M.snd.names.short[P.hid][i], cd, cd / maxf(0.01, a.cd), not why, i == 3 and P.lvl < 4])
+	ab.clear(); for i in 4: var a: Dictionary = P.D.ab[i]; var cd: float = P.cds[i]; var why = s.canCast(P, float(i)); ab.append([a.s if a.get("s") else M.snd.names.short[P.hid][i], cd, cd / maxf(0.01, a.cd / (1.0 + P.cdB) if i == 3 else a.cd), not why, i == 3 and P.lvl < 4])
 	mine = {"hp": P.hp, "max": P.max, "sh": P.sh, "res": P.res, "lvl": int(P.lvl), "dead": P.dead, "re": ceili(P.respawn) if P.dead else 0, "dcd": P.dodgeCd if P.get("dodgeCd") else 0.0, "col": Color(M.snd.names.gold[P.hid]), "res_n": str(P.D.res)}; top = {"k": [int(s.kills[0]), int(s.kills[1])], "t": s.t}
 	boon = [] if offer == null else offer.map(func(b): return [b.n, b.d]); var B = s.boss; bossB = null if B == null or B.dead or B.get("sleep") or M.dist(B, P) > 24 else [B.name, B.hp / B.max, B.team]
 	var t = null; for u in s.units: if (u.kind == "tower" or u.kind == "core") and not u.dead and u.team != P.team and s.attackable(u) and (t == null or M.dist(u, P) < M.dist(t, P)): t = u
@@ -403,7 +403,7 @@ func orb(p: Vector2, r: float, c: Color, s: String, cd: float, frac: float, read
 		var two := s.split(" "); var most: float = maxf(F8.get_string_size(two[0], HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(8, int(px * q))).x, F8.get_string_size(two[1], HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(8, int(px * q))).x)
 		var k: float = minf(0.92, room / maxf(1.0, most)); t(two[0], p + Vector2(0, -1.5 * q), px * k, ink, F8, 3); t(two[1], p + Vector2(0, (-1.5 + px * k * 0.92) * q), px * k, ink, F8, 3)
 	else: t(s, p + Vector2(0, 5 * q), px * room / wide, ink, F8, 3)
-	if cd > 0.05: t(str(ceili(cd)), p + Vector2(0, 21 * q), 14, GOLD, F8, 3)
+	if cd > 0.05: t(("%d%%" % int(floorf((1.0 - clampf(frac, 0.0, 1.0)) * 100.0))) if ult else str(ceili(cd)), p + Vector2(0, 21 * q), 14, GOLD, F8, 3) # the ultimate fills with what you do: a share, not seconds
 	elif lock: t("Lv 4", p + Vector2(0, 21 * q), 12, GOLD, F8, 3)
 func buttons():
 	for b in btn:
@@ -418,7 +418,7 @@ func keys(): # with a controller or a keyboard the buttons shrink to a row that 
 	var K := ["LB", "RB", "Y", "B", "A", "X"] if pad else ["Q", "E", "R", "F", "Space", "Click"]; var x := W / 2 + 34 * q; var y := H - 44 * q
 	for i in 6:
 		var p := Vector2(x + i * 52 * q, y)
-		if i < 4: var a: Array = ab[i]; orb(p, 22 * q, mine.col, "", a[1], a[2], a[3], a[4], false)
+		if i < 4: var a: Array = ab[i]; orb(p, 22 * q, mine.col, "", a[1], a[2], a[3], a[4], false, 9.0, i == 3) # the ultimate shows its share here too
 		else: orb(p, 22 * q, Color("#8a8f9a") if i == 4 else Color("#c23a1e"), "", mine.dcd if i == 4 else 0.0, mine.dcd / 6.0 if i == 4 else 0.0, true, false, false)
 	for i in 6: var p := Vector2(x + i * 52 * q, y); t(K[i], p + Vector2(0, 4 * q), 13, Color.WHITE, F8, 3); t(ab[i][0] if i < 4 else ["Dodge", "Attack"][i - 4], p + Vector2(0, 34 * q), 11, Color("#ffe9c4"), F7, 3)
 func me():

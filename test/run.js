@@ -7,5 +7,6 @@ run('old bugs stay fixed', ['test/test-round-1-fixes.js'], o => ['12.98 13.00', 
 run('support, and the same seed gives the same match', ['test/test-support.js'], o => /BAD/.test(o) && 'see the BAD lines');
 run('second versions, sets and runs', ['test/test-sets.js'], o => /BAD/.test(o) && 'see the BAD lines');
 run('Iron Fan, the Bone Spirit and Sha fight their own way', ['test/test-ways.js'], o => /BAD/.test(o) && 'see the BAD lines');
+run('the ultimate fills with damage and healing', ['test/test-ult.js'], o => (/BAD/.test(o) || !/whole match/.test(o)) && 'see the BAD lines');
 run('matches last 3 to 5 minutes', ['test/test-match-length.js', '8'], o => { const L = [...o.matchAll(/in3-5 (\d)\/8/g)].map(q => +q[1]); return (L.length !== 6 || L.some(n => n < 7)) && 'some matches are too short or too long'; });
 process.exit(bad ? 1 : 0);

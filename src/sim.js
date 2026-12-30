@@ -148,6 +148,9 @@ const TUNE = {
      late = what all help is worth at the end, fading from the surge on; guard = the share of a blow Bajie takes for a friend below guardAt health; weak = damage lost to a curse, wilt = healing lost to it */
   aid: { tire: .65, full: .3, calm: .03, late: .5, guard: .25, guardAt: .5, guardR: 5.5, weak: .25, wilt: .5 },
   lateFall: .07, // each second after 3:00 a fallen hero stays away this much longer, so that a won fight ends the match
+  /* The ultimate fills with what a hero does, as in Overwatch (see fill). idle: how much of each second passes by itself; ab: abilities count this much more than blows;
+     rest: soldiers, bosses and buildings count this much of a hero; per: what one second costs each hero at level 1, in health dealt or given (set with tools/ult.js so that an average match fills it as fast as the clock alone used to) */
+  ult: { idle: .5, ab: 1.2, rest: .35, per: { wukong: 127, tang: 125, sha: 130, bajie: 91, dragon: 135, fan: 100, bull: 100, bone: 105 } },
   ride: { after: 3, speed: .9 }, // seconds without a fight before a hero's cloud comes, and how much faster it is
   shrine: { open: 20, time: 3.5, dmg: .1 }, // opens at, seconds to take a neutral one, damage bonus for each one held
   boss: { wake: 75, hp: 5600, duel: .5, dmg: 62, dmgT: .32, spd: 3.6, siege: 5.2, tamed: .75, life: 60 }, // tamed = health left when it changes sides, life = seconds it then fights for them
@@ -266,7 +269,7 @@ const fadeSt = (s, dt) => { if (s.stun > 0) s.stun -= dt; if (s.root > 0) s.root
 class Sim {
   constructor(o) {
     this.o = Object.assign({ hero: 'wukong', mode: 3, diff: 1, seed: 1, auto: false, map: 'terrace' }, o); setMap(this.o.map); this.df = Object.assign({}, TUNE.diff[this.o.diff], this.o.mode === 3 ? TUNE.diff[this.o.diff].team : null); this.warn = []; this.ventT = 11; this.stormT = 18; this.storm = 0; this.souls = []; this.webs = (MAP.webs || []).map(w => Object.assign({ up: true, t: 0 }, w)); this.shrines = MAP.shrines.map((s, i) => ({ i, x: s.x, z: s.z, r: s.r, own: 2, p: 0, cap: 2, contest: false })); this.held = [0, 0]; this.planT = 1; this.n = 0; this.structs = []; this.kegs = (MAP.kegs || []).map(k => Object.assign({ up: true, t: 0, fuse: 0 }, k));
-    this.t = 0; this.units = []; this.projs = []; this.zones = []; this.timers = []; this.ev = []; this.id = 1; this.s = this.o.seed * 7919 + 13;
+    this.t = 0; this.lvA = 1; this.units = []; this.projs = []; this.zones = []; this.timers = []; this.ev = []; this.id = 1; this.s = this.o.seed * 7919 + 13;
     this.over = null; this.kills = [0, 0]; this.wardT = [0, 0]; this.walls = []; this.waveT = 2.5; this.waveN = 0; this.surged = false;
     this.peaches = MAP.peaches.map(p => ({ x: p.x, z: p.z, up: false, t: 22 }));
     for (const team of [0, 1]) {
@@ -292,7 +295,7 @@ class Sim {
   unit(o) {
     const u = Object.assign({
       /* every field any unit ever has, in one order: the engine then treats all units alike, which halves the cost of a step */
-      kind: undefined, team: 0, hid: undefined, D: undefined, owner: undefined, slot: undefined, isPlayer: undefined, you: undefined, lvl: undefined, xp: undefined, res: undefined, cds: undefined, dodgeCd: undefined, maxB: undefined, powB: undefined, atkB: undefined, spdB: undefined, cdB: undefined, ls: undefined, burn: undefined, asB: undefined, siege: undefined, boons: undefined, offers: undefined, cmd: undefined, ai: undefined, k: undefined, d: undefined, as: undefined, stoneT: undefined, dmgDone: undefined, dmgMul: undefined, skill: undefined, ride: undefined, still: undefined, actT: undefined, stats: undefined, fed: undefined, aided: undefined, shBy: undefined, guT: undefined, guN: undefined, kit: undefined, set2: undefined, set3: undefined, saved: undefined, ghostT: undefined, killer: undefined, streak: undefined, multi: undefined, multiT: undefined, boom: undefined, ward: 0, wardT: 0, wardBy: null, hopN: 0, hopT: 0, hopI: 2, hold: 0, held: 0, heldT: 0, ambush: 0, slamT: 0, slamN: 0, slamBy: null, sinkD: 1, fearX: 0, fearZ: 0, wetT: 0, wetA: 0,
+      kind: undefined, team: 0, hid: undefined, D: undefined, owner: undefined, slot: undefined, isPlayer: undefined, you: undefined, lvl: undefined, xp: undefined, res: undefined, cds: undefined, dodgeCd: undefined, maxB: undefined, powB: undefined, atkB: undefined, spdB: undefined, cdB: undefined, ls: undefined, burn: undefined, asB: undefined, siege: undefined, boons: undefined, offers: undefined, cmd: undefined, ai: undefined, k: undefined, d: undefined, as: undefined, stoneT: undefined, dmgDone: undefined, dmgMul: undefined, skill: undefined, ride: undefined, still: undefined, actT: undefined, stats: undefined, fed: undefined, aided: undefined, shBy: undefined, shI: 0, guT: undefined, guN: undefined, kit: undefined, set2: undefined, set3: undefined, saved: undefined, ghostT: undefined, killer: undefined, streak: undefined, multi: undefined, multiT: undefined, boom: undefined, ward: 0, wardT: 0, wardBy: null, hopN: 0, hopT: 0, hopI: 2, hold: 0, held: 0, heldT: 0, ambush: 0, slamT: 0, slamN: 0, slamAb: 0, slamBy: null, sinkD: 1, fearX: 0, fearZ: 0, wetT: 0, wetA: 0,
       tier: undefined, heat: undefined, at: undefined, mt: undefined, big: undefined, late: undefined, atk: undefined, range: undefined, lane: undefined, pi: undefined, lost: undefined, off: undefined, nx: undefined, nz: undefined, life: undefined, decoy: undefined, boss: undefined, name: undefined, hx: undefined, hz: undefined, sleep: undefined, mv: undefined, cd: undefined, agT: undefined, byT: undefined, wakeT: undefined, slim: 0, nx0: undefined, nz0: undefined,
       tgt: undefined, rt: undefined, casting: undefined, dash: undefined, deadT: undefined, respawn: undefined, atkSlow: undefined, ix: undefined, iz: undefined, swim: undefined, bush: undefined, shown: undefined, veil: undefined, padT: undefined, dummy: undefined, home: undefined, px: undefined, pz: undefined, ox: undefined, oz: undefined, airD: undefined, lastBy: undefined, lastHero: undefined, lastHeroT: undefined, assist: undefined, agg: undefined,
       id: this.id++, x: 0, z: 0, y: 0, dir: 0, r: .55, hp: 100, max: 100, dr: 0, spd: 5, st: newSt(), slowA: 0, hasteA: 0, sh: 0, shT: 0, kx: 0, kz: 0, act: null, atkCd: 0, combo: 0, comboT: 0, dead: false, dots: [], moving: 0, scale: 1, dmgT: -9
@@ -335,8 +338,8 @@ class Sim {
     if (S && S.D && o.crit !== false && !o.ab && !o.dot && this.rnd() < .12) { amt *= 1.6; o.isCrit = true; }
     if (e.kind === 'hero' && this.rivers[e.team].length) this.swell(e, amt); if (e.st.guise > 0 && S && S.kind === 'hero' && !o.dot) e.st.guise = 0;
     if (e.kind === 'hero' && e.hid !== 'bajie' && e.hp < e.max * TUNE.aid.guardAt) amt -= this.guard(S, e, amt);
-    let left = amt; if (e.sh > 0) { const a = Math.min(e.sh, left); e.sh -= a; left -= a; if (e.shBy) e.shBy.stats.shield += a; }
-    e.hp -= left; e.dmgT = this.t; e.lastBy = S || e.lastBy; if (e.kind === 'boss' && S && S.team < 2) { e.agT = this.t; e.byT = S.team; } if (S && S.kind === 'hero') { if (!o.dot) S.actT = this.t; e.lastHero = S; e.lastHeroT = this.t; S.dmgDone += amt; if (e.kind === 'hero') { S.agg = this.t; (e.assist ||= {})[S.id] = this.t; } }
+    let left = amt; if (e.sh > 0) { const a = Math.min(e.sh, left); e.sh -= a; left -= a; if (e.shBy) { e.shBy.stats.shield += a; this.fill(e.shBy, a, e.shI === 3 ? 2 : 1); } }
+    const took = Math.min(left, Math.max(0, e.hp)) + (amt - left); /* what the blow really took: health that was there, and shield */ e.hp -= left; e.dmgT = this.t; e.lastBy = S || e.lastBy; if (e.kind === 'boss' && S && S.team < 2) { e.agT = this.t; e.byT = S.team; } if (S && S.kind === 'hero') { if (!o.dot) S.actT = this.t; e.lastHero = S; e.lastHeroT = this.t; S.dmgDone += amt; this.fill(S, took * (e.kind === 'hero' ? 1 : TUNE.ult.rest), o.ab || o.da || 0); if (e.kind === 'hero') { S.agg = this.t; (e.assist ||= {})[S.id] = this.t; } }
     if (S && S.ls && !str && S.kind === 'hero') this.heal(S, amt * S.ls * (e.kind === 'hero' ? 1 : .5), true);
     if (o.heal && S && !str) this.heal(S, amt * o.heal);
     this.emit('dmg', { x: e.x, z: e.z, to: e.id, from: S ? S.id : 0, n: amt, crit: o.isCrit, dot: o.dot, k: e.kind, ult: o.ab === 2 ? 1 : 0 });
@@ -345,15 +348,20 @@ class Sim {
     return amt;
   }
   heal(u, n, quiet, by) { if (u.dead) return; if (u.st.weak > 0) n *= 1 - TUNE.aid.wilt; const b = u.hp; u.hp = Math.min(u.max, u.hp + n); if (!quiet && u.hp - b > 8) this.emit('heal', { x: u.x, z: u.z, to: u.id, n: u.hp - b, by }); }
-  shield(u, n, t, by) { if (n < u.sh) return; u.sh = n; u.shT = t; u.shBy = by && by !== u ? by : null; } // a smaller shield never cuts a bigger one short
+  shield(u, n, t, by, i) { if (n < u.sh) return; u.sh = n; u.shT = t; u.shBy = by && by !== u ? by : null; u.shI = i === 3 ? 3 : 0; } // a smaller shield never cuts a bigger one short
+  /* The ultimate fills with what a hero does, as in Overwatch. cds[3] stays the measure: the seconds still to go. Time alone takes TUNE.ult.idle of each second off (tick);
+     damage dealt, healing and shields given to friends and blows taken for them take the rest, here. n: health dealt or given. k: 0 a blow, 1 an ability (counts TUNE.ult.ab times),
+     2 the ultimate itself, which never fills the next one. Heroes hit harder with every level (pow), so a second costs that much more as the match's heroes grow (lvA, their average level):
+     the ultimate comes as often late as early, and nobody's is cheaper for being behind */
+  fill(u, n, k) { const K = TUNE.ult; if (!u || u.kind !== 'hero' || k === 2 || !(u.cds[3] > 0) || !(n > 0)) return; u.cds[3] = Math.max(0, u.cds[3] - n * (k ? K.ab : 1) / ((K.per[u.hid] || 100) * (1 + .085 * (this.lvA - 1)))); }
   /* ---------- helping friends: SUPPORT.md explains it and lists the events ---------- */
   friends(u, r, f) { return this.units.filter(e => e.kind === 'hero' && e.team === u.team && e !== u && !e.dead && dist(u, e) < r && (!f || f(e))); }
   /* what help is worth to e right now: less if they were healed a lot just before, and fading once the gates are open */
   aidK(e) { const K = TUNE.aid; return (1 - K.tire * Math.min(1, (e.fed || 0) / K.full)) * lerp(1, K.late, clamp((this.t - TUNE.surgeAt) / 90, 0, 1)); }
   /* u gives friend e something. k: heal and shield (n = health), haste (n = share of speed, t = seconds), cleanse. by = the ability, 0 to 3 */
   aid(u, e, k, n, by, t = 3) {
-    if (e.dead || this.over) return; if (k === 'heal') { n *= this.aidK(e); const b = e.hp; this.heal(e, n, false, e === u ? undefined : u.id); n = e.hp - b; e.fed += n / e.max; if (e !== u) u.stats.heal += n; if (n < 4) return; }
-    else if (k === 'shield') { n *= this.aidK(e); if (n <= e.sh) return; this.shield(e, n, t, u); this.emit('shield', { x: e.x, z: e.z, to: e.id, by: u.id, n }); }
+    if (e.dead || this.over) return; if (k === 'heal') { n *= this.aidK(e); const b = e.hp; this.heal(e, n, false, e === u ? undefined : u.id); n = e.hp - b; e.fed += n / e.max; if (e !== u) { u.stats.heal += n; this.fill(u, n, by === 3 ? 2 : by >= 0 ? 1 : 0); } if (n < 4) return; }
+    else if (k === 'shield') { n *= this.aidK(e); if (n <= e.sh) return; this.shield(e, n, t, u, by); this.emit('shield', { x: e.x, z: e.z, to: e.id, by: u.id, n }); }
     else if (k === 'haste') { if (e.st.haste > .4 && e.hasteA >= n) return; this.haste(e, n, t); }
     else if (k === 'cleanse') { if (!(e.st.slow > .15 || e.st.root > .15)) return; e.st.slow = e.st.root = e.slowA = 0; }
     if (e !== u) e.aided[u.id] = this.t; this.emit('aid', { k, u: u.id, to: e.id, n, t, i: by, x: e.x, z: e.z });
@@ -361,7 +369,7 @@ class Sim {
   /* Bajie steps into part of a blow meant for a hurt friend beside him. Returns how much he took */
   guard(S, e, amt) {
     const K = TUNE.aid, g = this.units.find(b => b.hid === 'bajie' && b.kind === 'hero' && b !== e && b.team === e.team && !b.dead && b.hp > b.max * .25 && dist(b, e) < K.guardR); if (!g) return 0; const n = amt * K.guard; if (g.st.inv > 0) return n;
-    let left = n * (1 - g.dr); if (g.sh > 0) { const a = Math.min(g.sh, left); g.sh -= a; left -= a; } g.hp = Math.max(1, g.hp - left); g.dmgT = this.t; g.stats.guard += n; e.aided[g.id] = this.t; g.guN += n;
+    let left = n * (1 - g.dr); if (g.sh > 0) { const a = Math.min(g.sh, left); g.sh -= a; left -= a; if (g.shBy) { g.shBy.stats.shield += a; this.fill(g.shBy, a, g.shI === 3 ? 2 : 1); } } g.hp = Math.max(1, g.hp - left); g.dmgT = this.t; g.stats.guard += n; this.fill(g, n, 0); e.aided[g.id] = this.t; g.guN += n;
     if (this.t > g.guT && g.guN > 8) { g.guT = this.t + .5; this.emit('aid', { k: 'guard', u: g.id, to: e.id, n: g.guN, t: 0, i: -1, x: e.x, z: e.z }); g.guN = 0; } return n;
   }
   /* a hero slows, holds or weakens an enemy hero: counted in seconds, and told once each time it starts */
@@ -369,7 +377,7 @@ class Sim {
   haste(u, a, t) { u.st.haste = Math.max(u.st.haste || 0, t); u.hasteA = a; }
   status(src, e, o) {
     if (e.dead || e.kind === 'tower' || e.kind === 'core' || e.st.inv > 0) return;
-    if (e.kind === 'boss') { if (o.slow) { e.st.slow = Math.max(e.st.slow || 0, o.slowT || 1.5); e.slowA = Math.max(e.slowA, o.slow * .4); } if (o.burn) e.dots.push({ src, dps: o.burn, t: o.burnT || 3, tick: 0 }); return; } // too big to shove or stun
+    if (e.kind === 'boss') { if (o.slow) { e.st.slow = Math.max(e.st.slow || 0, o.slowT || 1.5); e.slowA = Math.max(e.slowA, o.slow * .4); } if (o.burn) e.dots.push({ src, dps: o.burn, t: o.burnT || 3, tick: 0, da: o.ab || 0 }); return; } // too big to shove or stun
     const ten = e.st.giant ? .4 : 1;
     { const hold = Math.max(o.stun || 0, o.root || 0, o.air || 0) * ten; if (hold > .25) this.hinder(src, e, 'hold', 1, hold); if (o.slow >= .2) this.hinder(src, e, 'slow', o.slow, o.slowT || 1.5); if (o.weak) { this.hinder(src, e, 'weaken', TUNE.aid.weak, o.weak); e.st.weak = Math.max(e.st.weak || 0, o.weak); } }
     if (o.stun) { e.st.stun = Math.max(e.st.stun || 0, o.stun * ten); e.casting = null; }
@@ -380,9 +388,9 @@ class Sim {
     if (o.pull && src) { const dx = src.x - e.x, dz = src.z - e.z, l = hyp(dx, dz) || 1, k = Math.max(0, l - 1.6) * ten; e.kx = dx / l * k * 5; e.kz = dz / l * k * 5; }
     if (o.sink) { e.st.sink = e.sinkD = o.sink * ten; e.st.stun = Math.max(e.st.stun || 0, o.sink * ten); e.casting = null; }
     if (o.fear && src) { if (e.kind === 'hero') { e.st.fear = Math.max(e.st.fear || 0, o.fear * ten); e.fearX = src.x; e.fearZ = src.z; e.casting = null; this.emit('txt', { x: e.x, z: e.z, y: 2.6, s: 'Terrified', c: '#e0b0ff', to: e.id }); } else e.st.stun = Math.max(e.st.stun || 0, .6); }
-    if (o.slam && src) { e.slamT = this.t + .55; e.slamN = o.slam; e.slamBy = src; }
+    if (o.slam && src) { e.slamT = this.t + .55; e.slamN = o.slam; e.slamBy = src; e.slamAb = o.ab || 1; }
     if (o.tug && src) { e.kx = ((o.kx ?? src.x) - e.x) * o.tug * 5 * ten; e.kz = ((o.kz ?? src.z) - e.z) * o.tug * 5 * ten; } // drawn part of the way to a point
-    if (o.burn) e.dots.push({ src, dps: o.burn, t: o.burnT || 3, tick: 0 });
+    if (o.burn) e.dots.push({ src, dps: o.burn, t: o.burnT || 3, tick: 0, da: o.ab || 0 });
   }
   hit(src, e, o) { const a = o.dmg ? this.hurt(src, e, o.dmg, o) : 0; if (!e.dead) this.status(src, e, o); this.emit('hit', { x: e.x, z: e.z, to: e.id, by: src ? src.id : null, look: o.look || (src && src.hid), big: o.big }); return a; }
   circle(u, x, z, r, o, ok) { let n = 0; for (const e of this.foes(u)) if (hyp(e.x - x, e.z - z) < r + e.r && (!ok || ok(e))) { this.hit(u, e, o); n++; } return n; }
@@ -412,7 +420,7 @@ class Sim {
   finish(team, why) { if (this.over) return; this.over = { team, why, t: this.t }; this.emit('over', { team, why }); }
   xp(u, n) { if (this.o.practice) return;
     u.xp += n; while (u.lvl < TUNE.maxLevel && u.xp >= TUNE.levelXp(u.lvl)) {
-      u.xp -= TUNE.levelXp(u.lvl); u.lvl++; const h = u.hp, m = u.max; this.restat(u); u.hp = u.dead ? 0 : Math.min(u.max, h + (u.max - m) + u.max * .1); this.emit('level', { u });
+      u.xp -= TUNE.levelXp(u.lvl); u.lvl++; const h = u.hp, m = u.max; this.restat(u); u.hp = u.dead ? 0 : Math.min(u.max, h + (u.max - m) + u.max * .1); this.emit('level', { u }); { let n = 0, sum = 0; for (const h of this.units) if (h.kind === 'hero' && !h.owner) { n++; sum += h.lvl; } this.lvA = n ? sum / n : 1; }
       if (u.lvl === 3 || u.lvl === 6 || u.lvl === 9) this.offer(u);
     }
   }
@@ -484,9 +492,9 @@ class Sim {
           this.after(1.62, () => live() && F('palm', { x, z, r: a.radius + 1.5, great: 1 })); for (let k = 0; k < 9; k++) this.after(.62 + k * .18 - (k === 8 ? .02 : 0), () => { if (!live()) return; const s = d + k * 2.4, last = k === 8; u.x = x + Math.sin(s) * 2.9; u.z = z + Math.cos(s) * 2.9; pushIn(u, .5); u.dir = s + Math.PI; F('toll', { x, z, sx: u.x, sz: u.z, d: u.dir, k, r: a.radius }); this.circle(u, x, z, a.radius + (last ? 1.5 : 0), last ? { dmg: 120 * p, kb: 3, air: .5, ab, big: 1, look: 'tang' } : { dmg: 27 * p, slow: .45, slowT: .4, ab, look: 'tang' }); }); }],
       sha: [
         () => { const e = this.friends(u, a.range).sort((q, w) => q.hp / q.max - w.hp / w.max)[0]; F('wards'); this.guardWith(u, u, e ? 5 : 7, 8); if (e) this.guardWith(u, e, 4, 8); this.circle(u, u.x, u.z, 3.2, { dmg: 34 * p, slow: .25, slowT: 1, ab }); },
-        () => { this.zone({ src: u, team: u.team, x, z, look: 'sand', r: a.radius, dur: 3, tick: .5, o: { dmg: 20 * p, ab, slow: .5, slowT: .7 }, end: (Z) => { F('pitend', { x: Z.x, z: Z.z, r: a.radius }); this.circle(u, Z.x, Z.z, a.radius, { dmg: 52 * p, sink: .95, ab, big: 1 }); this.pour(u, Z.x, Z.z, a.radius, 5); } }); },
-        () => { F('river'); this.dash(u, d, a.range, 21, { w: a.width, o: { dmg: 70 * p, kb: 1.5, ab, look: 'sha' }, water: 1, onHit: e => this.heal(u, u.max * (e.kind === 'hero' ? .03 : .01)), aidR: a.aid.r, aid: e => this.aid(u, e, 'shield', 74 * p, 2, 3.5) }); for (let k = 0; k < 4; k++) { const q = { x: u.x + Math.sin(d) * (1 + k * 2.3), z: u.z + Math.cos(d) * (1 + k * 2.3) }; pushIn(q, .3); this.after(k * .11, () => this.pour(u, q.x, q.z, 2, 6)); } },
-        () => { F('flood', { len: a.range, w: a.width }); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 19, range: a.range, r: a.width / 2, look: 'flood', pierce: 1, o: { dmg: 205 * p, kb: 5, kd: d, stun: .7, ab, big: 1 } }); for (let k = 0; k < 6; k++) { const q = { x: u.x + Math.sin(d) * (2 + k * 3.7), z: u.z + Math.cos(d) * (2 + k * 3.7) }; if (walkDist(q.x, q.z) < 0) this.after(.1 + k * .2, () => this.pour(u, q.x, q.z, 2.9, 5.5)); } }],
+        () => { this.zone({ src: u, team: u.team, x, z, look: 'sand', r: a.radius, dur: 3, tick: .5, o: { dmg: 20 * p, ab, slow: .5, slowT: .7 }, end: (Z) => { F('pitend', { x: Z.x, z: Z.z, r: a.radius }); this.circle(u, Z.x, Z.z, a.radius, { dmg: 52 * p, sink: .95, ab, big: 1 }); this.pour(u, Z.x, Z.z, a.radius, 5, ab); } }); },
+        () => { F('river'); this.dash(u, d, a.range, 21, { w: a.width, o: { dmg: 70 * p, kb: 1.5, ab, look: 'sha' }, water: 1, onHit: e => this.heal(u, u.max * (e.kind === 'hero' ? .03 : .01)), aidR: a.aid.r, aid: e => this.aid(u, e, 'shield', 74 * p, 2, 3.5) }); for (let k = 0; k < 4; k++) { const q = { x: u.x + Math.sin(d) * (1 + k * 2.3), z: u.z + Math.cos(d) * (1 + k * 2.3) }; pushIn(q, .3); this.after(k * .11, () => this.pour(u, q.x, q.z, 2, 6, ab)); } },
+        () => { F('flood', { len: a.range, w: a.width }); this.proj({ src: u, team: u.team, x: u.x, z: u.z, dir: d, spd: 19, range: a.range, r: a.width / 2, look: 'flood', pierce: 1, o: { dmg: 205 * p, kb: 5, kd: d, stun: .7, ab, big: 1 } }); for (let k = 0; k < 6; k++) { const q = { x: u.x + Math.sin(d) * (2 + k * 3.7), z: u.z + Math.cos(d) * (2 + k * 3.7) }; if (walkDist(q.x, q.z) < 0) this.after(.1 + k * .2, () => this.pour(u, q.x, q.z, 2.9, 5.5, ab)); } }],
       bajie: [
         () => { F('rake', { r: a.range, half: a.angle }); this.cone(u, d, a.range, a.angle, { dmg: 90 * p, pull: 1, slow: .35, slowT: 1.4, ab, big: 1 }); },
         () => { F('feast'); this.shield(u, u.max * .16, 4); for (let k = 0; k < 5; k++) this.after(k * .4, () => this.heal(u, u.max * .046)); for (const e of this.friends(u, a.aid.r)) for (let k = 0; k < 3; k++) this.after(.3 + k * .5, () => { if (!u.dead) this.aid(u, e, 'heal', 32 * p, 1); }); },
@@ -580,11 +588,11 @@ class Sim {
     else if (MAP.gim === 'pads') { for (const u of heroes) { if ((u.padT = (u.padT || 0) - dt) > 0 || u.dash || u.st.stun > 0 || u.st.root > 0) continue; const b = MAP.pads.find(q => hyp(u.x - q.x, u.z - q.z) < q.r); if (!b) continue; const [tx, tz] = b.to; u.padT = 5; const L = hyp(tx - u.x, tz - u.z); this.dash(u, Math.atan2(tx - u.x, tz - u.z), L, L / clamp(L / 22, .8, 1.3), { h: 7.4, cloud: 1, soft: 0 }); this.emit('fx', { n: 'launch', x: b.x, z: b.z, team: u.team }); } }
   }
   tick(u, dt) {
-    u.ox = u.x; u.oz = u.z; if (u.kind === 'hero') { for (let i = 0; i < 4; i++) u.cds[i] = Math.max(0, u.cds[i] - dt); u.dodgeCd = Math.max(0, u.dodgeCd - dt); }
+    u.ox = u.x; u.oz = u.z; if (u.kind === 'hero') { for (let i = 0; i < 4; i++) u.cds[i] = Math.max(0, u.cds[i] - (i === 3 ? dt * TUNE.ult.idle : dt)); u.dodgeCd = Math.max(0, u.dodgeCd - dt); }
     if (u.act) { u.act.t += dt; if (u.act.t > u.act.d) u.act = null; }
     if (u.dead) { if (u.kind === 'hero' && (u.respawn -= dt) <= 0) { u.dead = false; u.saved = 0; u.ghostT = 0; u.hp = u.max; [u.x, u.z] = u.team ? MapKit.flip(MAP, MAP.spawn) : MAP.spawn; u.x += (u.slot - 1) * 3; pushIn(u, .5); u.actT = u.dmgT = -9; u.dir = u.team ? 0 : Math.PI; u.kx = u.kz = 0; u.y = 0; u.res = u.D.res === 'spirit' ? 40 : meterAt(u.D.res); u.ward = u.hopN = u.hold = 0; u.st = newSt({ inv: 1.2 }); u.ai.mode = 'push'; this.emit('respawn', { u }); } return; }
     fadeSt(u.st, dt); if (u.sh > 0 && (u.shT -= dt) <= 0) u.sh = 0; if (!(u.st.slow > 0)) u.slowA = 0;
-    for (let i = u.dots.length - 1; i >= 0; i--) { const d = u.dots[i]; d.t -= dt; d.tick += dt; if (d.tick > .5) { d.tick -= .5; this.hurt(d.src, u, d.dps * .5, { dot: 1 }); if (u.dead) return; if (u.dots[i] !== d) break; } if (d.t <= 0) u.dots.splice(i, 1); }
+    for (let i = u.dots.length - 1; i >= 0; i--) { const d = u.dots[i]; d.t -= dt; d.tick += dt; if (d.tick > .5) { d.tick -= .5; this.hurt(d.src, u, d.dps * .5, { dot: 1, da: d.da }); if (u.dead) return; if (u.dots[i] !== d) break; } if (d.t <= 0) u.dots.splice(i, 1); }
     u.atkCd -= dt; u.y = 0; if (u.st.air > 0) u.y = Math.sin(Math.PI * (1 - u.st.air / u.airD)) * 1.8; if (u.st.sink > 0) u.y = -1.9 * Math.min(1, (u.sinkD - u.st.sink) / .22, u.st.sink / .3);
     const K = Math.exp(-5 * dt); if (Math.abs(u.kx) + Math.abs(u.kz) > .05) { u.x += u.kx * dt; u.z += u.kz * dt; u.kx *= K; u.kz *= K; } else u.kx = u.kz = 0;
     if (u.kind === 'tower' || u.kind === 'core') return this.tickTower(u, dt); if (u.kind === 'minion' || u.kind === 'pet') this.tickMinion(u, dt); else if (u.kind === 'boss') this.tickBoss(u, dt); else this.tickHero(u, dt);
@@ -596,7 +604,7 @@ class Sim {
     u.scale = lerp(u.scale, u.st.giant > 0 ? 1.85 : u.st.huge > 0 ? 3.1 : 1, 1 - Math.exp(-(u.st.huge > 0 ? 5 : 7) * dt)); u.r = .6 * Math.min(1.75, u.scale);
     this.meter(u, dt); this.xp(u, dt * 1.6); if (u.fed > 0) u.fed -= TUNE.aid.calm * dt;
     if (hyp(u.x, u.z - -fwd(u.team) * MAP.core) < 11) this.heal(u, u.max * .16 * dt, true); const ooc = this.t - u.dmgT > 5; this.heal(u, u.max * (ooc ? (u.hid === 'bajie' ? .035 : .012) : .002) * dt, true);
-    if (u.hid === 'tang') for (const a of this.units) if (a.kind === 'hero' && a.team === u.team && !a.dead && dist(a, u) < 9) { const b = a.hp; this.heal(a, a.max * (a === u ? .009 : .013) * dt, true); if (a !== u) u.stats.heal += a.hp - b; }
+    if (u.hid === 'tang') for (const a of this.units) if (a.kind === 'hero' && a.team === u.team && !a.dead && dist(a, u) < 9) { const b = a.hp; this.heal(a, a.max * (a === u ? .009 : .013) * dt, true); if (a !== u) { u.stats.heal += a.hp - b; this.fill(u, a.hp - b, 0); } }
     if (!u.isPlayer || this.o.auto) { this.think(u, dt); this.lookAfter(u); this.walk(u, dt); }
     this.cloud(u, dt);
     if (u.casting) { if (u.st.stun > 0) u.casting = null; else if ((u.casting.t -= dt) <= 0) this.fire(u); }

@@ -3,7 +3,7 @@ class_name Match extends Node3D
 const STEP := 1.0 / 60.0
 signal over(won: bool)
 var s; var P: Dictionary; var o := {}; var arena: Arena; var life: Life; var ways: Ways; var ults := {}; var views: Views; var fx: Fx; var hud: Hud; var snd: Snd; var cam: Camera3D
-var acc := 0.0; var job := -1; var work := 0.0; var al := 0.0; var clock := 0.0; var cost := 0.0; var paused := false; var slowT := 0.0; var slowK := 1.0; var camP := Vector3.ZERO; var zoomK := 1.0; var ultT := 0.0; var ultK := 0.0; var endT := -1.0; var won := false; var wake := 0.0
+var told_ult := false; var acc := 0.0; var job := -1; var work := 0.0; var al := 0.0; var clock := 0.0; var cost := 0.0; var paused := false; var slowT := 0.0; var slowK := 1.0; var camP := Vector3.ZERO; var zoomK := 1.0; var ultT := 0.0; var ultK := 0.0; var endT := -1.0; var won := false; var wake := 0.0
 var things := {}; var key_ := 0; var zonesV := {}; var shotsV := {}; var marks: Array[MeshInstance3D] = []; var used := 0; var hot: Array = []; var you: MeshInstance3D; var want = null; var lock = null; var openD := 9.5; var heartT := 0.0; var dome := 9.5
 var ready_ := false; var bossOn := false; var tuneT := 0.0; var surge_ := 60.05; var intro = null; var land := 0.0; var from_ := []; var stick := Vector2.ZERO; var hold := false; var dodge := false; var aiming = null # what the hands say (hud.gd fills these in)
 func begin(opts: Dictionary, a: Arena, S: Snd):
@@ -201,6 +201,7 @@ func handle(e: Dictionary):
 				if u.id == P.id:
 					slowT = 0.38; slowK = 0.28; snd.play("cutin"); hud.cut(u)
 					if not snd.motif(str(u.get("hid")), 0): snd.play("gong")
+					if not told_ult: told_ult = true; get_tree().create_timer(3.2).timeout.connect(func(): if is_inside_tree(): hud.feed("Damage and healing refill your ultimate", true))
 				elif near(u.x, u.z) > 0.2 and u.team != P.team: snd.play("warn"); hud.warn(u); snd.motif(str(u.get("hid")), 2)
 				elif near(u.x, u.z) > 0.2: hud.feed(str(u.D.name) + ": " + str(u.D.ab[3].n), true); snd.motif(str(u.get("hid")), 1)
 			elif u.id == P.id: hud.text(u.x, 3.1, u.z, u.D.ab[i].n, "#ffe7a8", 0.92, null)

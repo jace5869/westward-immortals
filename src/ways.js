@@ -15,12 +15,12 @@ Object.assign(Sim.prototype, {
   swell(e, amt) { for (const s of this.rivers[e.team]) if (!s.dead && (s === e || dist(s, e) < 9)) s.res = Math.min(100, s.res + amt / e.max * (s === e ? 80 : 40)); },
   /* a skull takes part of the blow and bites. Returns what it took */
   skull(e, S, amt) {
-    const by = e.wardBy, n = Math.min(amt, 15 * this.pow(by)); e.ward--; by.stats.shield += n; if (by !== e) e.aided[by.id] = this.t; this.emit('fx', { n: 'skullblock', u: e.id, x: e.x, z: e.z, d: Math.atan2(S.x - e.x, S.z - e.z), team: e.team, left: e.ward });
+    const by = e.wardBy, n = Math.min(amt, 15 * this.pow(by)); e.ward--; by.stats.shield += n; this.fill(by, n, 1); if (by !== e) e.aided[by.id] = this.t; this.emit('fx', { n: 'skullblock', u: e.id, x: e.x, z: e.z, d: Math.atan2(S.x - e.x, S.z - e.z), team: e.team, left: e.ward });
     if (!S.dead && S.kind !== 'tower' && S.kind !== 'core' && dist(S, e) < 13) this.proj({ src: by, team: e.team, x: e.x, z: e.z, dir: Math.atan2(S.x - e.x, S.z - e.z), spd: 20, range: 16, r: .5, look: 'mouth', home: S, turn: 12, o: { dmg: 32 * this.pow(by), slow: .2, slowT: 1, ab: 1 } }); return n;
   },
   guardWith(u, e, n, t) { e.ward = n; e.wardT = t; e.wardBy = u; if (e !== u) { e.aided[u.id] = this.t; this.emit('aid', { k: 'shield', u: u.id, to: e.id, n: 0, t, i: 0, x: e.x, z: e.z }); } },
   /* river water on the ground: slows and wears down foes, hurries friends, heals Sha. Two pools of one side on one spot count once: wetT for harm, wetA for help */
-  pour(u, x, z, r, dur) { const p = this.pow(u); this.zone({ src: u, team: u.team, x, z, look: 'stream', r, dur, tick: .4, wet: 1, o: { dmg: 5 * p, slow: .2, slowT: .6, ab: 1, look: 'stream' }, aidR: 0, aid: e => { if (this.t < e.wetA) return; e.wetA = this.t + .35; if (e === u) this.heal(u, 2 * p, true); if (!(e.st.haste > .3 && e.hasteA > .22)) this.haste(e, .22, .7); } }); },
+  pour(u, x, z, r, dur, ab = 1) { const p = this.pow(u); this.zone({ src: u, team: u.team, x, z, look: 'stream', r, dur, tick: .4, wet: 1, o: { dmg: 5 * p, slow: .2, slowT: .6, ab, look: 'stream' }, /* ab: the ability that poured it; the ultimate's pools are still the ultimate */ aidR: 0, aid: e => { if (this.t < e.wetA) return; e.wetA = this.t + .35; if (e === u) this.heal(u, 2 * p, true); if (!(e.st.haste > .3 && e.hasteA > .22)) this.haste(e, .22, .7); } }); },
   /* a wall of wind across direction d */
   windWall(u, x, z, d) { const w = { x, z, d, nx: Math.sin(d), nz: Math.cos(d), half: 3.8, t: 4.5, team: u.team, src: u, seen: new Map() }; this.walls.push(w); this.emit('fx', { n: 'windwall', u: u.id, x, z, d, half: w.half, t: w.t, team: u.team }); },
   tickWalls(dt) {
@@ -40,7 +40,7 @@ Object.assign(Sim.prototype, {
     } return false;
   },
   /* thrown against a wall or the edge */
-  crash(u) { const by = u.slamBy; u.slamT = 0; u.kx = u.kz = 0; this.emit('fx', { n: 'wallslam', x: u.x, z: u.z, u: u.id, d: 0, team: by.team }); this.hurt(by, u, u.slamN, { ab: 1 }); if (!u.dead) this.status(by, u, { stun: .9 }); },
+  crash(u) { const by = u.slamBy; u.slamT = 0; u.kx = u.kz = 0; this.emit('fx', { n: 'wallslam', x: u.x, z: u.z, u: u.id, d: 0, team: by.team }); this.hurt(by, u, u.slamN, { ab: u.slamAb || 1 }); if (!u.dead) this.status(by, u, { stun: .9 }); },
   /* nothing solid between u and the near side of e */
   inSight(u, e) { const d = dist(u, e) || 1, k = Math.max(0, d - e.r - .4) / d; return sees(u.x, u.z, u.x + (e.x - u.x) * k, u.z + (e.z - u.z) * k); },
   /* the Bone Spirit's touch: one pulse of the thread between her and T. It grows while it holds the same one */
