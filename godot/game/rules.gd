@@ -16,6 +16,7 @@ var n = null
 var structs = null
 var kegs = null
 var t = null
+var lvA = null
 var units = null
 var projs = null
 var zones = null
@@ -58,7 +59,7 @@ func rnd() -> float: # the same dice as src/sim.js
 
 func tables():
 	NAV = {"x": 0.0, "z": 0.0}
-	TUNE = {"waveEvery": 15.0, "towerHp": [1750.0, 2100.0], "coreHp": 2900.0, "surgeAt": 150.0, "decreeAt": 300.0, "structMul": _f14, "levelXp": (func(l = null): return (55.0 + (24.0 * l))), "maxLevel": 15.0, "diff": [{"think": 0.65, "err": 0.45, "dmg": 0.7, "hp": 0.86, "dodge": 0.05, "cast": 0.34, "toYou": 0.76, "focus": 6.0, "ally": 0.88, "wall": [0.34, 0.13], "wallT": 205.0, "team": {"think": 0.5, "err": 0.37, "dmg": 0.78, "hp": 0.92, "dodge": 0.1, "cast": 0.45, "toYou": 0.79, "focus": 4.0}}, {"think": 0.46, "err": 0.28, "dmg": 0.862, "hp": 0.975, "dodge": 0.16, "cast": 0.5, "toYou": 0.888, "focus": 3.0, "ally": 0.92, "wall": [0.62, 0.36], "team": {"think": 0.36, "cast": 0.6, "dmg": 0.87, "hp": 0.985, "toYou": 0.89, "ally": 0.89, "wall": [0.62, 0.48]}}, {"think": 0.3, "err": 0.18, "dmg": 0.915, "hp": 0.99, "dodge": 0.32, "cast": 0.7, "toYou": 0.92, "focus": 1.0, "ally": 0.92, "wall": [0.9, 0.8], "team": {"dmg": 0.935, "hp": 1.02, "toYou": 0.915, "ally": 0.905}}], "duel": {"wukong": 0.86, "tang": 0.73, "sha": 1.1, "bajie": 1.05, "dragon": 0.98, "fan": 1.23, "bull": 1.04, "bone": 1.09}, "allySkill": {"think": 0.28, "err": 0.15, "dodge": 0.4, "cast": 0.8}, "aid": {"tire": 0.65, "full": 0.3, "calm": 0.03, "late": 0.5, "guard": 0.25, "guardAt": 0.5, "guardR": 5.5, "weak": 0.25, "wilt": 0.5}, "lateFall": 0.07, "ride": {"after": 3.0, "speed": 0.9}, "shrine": {"open": 20.0, "time": 3.5, "dmg": 0.1}, "boss": {"wake": 75.0, "hp": 5600.0, "duel": 0.5, "dmg": 62.0, "dmgT": 0.32, "spd": 3.6, "siege": 5.2, "tamed": 0.75, "life": 60.0}}
+	TUNE = {"waveEvery": 15.0, "towerHp": [1750.0, 2100.0], "coreHp": 2900.0, "surgeAt": 150.0, "decreeAt": 300.0, "structMul": _f14, "levelXp": (func(l = null): return (55.0 + (24.0 * l))), "maxLevel": 15.0, "diff": [{"think": 0.65, "err": 0.45, "dmg": 0.7, "hp": 0.86, "dodge": 0.05, "cast": 0.34, "toYou": 0.76, "focus": 6.0, "ally": 0.88, "wall": [0.34, 0.13], "wallT": 205.0, "team": {"think": 0.5, "err": 0.37, "dmg": 0.78, "hp": 0.92, "dodge": 0.1, "cast": 0.45, "toYou": 0.79, "focus": 4.0}}, {"think": 0.46, "err": 0.28, "dmg": 0.862, "hp": 0.975, "dodge": 0.16, "cast": 0.5, "toYou": 0.888, "focus": 3.0, "ally": 0.92, "wall": [0.62, 0.36], "team": {"think": 0.36, "cast": 0.6, "dmg": 0.87, "hp": 0.985, "toYou": 0.89, "ally": 0.89, "wall": [0.62, 0.48]}}, {"think": 0.3, "err": 0.18, "dmg": 0.915, "hp": 0.99, "dodge": 0.32, "cast": 0.7, "toYou": 0.92, "focus": 1.0, "ally": 0.92, "wall": [0.9, 0.8], "team": {"dmg": 0.935, "hp": 1.02, "toYou": 0.915, "ally": 0.905}}], "duel": {"wukong": 0.86, "tang": 0.73, "sha": 1.1, "bajie": 1.05, "dragon": 0.98, "fan": 1.23, "bull": 1.04, "bone": 1.09}, "allySkill": {"think": 0.28, "err": 0.15, "dodge": 0.4, "cast": 0.8}, "aid": {"tire": 0.65, "full": 0.3, "calm": 0.03, "late": 0.5, "guard": 0.25, "guardAt": 0.5, "guardR": 5.5, "weak": 0.25, "wilt": 0.5}, "lateFall": 0.07, "ult": {"idle": 0.5, "ab": 1.2, "rest": 0.35, "per": {"wukong": 130.0, "tang": 125.0, "sha": 130.0, "bajie": 95.0, "dragon": 135.0, "fan": 100.0, "bull": 105.0, "bone": 105.0}}, "ride": {"after": 3.0, "speed": 0.9}, "shrine": {"open": 20.0, "time": 3.5, "dmg": 0.1}, "boss": {"wake": 75.0, "hp": 5600.0, "duel": 0.5, "dmg": 62.0, "dmgT": 0.32, "spd": 3.6, "siege": 5.2, "tamed": 0.75, "life": 60.0}}
 	BOONS = [{"id": "hp", "n": "Peach of Longevity", "d": "+20% health", "f": _f16}, {"id": "pow", "n": "Golden Fillet", "d": "+18% ability power", "f": _f17}, {"id": "atk", "n": "Black Iron of the East Sea", "d": "+20% attack damage", "f": _f18}, {"id": "spd", "n": "Cloud-Treading Boots", "d": "+12% movement", "f": _f19}, {"id": "cd", "n": "Heart Sutra", "d": "Abilities recharge 20% faster", "f": _f20}, {"id": "ls", "n": "Vermilion Talisman", "d": "Heal for 12% of damage dealt", "f": _f21}, {"id": "burn", "n": "Sacred Ember", "d": "Attacks set foes alight", "f": _f22}, {"id": "dr", "n": "Tortoise Shell", "d": "Take 12% less damage", "f": _f23}, {"id": "as", "n": "Tiger-Skin Wraps", "d": "+22% attack speed", "f": _f24}, {"id": "siege", "n": "Heaven-Breaking Drum", "d": "+35% damage to guardians", "f": _f25}]
 	TROPHIES = {"flame": {"slot": "head", "n": "Samadhi Flame", "d": "Abilities hit 6% harder", "f": _f26}, "bamboo": {"slot": "head", "n": "Tiger Hood", "d": "Attacks hit 5% harder", "f": _f27}, "snow": {"slot": "head", "n": "Rhino Horn Helm", "d": "7% more health", "f": _f28}, "market": {"slot": "head", "n": "Lion Dance Mask", "d": "Abilities recharge 6% faster", "f": _f29}, "hell": {"slot": "head", "n": "Underworld Horns", "d": "Heal for 4% of the damage you deal", "f": _f30}, "terrace": {"slot": "back", "n": "Crane Wings", "d": "Move 5% faster", "f": _f31}, "palace": {"slot": "back", "n": "Dragon Turtle Shell", "d": "Take 5% less damage", "f": _f32}, "court": {"slot": "back", "n": "Celestial Ribbon", "d": "Dodge is ready one second sooner", "f": _f33}, "desert": {"slot": "back", "n": "Scorpion Tail", "d": "Attacks poison the target", "f": _f34}, "webs": {"slot": "back", "n": "Spider Legs", "d": "Attack 5% faster", "f": _f35}}
 	HEROES = {"wukong": {"name": "Sun Wukong", "zh": "孫悟空", "title": "The Monkey King", "role": "Fighter", "help": "You make space. Your staff shoves foes off your friends, and your clones draw the blows.", "res": "qi", "hp": 860.0, "hpL": 72.0, "atk": 54.0, "atkL": 5.4, "spd": 6.7, "as": 0.52, "range": 3.1, "arc": 1.15, "lunge": 1.4, "col": "#ffc53d", "dr": 0.1, "passive": ["Stone-Born", "Dropping below 30% health hardens you, granting a shield. Once every 35s."], "ab": [{"n": "Sea-Splitter", "d": "Tell the staff to grow. It shoots out the length of the lane and shoves whatever it meets.", "cd": 6.0, "cost": 22.0, "wind": 0.16, "dur": 0.5, "aim": "line", "range": 12.0, "width": 1.5, "ai": "dmg"}, {"n": "A Fistful of Kings", "d": "Pluck a tuft of hair and blow: three more Monkey Kings fight for 7 seconds.", "cd": 14.0, "cost": 30.0, "wind": 0.2, "dur": 0.45, "aim": "self", "range": 9.0, "ai": "summon"}, {"n": "Leap to World’s Edge", "d": "Somersault to a spot on your cloud and slam down, slowing foes.", "cd": 9.0, "cost": 22.0, "wind": 0.05, "dur": 0.7, "aim": "spot", "range": 10.0, "radius": 3.2, "ai": "gap", "hit": 1.0}, {"n": "The Pillar That Pinned the Sea", "d": "Grow into a giant for 7 seconds and bring down the staff that once held the ocean floor. It crushes the whole lane.", "cd": 46.0, "cost": 0.0, "wind": 0.3, "dur": 1.15, "aim": "line", "range": 22.0, "width": 4.6, "ai": "ultline"}]}, "tang": {"name": "Tang Sanzang", "zh": "唐三藏", "title": "The Golden Cicada", "role": "Healer", "sup": 1.0, "help": "Stay near your friends. Your aura heals them, and your bell heals everyone it passes.", "res": "spirit", "hp": 825.0, "hpL": 63.0, "atk": 36.0, "atkL": 3.9, "spd": 6.5, "as": 0.36, "range": 2.9, "arc": 1.2, "lunge": 4.2, "col": "#ffd873", "passive": ["Cicada’s Grace", "You and friends near you steadily regain health."], "ab": [{"n": "Sandals of Thunder", "d": "Dash straight through your enemies, striking each one. Very short recharge.", "cd": 2.6, "cost": 20.0, "wind": 0.0, "dur": 0.3, "aim": "dash", "range": 7.5, "width": 1.7, "ai": "gap"}, {"n": "The Palm No One Leaves", "d": "Drag in everyone around you, then Buddha’s golden hand comes down on them. It once held the Monkey King for five hundred years.", "cd": 5.0, "cost": 35.0, "wind": 0.1, "dur": 0.7, "aim": "self", "range": 6.5, "radius": 6.5, "ai": "pull"}, {"n": "Cold Mountain Bell", "d": "Strike a bell of golden light; its peal rolls forward as a wave. It hurts foes, heals friends and frees them from slows.", "cd": 4.0, "cost": 40.0, "wind": 0.22, "dur": 0.55, "aim": "line", "range": 11.0, "width": 3.2, "ai": "dmg", "aid": {"k": "heal", "r": 2.4}}, {"n": "Nine Tolls for the Wicked", "d": "A temple bell the size of a hall drops from the sky. Your shadows strike it eight times, and Buddha’s palm breaks it on the ninth. You cannot be harmed.", "cd": 44.0, "cost": 0.0, "wind": 0.2, "dur": 1.9, "aim": "spot", "range": 9.0, "radius": 6.0, "ai": "ultspot"}]}, "sha": {"name": "Sha Wujing", "zh": "沙悟淨", "title": "Friar of the Flowing Sands", "role": "Protector", "sup": 1.0, "help": "Stand between your friends and the foe. The harder you are hit, the more you can do, and your river decides where the fight happens.", "res": "tide", "hp": 800.0, "hpL": 62.0, "atk": 41.0, "atkL": 4.1, "spd": 6.2, "as": 0.64, "range": 3.7, "arc": 1.45, "lunge": 1.8, "col": "#3f9bff", "passive": ["General of the Broken Cup", "Blows on you and on friends near you raise your Tide. The higher it stands, the less you are hurt, up to 25%."], "ab": [{"n": "The Nine Who Came Before", "d": "Nine skulls leave your necklace to guard you and the friend who needs it most. Each one takes a blow for you and bites whoever struck it.", "cd": 12.0, "cost": 36.0, "wind": 0.05, "dur": 0.4, "aim": "self", "range": 9.0, "radius": 9.0, "ai": "ward", "aid": {"k": "shield", "r": 0.0}}, {"n": "Where No Feather Floats", "d": "Open a sinking pit. It slows whoever stands in it, then swallows them whole and spits them out.", "cd": 9.0, "cost": 36.0, "wind": 0.2, "dur": 0.5, "aim": "spot", "range": 9.0, "radius": 3.8, "ai": "zone"}, {"n": "Drowned Man’s Stride", "d": "Surge forward as a wave, knocking foes aside. Friends you pass get a water shield, and the river stays behind you: it slows foes, hurries friends and heals you.", "cd": 8.0, "cost": 28.0, "wind": 0.0, "dur": 0.4, "aim": "dash", "range": 8.0, "width": 2.0, "ai": "gap", "hit": 1.0, "aid": {"k": "shield", "r": 2.4}}, {"n": "The River With No Far Shore", "d": "Call the whole river. A towering wave, and the giant who lives in it, carry enemies away. The lane stays flooded.", "cd": 46.0, "cost": 0.0, "wind": 0.45, "dur": 0.9, "aim": "line", "range": 22.0, "width": 6.0, "ai": "ultline"}]}, "bajie": {"name": "Zhu Bajie", "zh": "豬八戒", "title": "Marshal of the Heavenly Canopy", "role": "Tank", "help": "Stand beside hurt friends and take part of every blow for them. Your buns feed them too.", "res": "qi", "hp": 950.0, "hpL": 84.0, "atk": 53.5, "atkL": 4.95, "spd": 6.0, "as": 0.68, "range": 3.2, "arc": 1.3, "lunge": 1.0, "col": "#ff8fa3", "dr": 0.1, "passive": ["Lard Armour", "Take 10% less damage and heal quickly out of a fight. When a friend beside you is badly hurt, you take a quarter of each blow for them."], "ab": [{"n": "Plough the Battlefield", "d": "Hook the ground with your rake, dragging foes in front towards you.", "cd": 7.0, "cost": 22.0, "wind": 0.22, "dur": 0.6, "aim": "cone", "range": 6.5, "angle": 0.75, "ai": "dmg"}, {"n": "A Hundred Buns, No Regrets", "d": "Wolf down steamed buns: heal over 2 seconds and gain a shield. Friends near you get a bun too.", "cd": 12.0, "cost": 28.0, "wind": 0.1, "dur": 0.7, "aim": "self", "range": 0.0, "ai": "heal", "aid": {"k": "heal", "r": 7.0}}, {"n": "Runaway Bridegroom", "d": "Barrel forward, bowling over everything in the way and stunning briefly.", "cd": 10.0, "cost": 25.0, "wind": 0.12, "dur": 0.6, "aim": "dash", "range": 9.5, "width": 2.1, "ai": "gap", "hit": 1.0}, {"n": "Heaven Drops a Pig", "d": "Leap out of sight, swell to the size of a hill, and land belly-first. Long stun.", "cd": 45.0, "cost": 0.0, "wind": 0.1, "dur": 1.1, "aim": "spot", "range": 12.0, "radius": 5.6, "ai": "ultspot"}]}, "dragon": {"name": "Bai Longma", "zh": "白龍馬", "title": "White Dragon Prince", "role": "Healing mage", "sup": 1.0, "help": "Let it rain where your friends are fighting. It heals them while it hurts the foe.", "res": "qi", "hp": 870.0, "hpL": 66.0, "atk": 53.0, "atkL": 5.3, "spd": 6.4, "as": 0.62, "range": 9.5, "col": "#8fe6ff", "shot": "water", "passive": ["Third Prince’s Temper", "Every third attack splashes nearby foes and chills them, slowing them down."], "ab": [{"n": "Winter’s Antler", "d": "Hurl a piercing antler of ice that slows everything it passes through.", "cd": 5.0, "cost": 20.0, "wind": 0.16, "dur": 0.42, "aim": "line", "range": 15.0, "width": 1.3, "ai": "dmg"}, {"n": "The Burned Pearl Weeps", "d": "The pearl you once set alight calls a cloudburst. The rain hurts foes, and heals you and the friends in it.", "cd": 8.0, "cost": 30.0, "wind": 0.2, "dur": 0.5, "aim": "spot", "range": 11.0, "radius": 3.6, "ai": "zone", "aid": {"k": "heal", "r": 1.6}}, {"n": "Nobody’s Horse", "d": "Gallop as a rush of water, then keep running at high speed.", "cd": 10.0, "cost": 20.0, "wind": 0.0, "dur": 0.35, "aim": "dash", "range": 7.0, "width": 1.4, "ai": "flee"}, {"n": "The Horse Was a Dragon", "d": "Drop the disguise. Your real body tears down the lane through everyone in it.", "cd": 46.0, "cost": 0.0, "wind": 0.5, "dur": 0.9, "aim": "line", "range": 28.0, "width": 4.4, "ai": "ultline"}]}, "fan": {"name": "Princess Iron Fan", "zh": "鐵扇公主", "title": "Lady of Palm-Leaf Cave", "role": "Wind dancer", "help": "Never stand still. Blow foes into walls, throw their shots back at them, and put the wind behind your friends.", "res": "gale", "hp": 915.0, "hpL": 72.0, "atk": 67.0, "atkL": 6.7, "spd": 6.9, "as": 0.6, "range": 5.6, "arc": 0.72, "sweep": 1.0, "glide": 1.0, "col": "#5fe0a8", "passive": ["Wind at Her Heels", "Striking never slows you down. Moving builds Gale, and with a full Gale your next blow flies on down the lane."], "ab": [{"n": "Begone, Monkey", "d": "One beat of the fan throws back everyone in front of you, and whoever hits a wall is stunned. Your friends get the wind at their backs.", "cd": 7.0, "cost": 22.0, "wind": 0.16, "dur": 0.45, "aim": "cone", "range": 8.0, "angle": 0.6, "ai": "dmg", "aid": {"k": "haste", "r": 9.0}}, {"n": "A Wife’s Opinion", "d": "Raise a wall of wind. It throws enemy shots back where they came from, shoves foes away, and hurries friends who step through.", "cd": 9.0, "cost": 28.0, "wind": 0.14, "dur": 0.5, "aim": "spot", "range": 7.0, "radius": 3.8, "wall": 1.0, "ai": "wall", "aid": {"k": "haste", "r": 0.0}}, {"n": "Leaf Under the Tongue", "d": "Ride a leaf in any direction, up to three times in a row, cutting whoever you pass. Nothing can touch you in the air.", "cd": 10.0, "cost": 20.0, "wind": 0.0, "dur": 0.3, "aim": "dash", "range": 4.8, "width": 1.8, "hops": 3.0, "ai": "flee"}, {"n": "Forty-Nine Beats of the Fan", "d": "The true fan opens, taller than a temple. Each beat blows foes further down the lane.", "cd": 46.0, "cost": 0.0, "wind": 0.4, "dur": 0.9, "aim": "cone", "range": 16.0, "angle": 0.62, "ai": "ultline"}]}, "bull": {"name": "Bull Demon King", "zh": "牛魔王", "title": "Great Sage Who Pacifies Heaven", "role": "Tank", "help": "Go in first. Your roar and your horns stop foes, so friends can strike or get away.", "res": "qi", "hp": 960.0, "hpL": 85.0, "atk": 54.5, "atkL": 5.05, "spd": 6.0, "as": 0.74, "range": 3.4, "arc": 1.25, "lunge": 1.2, "col": "#ff5a36", "dr": 0.06, "passive": ["Sees Only Red", "Attack faster the more hurt you are."], "ab": [{"n": "Crack Hell’s Roof", "d": "Your axe opens a molten crack that erupts down its length.", "cd": 7.0, "cost": 24.0, "wind": 0.28, "dur": 0.6, "aim": "line", "range": 11.0, "width": 2.0, "ai": "dmg"}, {"n": "Roar of Seven Sages", "d": "A roar stuns those close by and wraps you in a shield.", "cd": 12.0, "cost": 28.0, "wind": 0.15, "dur": 0.6, "aim": "self", "range": 5.0, "radius": 5.0, "ai": "near"}, {"n": "Meet the Horns", "d": "Lower your horns, charge and toss whoever you hit.", "cd": 10.0, "cost": 24.0, "wind": 0.12, "dur": 0.5, "aim": "dash", "range": 9.0, "width": 2.0, "ai": "gap", "hit": 1.0}, {"n": "Eight Hundred Miles of Fire", "d": "Raise the burning mountain under your enemies. It erupts, then keeps burning.", "cd": 46.0, "cost": 0.0, "wind": 0.4, "dur": 0.8, "aim": "spot", "range": 11.0, "radius": 5.6, "ai": "ultspot"}]}, "bone": {"name": "White Bone Spirit", "zh": "白骨精", "title": "Lady of White Tiger Ridge", "role": "Necromancer", "help": "Stay near the dying. Spend their bones on skeletons, curse the strongest foe, and strike from behind a borrowed face.", "res": "bones", "hp": 745.0, "hpL": 58.0, "atk": 43.0, "atkL": 4.3, "spd": 6.5, "as": 0.44, "range": 7.4, "drain": 1.0, "col": "#c79bff", "passive": ["A Thousand Years Hungry", "Your touch drains, and drains harder the longer it holds. Whatever dies near you feeds you and leaves a bone; a hero leaves three."], "ab": [{"n": "Graveyard Bouquet", "d": "Skeletons climb out of the ground where you point, one for every bone you hold, and fight for 9 seconds.", "cd": 7.0, "cost": 20.0, "all": 1.0, "wind": 0.2, "dur": 0.5, "aim": "spot", "range": 9.0, "radius": 2.8, "ai": "raise"}, {"n": "Fetch Me a Soul", "d": "A skull hunts the nearest foe and brings back their life force. For 3 seconds they hit softer and heal half as much.", "cd": 6.0, "cost": 20.0, "wind": 0.14, "dur": 0.4, "aim": "line", "range": 13.0, "width": 1.4, "ai": "dmg"}, {"n": "Daughter, Mother, Father", "d": "Leave a false body behind and walk off as one of the enemy’s own soldiers for 5 seconds. Nobody notices you until you strike, and that first blow terrifies.", "cd": 13.0, "cost": 20.0, "wind": 0.0, "dur": 0.3, "aim": "self", "range": 6.0, "ai": "flee"}, {"n": "White Tiger Ridge Feeds", "d": "A skeletal hand the size of a house closes on an area while the ridge itself bites down.", "cd": 46.0, "cost": 0.0, "wind": 0.3, "dur": 0.7, "aim": "spot", "range": 12.0, "radius": 5.0, "ai": "ultspot"}]}}
@@ -385,6 +386,7 @@ func start(o = null):
 	self.structs = []
 	self.kegs = _map((MAP.get("kegs") if MAP.get("kegs") else []), (func(k = null): return _assign({"up": true, "t": 0.0, "fuse": 0.0}, [k])))
 	self.t = 0.0
+	self.lvA = 1.0
 	self.units = []
 	self.projs = []
 	self.zones = []
@@ -441,7 +443,7 @@ func after(t = null, fn = null):
 	_push(self.timers, {"t": t, "fn": fn})
 
 func unit(o = null):
-	var u = _assign({"team": 0.0, "ward": 0.0, "wardT": 0.0, "wardBy": null, "hopN": 0.0, "hopT": 0.0, "hopI": 2.0, "hold": 0.0, "held": 0.0, "heldT": 0.0, "ambush": 0.0, "slamT": 0.0, "slamN": 0.0, "slamBy": null, "sinkD": 1.0, "fearX": 0.0, "fearZ": 0.0, "wetT": 0.0, "wetA": 0.0, "slim": 0.0, "id": _incm(self, "id", 1.0, false), "x": 0.0, "z": 0.0, "y": 0.0, "dir": 0.0, "r": 0.55, "hp": 100.0, "max": 100.0, "dr": 0.0, "spd": 5.0, "st": newSt(), "slowA": 0.0, "hasteA": 0.0, "sh": 0.0, "shT": 0.0, "kx": 0.0, "kz": 0.0, "act": null, "atkCd": 0.0, "combo": 0.0, "comboT": 0.0, "dead": false, "dots": [], "moving": 0.0, "scale": 1.0, "dmgT": -9.0}, [o])
+	var u = _assign({"team": 0.0, "shI": 0.0, "ward": 0.0, "wardT": 0.0, "wardBy": null, "hopN": 0.0, "hopT": 0.0, "hopI": 2.0, "hold": 0.0, "held": 0.0, "heldT": 0.0, "ambush": 0.0, "slamT": 0.0, "slamN": 0.0, "slamBy": null, "sinkD": 1.0, "fearX": 0.0, "fearZ": 0.0, "wetT": 0.0, "wetA": 0.0, "slim": 0.0, "id": _incm(self, "id", 1.0, false), "x": 0.0, "z": 0.0, "y": 0.0, "dir": 0.0, "r": 0.55, "hp": 100.0, "max": 100.0, "dr": 0.0, "spd": 5.0, "st": newSt(), "slowA": 0.0, "hasteA": 0.0, "sh": 0.0, "shT": 0.0, "kx": 0.0, "kz": 0.0, "act": null, "atkCd": 0.0, "combo": 0.0, "comboT": 0.0, "dead": false, "dots": [], "moving": 0.0, "scale": 1.0, "dmgT": -9.0}, [o])
 	_push(self.units, u)
 	return u
 
@@ -533,6 +535,7 @@ func hurt(src = null, e = null, amt = null, o = null):
 		left -= a
 		if e.get("shBy"):
 			e.get("shBy").get("stats").shield += a
+			self.fill(e.get("shBy"), a, (2.0 if (e.get("shI") == 3.0) else 1.0))
 	e.hp -= left
 	e.dmgT = self.t
 	e.lastBy = (S if S else e.get("lastBy"))
@@ -545,6 +548,7 @@ func hurt(src = null, e = null, amt = null, o = null):
 		e.lastHero = S
 		e.lastHeroT = self.t
 		S.dmgDone += amt
+		self.fill(S, (amt * (1.0 if (e.get("kind") == "hero") else TUNE.get("ult").get("rest", NAN))), ((o.get("ab") if o.get("ab") else o.get("da")) if (o.get("ab") if o.get("ab") else o.get("da")) else 0.0))
 		if (e.get("kind") == "hero"):
 			S.agg = self.t
 			_put(_orset(e, "assist", {}), S.get("id"), self.t)
@@ -574,12 +578,19 @@ func heal(u = null, n = null, quiet = null, by = null):
 	if ((not quiet) and ((u.get("hp", NAN) - b) > 8.0)):
 		self.emit("heal", {"x": u.get("x"), "z": u.get("z"), "to": u.get("id"), "n": (u.get("hp", NAN) - b), "by": by})
 
-func shield(u = null, n = null, t = null, by = null):
+func shield(u = null, n = null, t = null, by = null, i = null):
 	if (n < u.get("sh", NAN)):
 		return
 	u.sh = n
 	u.shT = t
 	u.shBy = (by if (by and (not _same(by, u))) else null)
+	u.shI = (3.0 if (i == 3.0) else 0.0)
+
+func fill(u = null, n = null, k = null):
+	var K = TUNE.get("ult")
+	if (((((not u) or (not (u.get("kind") == "hero"))) or (k == 2.0)) or (not (_gn(u.get("cds"), 3.0) > 0.0))) or (not (n > 0.0))):
+		return
+	_put(u.get("cds"), 3.0, maxf(0.0, (_gn(u.get("cds"), 3.0) - ((n * (K.get("ab", NAN) if k else 1.0)) / ((_g(K.get("per"), u.get("hid")) if _g(K.get("per"), u.get("hid")) else 100.0) * (1.0 + (0.085 * (self.lvA - 1.0))))))))
 
 func friends(u = null, r = null, f = null):
 	return _filter(self.units, (func(e = null): return _and(((dist(u, e) < r) if ((((e.get("kind") == "hero") and _same(e.get("team"), u.get("team"))) and (not _same(e, u))) and (not e.get("dead"))) else ((not e.get("dead")) if (((e.get("kind") == "hero") and _same(e.get("team"), u.get("team"))) and (not _same(e, u))) else ((not _same(e, u)) if ((e.get("kind") == "hero") and _same(e.get("team"), u.get("team"))) else ((e.get("kind") == "hero") and _same(e.get("team"), u.get("team")))))), func(): return ((not f) if (not f) else _call(f, [e])))))
@@ -600,6 +611,7 @@ func aid(u = null, e = null, k = null, n = null, by = null, t = null):
 		e.fed += (n / e.get("max", NAN))
 		if (not _same(e, u)):
 			u.get("stats").heal += n
+			self.fill(u, n, (2.0 if (by == 3.0) else (1.0 if (by >= 0.0) else 0.0)))
 		if (n < 4.0):
 			return
 	else:
@@ -607,7 +619,7 @@ func aid(u = null, e = null, k = null, n = null, by = null, t = null):
 			n *= self.aidK(e)
 			if (n <= e.get("sh", NAN)):
 				return
-			self.shield(e, n, t, u)
+			self.shield(e, n, t, u, by)
 			self.emit("shield", {"x": e.get("x"), "z": e.get("z"), "to": e.get("id"), "by": u.get("id"), "n": n})
 		else:
 			if (k == "haste"):
@@ -642,6 +654,7 @@ func guard(S = null, e = null, amt = null):
 	g.hp = maxf(1.0, (g.get("hp", NAN) - left))
 	g.dmgT = self.t
 	g.get("stats").guard += n
+	self.fill(g, n, 0.0)
 	_put(e.get("aided"), g.get("id"), self.t)
 	g.guN += n
 	if ((self.t > g.get("guT", NAN)) and (g.get("guN", NAN) > 8.0)):
@@ -670,7 +683,7 @@ func status(src = null, e = null, o = null):
 			e.get("st").slow = maxf((e.get("st").get("slow") if e.get("st").get("slow") else 0.0), (o.get("slowT") if o.get("slowT") else 1.5))
 			e.slowA = maxf(e.get("slowA", NAN), (o.get("slow", NAN) * 0.4))
 		if o.get("burn"):
-			_push(e.get("dots"), {"src": src, "dps": o.get("burn"), "t": (o.get("burnT") if o.get("burnT") else 3.0), "tick": 0.0})
+			_push(e.get("dots"), {"src": src, "dps": o.get("burn"), "t": (o.get("burnT") if o.get("burnT") else 3.0), "tick": 0.0, "da": (o.get("ab") if o.get("ab") else 0.0)})
 		return
 	var ten = (0.4 if e.get("st").get("giant") else 1.0)
 	if true:
@@ -733,7 +746,7 @@ func status(src = null, e = null, o = null):
 		e.kx = (((((o.get("kx") if o.get("kx") != null else src.get("x", NAN)) - e.get("x", NAN)) * o.get("tug", NAN)) * 5.0) * ten)
 		e.kz = (((((o.get("kz") if o.get("kz") != null else src.get("z", NAN)) - e.get("z", NAN)) * o.get("tug", NAN)) * 5.0) * ten)
 	if o.get("burn"):
-		_push(e.get("dots"), {"src": src, "dps": o.get("burn"), "t": (o.get("burnT") if o.get("burnT") else 3.0), "tick": 0.0})
+		_push(e.get("dots"), {"src": src, "dps": o.get("burn"), "t": (o.get("burnT") if o.get("burnT") else 3.0), "tick": 0.0, "da": (o.get("ab") if o.get("ab") else 0.0)})
 
 func hit(src = null, e = null, o = null):
 	var a = (self.hurt(src, e, o.get("dmg"), o) if o.get("dmg") else 0.0)
@@ -891,6 +904,14 @@ func xp(u = null, n = null):
 		self.restat(u)
 		u.hp = (0.0 if u.get("dead") else minf(u.get("max", NAN), ((h + (u.get("max", NAN) - m)) + (u.get("max", NAN) * 0.1))))
 		self.emit("level", {"u": u})
+		if true:
+			var n2 = 0.0
+			var sum = 0.0
+			for h2 in self.units:
+				if ((h2.get("kind") == "hero") and (not h2.get("owner"))):
+					n2 += 1.0
+					sum += h2.get("lvl", NAN)
+			self.lvA = ((sum / n2) if n2 else 1.0)
 		if (((u.get("lvl") == 3.0) or (u.get("lvl") == 6.0)) or (u.get("lvl") == 9.0)):
 			self.offer(u)
 
@@ -1354,7 +1375,7 @@ func tick(u = null, dt = null):
 		if true:
 			var i = 0.0
 			while (i < 4.0):
-				_put(u.get("cds"), i, maxf(0.0, (_gn(u.get("cds"), i) - dt)))
+				_put(u.get("cds"), i, maxf(0.0, (_gn(u.get("cds"), i) - ((dt * TUNE.get("ult").get("idle", NAN)) if (i == 3.0) else dt))))
 				i += 1.0
 		u.dodgeCd = maxf(0.0, (u.get("dodgeCd", NAN) - dt))
 	if u.get("act"):
@@ -1402,7 +1423,7 @@ func tick(u = null, dt = null):
 			d.tick += dt
 			if (d.get("tick", NAN) > 0.5):
 				d.tick -= 0.5
-				self.hurt(d.get("src"), u, (d.get("dps", NAN) * 0.5), {"dot": 1.0})
+				self.hurt(d.get("src"), u, (d.get("dps", NAN) * 0.5), {"dot": 1.0, "da": d.get("da")})
 				if u.get("dead"):
 					return
 				if (not _same(_g(u.get("dots"), i2), d)):
@@ -1465,6 +1486,7 @@ func tickHero(u = null, dt = null):
 				self.heal(a, ((a.get("max", NAN) * (0.009 if _same(a, u) else 0.013)) * dt), true)
 				if (not _same(a, u)):
 					u.get("stats").heal += (a.get("hp", NAN) - b)
+					self.fill(u, (a.get("hp", NAN) - b), 0.0)
 	if ((not u.get("isPlayer")) or self.o.get("auto")):
 		self.think(u, dt)
 		self.lookAfter(u)
@@ -2571,6 +2593,7 @@ func skull(e = null, S = null, amt = null):
 	var n = minf(amt, (15.0 * self.pow(by)))
 	e.ward -= 1.0
 	by.get("stats").shield += n
+	self.fill(by, n, 1.0)
 	if (not _same(by, e)):
 		_put(e.get("aided"), by.get("id"), self.t)
 	self.emit("fx", {"n": "skullblock", "u": e.get("id"), "x": e.get("x"), "z": e.get("z"), "d": atan2((S.get("x", NAN) - e.get("x", NAN)), (S.get("z", NAN) - e.get("z", NAN))), "team": e.get("team"), "left": e.get("ward")})

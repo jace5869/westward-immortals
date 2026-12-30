@@ -15,7 +15,7 @@ Object.assign(Sim.prototype, {
   swell(e, amt) { for (const s of this.rivers[e.team]) if (!s.dead && (s === e || dist(s, e) < 9)) s.res = Math.min(100, s.res + amt / e.max * (s === e ? 80 : 40)); },
   /* a skull takes part of the blow and bites. Returns what it took */
   skull(e, S, amt) {
-    const by = e.wardBy, n = Math.min(amt, 15 * this.pow(by)); e.ward--; by.stats.shield += n; if (by !== e) e.aided[by.id] = this.t; this.emit('fx', { n: 'skullblock', u: e.id, x: e.x, z: e.z, d: Math.atan2(S.x - e.x, S.z - e.z), team: e.team, left: e.ward });
+    const by = e.wardBy, n = Math.min(amt, 15 * this.pow(by)); e.ward--; by.stats.shield += n; this.fill(by, n, 1); if (by !== e) e.aided[by.id] = this.t; this.emit('fx', { n: 'skullblock', u: e.id, x: e.x, z: e.z, d: Math.atan2(S.x - e.x, S.z - e.z), team: e.team, left: e.ward });
     if (!S.dead && S.kind !== 'tower' && S.kind !== 'core' && dist(S, e) < 13) this.proj({ src: by, team: e.team, x: e.x, z: e.z, dir: Math.atan2(S.x - e.x, S.z - e.z), spd: 20, range: 16, r: .5, look: 'mouth', home: S, turn: 12, o: { dmg: 32 * this.pow(by), slow: .2, slowT: 1, ab: 1 } }); return n;
   },
   guardWith(u, e, n, t) { e.ward = n; e.wardT = t; e.wardBy = u; if (e !== u) { e.aided[u.id] = this.t; this.emit('aid', { k: 'shield', u: u.id, to: e.id, n: 0, t, i: 0, x: e.x, z: e.z }); } },

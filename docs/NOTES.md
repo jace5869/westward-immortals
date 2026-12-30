@@ -56,6 +56,16 @@ Start with `AGENTS.md`. This file is the detail behind it.
 ## Music
 `Snd.score(mode)` in `src/music.js` picks the recording: `a_<arena>` in the match, `a_boss` while a boss fight is near the player (`Snd.bossOn`, set in `step`), `battle` from the surge on. A score that was interrupted goes on where it stopped. `score/seams.py` checks the loop points.
 
+## The ultimate fills with what you do (30 Dec, evening)
+The owner asked for it "like Overwatch": the ultimate comes back faster the more damage and healing a hero does, and abilities count 20% more than blows.
+- **The rule** is `fill(u, n, k)` in `src/sim.js`. `cds[3]` is still the seconds to go, so the CPU, the buttons and the Godot translation needed nothing new. The clock alone takes half of each second off (`TUNE.ult.idle`); the rest comes from damage dealt, healing and shields given to friends, and blows taken for them.
+- **What counts:** health dealt to a hero in full; to soldiers, bosses and buildings 35% (`rest`); healing a friend, a shield that actually holds, a skull or Bajie's guard taking a blow. Abilities count 1.2 times (`ab`), damage over time counts as whatever lit it. Healing yourself does not count. The ultimate's own damage and healing never fill the next one.
+- **Every hero has a price** (`TUNE.ult.per`: health for one second at level 1), because a tank deals less than a fighter. The prices are set with `node tools/ult.js` so that an average match fills the ultimate as fast as the 46-second clock used to: about 3.5 to 4 ultimates a hero a match, 51 to 57 seconds apart, as before. Change an ability's numbers by much and run it again.
+- **The price rises with the average level of all heroes in the match** (`lvA`). Two things were tried first. No rise at all: ultimates came faster and faster as heroes grew, matches ended 12 seconds sooner and two of 80 ended before three minutes. Each hero's own level: whoever was behind got a cheaper ultimate, and the casual player's wins on Normal fell from 71% to 60%.
+- **Difficulty is where it was** (80 matches each, casual stand-in, 3 v 3: 96 / 75 / 29 against 100 / 71 / 31; duel 100 / 71 / 31 against 99 / 69 / 26; a good player 100 / 80 / 46 and 99 / 96 / 74).
+- **On screen** the ultimate's button shows a percentage, not seconds, and the first time you use it a line in the news says what refills it. The first one still comes at level 4.
+- `test/test-ult.js` checks each part of the rule.
+
 ## Cel shading and ink lines (30 Dec, afternoon)
 The owner chose this look over new models. It is the same in both versions.
 - **Light in bands.** The sun's light on a fighter is two flat tones and one of shade, with a thin warm line where they meet; highlights have a hard edge; the edge light is one hard band on the sunny side. Web: `TOON` and `RIM` in `src/sculpt.js`. App: `cel_turn`, `light()` and `edge()` in `godot/shaders/fighter.gdshaderinc`. Heroes, what they wear, soldiers and bosses all get it.
