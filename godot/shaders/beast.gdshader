@@ -15,4 +15,4 @@ void fragment() {
 	NORMAL = N; ALBEDO = base * sh; ROUGHNESS = 1.0;
 	EMISSION = glow + base * (1.0 - mre.x) * (soft_light(W) + lm.rgb) + base * mre.z + edge(base, N, VIEW, S, sh, rim, rim_k) + struck(N, VIEW, state.x); if (state.y > 0.0) { EMISSION += tint * smoothstep(0.1, 0.0, h - state.y) * 2.0; } FOG = hz;
 }
-void light() { float n = dot(NORMAL, LIGHT), w = clamp((n + 0.22) / 1.22, 0.0, 1.0); DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * IPI * (w * w * (1.6 - 0.6 * w) + vec3(0.10, 0.02, 0.0) * smoothstep(-0.3, 0.0, n) * smoothstep(0.3, 0.0, n)); }
+void light() { DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * IPI * cel_turn(dot(NORMAL, LIGHT)); }

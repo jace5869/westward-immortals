@@ -6,7 +6,7 @@ render_mode ambient_light_disabled, cull_disabled;
 instance uniform vec4 g0 = vec4(1.0, 0.0, 0.0, 0.0); instance uniform vec4 g1 = vec4(0.0, 1.0, 0.0, 0.0); instance uniform vec4 g2 = vec4(0.0, 0.0, 1.0, 0.0); instance uniform float bone = 0.0;
 varying vec4 mre; varying vec3 at; varying vec3 wp; varying vec4 hz;
 void vertex() {
-	mre = vec4(CUSTOM0.xy, CUSTOM0.z * 4.0, 0.0); at = VERTEX; vec4 q = vec4(VERTEX, 1.0); VERTEX = vec3(dot(g0, q), dot(g1, q), dot(g2, q)); NORMAL = vec3(dot(g0.xyz, NORMAL), dot(g1.xyz, NORMAL), dot(g2.xyz, NORMAL));
+	mre = vec4(CUSTOM0.xy, CUSTOM0.z * 4.0, 0.0); at = VERTEX; face_w = 0.0; vec4 q = vec4(VERTEX, 1.0); VERTEX = vec3(dot(g0, q), dot(g1, q), dot(g2, q)); NORMAL = vec3(dot(g0.xyz, NORMAL), dot(g1.xyz, NORMAL), dot(g2.xyz, NORMAL));
 	posed(VERTEX, NORMAL, vec4(bone / 255.0, 0.0, 0.0, 0.0), vec4(1.0, 0.0, 0.0, 0.0), pose.xyz); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; hz = haze_at(wp, CAMERA_POSITION_WORLD);
 }
 void fragment() {
