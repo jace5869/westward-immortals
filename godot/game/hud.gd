@@ -418,7 +418,7 @@ func keys(): # with a controller or a keyboard the buttons shrink to a row that 
 	var K := ["LB", "RB", "Y", "B", "A", "X"] if pad else ["Q", "E", "R", "F", "Space", "Click"]; var x := W / 2 + 34 * q; var y := H - 44 * q
 	for i in 6:
 		var p := Vector2(x + i * 52 * q, y)
-		if i < 4: var a: Array = ab[i]; orb(p, 22 * q, mine.col, "", a[1], a[2], a[3], a[4], false)
+		if i < 4: var a: Array = ab[i]; orb(p, 22 * q, mine.col, "", a[1], a[2], a[3], a[4], false, 9.0, i == 3) # the ultimate shows its share here too
 		else: orb(p, 22 * q, Color("#8a8f9a") if i == 4 else Color("#c23a1e"), "", mine.dcd if i == 4 else 0.0, mine.dcd / 6.0 if i == 4 else 0.0, true, false, false)
 	for i in 6: var p := Vector2(x + i * 52 * q, y); t(K[i], p + Vector2(0, 4 * q), 13, Color.WHITE, F8, 3); t(ab[i][0] if i < 4 else ["Dodge", "Attack"][i - 4], p + Vector2(0, 34 * q), 11, Color("#ffe9c4"), F7, 3)
 func me():

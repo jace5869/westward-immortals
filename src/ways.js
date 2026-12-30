@@ -20,7 +20,7 @@ Object.assign(Sim.prototype, {
   },
   guardWith(u, e, n, t) { e.ward = n; e.wardT = t; e.wardBy = u; if (e !== u) { e.aided[u.id] = this.t; this.emit('aid', { k: 'shield', u: u.id, to: e.id, n: 0, t, i: 0, x: e.x, z: e.z }); } },
   /* river water on the ground: slows and wears down foes, hurries friends, heals Sha. Two pools of one side on one spot count once: wetT for harm, wetA for help */
-  pour(u, x, z, r, dur) { const p = this.pow(u); this.zone({ src: u, team: u.team, x, z, look: 'stream', r, dur, tick: .4, wet: 1, o: { dmg: 5 * p, slow: .2, slowT: .6, ab: 1, look: 'stream' }, aidR: 0, aid: e => { if (this.t < e.wetA) return; e.wetA = this.t + .35; if (e === u) this.heal(u, 2 * p, true); if (!(e.st.haste > .3 && e.hasteA > .22)) this.haste(e, .22, .7); } }); },
+  pour(u, x, z, r, dur, ab = 1) { const p = this.pow(u); this.zone({ src: u, team: u.team, x, z, look: 'stream', r, dur, tick: .4, wet: 1, o: { dmg: 5 * p, slow: .2, slowT: .6, ab, look: 'stream' }, /* ab: the ability that poured it; the ultimate's pools are still the ultimate */ aidR: 0, aid: e => { if (this.t < e.wetA) return; e.wetA = this.t + .35; if (e === u) this.heal(u, 2 * p, true); if (!(e.st.haste > .3 && e.hasteA > .22)) this.haste(e, .22, .7); } }); },
   /* a wall of wind across direction d */
   windWall(u, x, z, d) { const w = { x, z, d, nx: Math.sin(d), nz: Math.cos(d), half: 3.8, t: 4.5, team: u.team, src: u, seen: new Map() }; this.walls.push(w); this.emit('fx', { n: 'windwall', u: u.id, x, z, d, half: w.half, t: w.t, team: u.team }); },
   tickWalls(dt) {
@@ -40,7 +40,7 @@ Object.assign(Sim.prototype, {
     } return false;
   },
   /* thrown against a wall or the edge */
-  crash(u) { const by = u.slamBy; u.slamT = 0; u.kx = u.kz = 0; this.emit('fx', { n: 'wallslam', x: u.x, z: u.z, u: u.id, d: 0, team: by.team }); this.hurt(by, u, u.slamN, { ab: 1 }); if (!u.dead) this.status(by, u, { stun: .9 }); },
+  crash(u) { const by = u.slamBy; u.slamT = 0; u.kx = u.kz = 0; this.emit('fx', { n: 'wallslam', x: u.x, z: u.z, u: u.id, d: 0, team: by.team }); this.hurt(by, u, u.slamN, { ab: u.slamAb || 1 }); if (!u.dead) this.status(by, u, { stun: .9 }); },
   /* nothing solid between u and the near side of e */
   inSight(u, e) { const d = dist(u, e) || 1, k = Math.max(0, d - e.r - .4) / d; return sees(u.x, u.z, u.x + (e.x - u.x) * k, u.z + (e.z - u.z) * k); },
   /* the Bone Spirit's touch: one pulse of the thread between her and T. It grows while it holds the same one */
