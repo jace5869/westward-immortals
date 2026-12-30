@@ -109,9 +109,13 @@ function sculpt(def) {
 
 /* ---- material: soft two-tone light, painted faces and cloth, crisp rim, hit flash ---- */
 const BLANK = (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; })();
-/* light on fighters: true highlights, and a diffuse edge that wraps a little and warms where it turns, as skin and silk do */
-const TOON = (c) => c.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `float ndl = dot( geometryNormal, directLight.direction ), wr = saturate( ( ndl + .22 ) / 1.22 ), bd = smoothstep( .03, .4, wr );
-	reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor ) * ( mix( wr * wr * ( 1.6 - .6 * wr ), bd * ( .8 + .2 * wr ), .5 ) + vec3( .13, .03, .0 ) * smoothstep( -.3, .0, ndl ) * smoothstep( .3, .0, ndl ) );`);
+/* light on fighters, drawn as a cel: two flat tones of light and one of shade with a thin warm line where they meet, and highlights with a hard edge.
+   A face keeps its soft turn (vHd: how much of a corner belongs to the head): hard shade across a nose and a mouth reads as dirt */
+const TOON = (c) => c.replace('reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', `{ float ndh_ = saturate( dot( geometryNormal, normalize( directLight.direction + geometryViewDir ) ) ), a_ = material.roughness, th_ = 1. - a_ * a_ * .5 - .003;
+	reflectedLight.directSpecular += directLight.color * material.specularColor * smoothstep( th_ - .01, th_ + .01, ndh_ ) * smoothstep( .0, .12, dotNL ) * mix( 2.4, .6, a_ ) * ( 1. - smoothstep( .5, .78, a_ ) ); }`)
+  .replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `float ndl = dot( geometryNormal, directLight.direction ), c1_ = smoothstep( .06, .11, ndl ), c2_ = smoothstep( .6, .65, ndl ), wr = saturate( ( ndl + .22 ) / 1.22 );
+	vec3 cel_ = c1_ * ( .8 + .2 * c2_ ) + vec3( .16, .04, .0 ) * c1_ * ( 1. - smoothstep( .11, .2, ndl ) ), soft_ = mix( wr * wr * ( 1.6 - .6 * wr ), smoothstep( .03, .4, wr ) * ( .8 + .2 * wr ), .5 ) + vec3( .13, .03, .0 ) * smoothstep( -.3, .0, ndl ) * smoothstep( .3, .0, ndl );
+	reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor ) * mix( cel_, soft_, vHd );`);
 /* light that lives: everything that glows breathes, and a brighter band climbs through it now and then. An armour can also carry light of its own
    through its plates (uGlow: which kind, how strong, how fast, how fine): 1 cracks, 2 seams between scales, 3 veins, 4 stars */
 const GLOWU = 'uniform float uT;uniform vec4 uGlow;uniform vec3 uGlowC;', GLOWF = `
@@ -122,17 +126,18 @@ const GLOWU = 'uniform float uT;uniform vec4 uGlow;uniform vec3 uGlowC;', GLOWF 
         else if(k<3.5){float w=sin(p.y*s*2.+sin(p.x*s*1.3+t)*1.6+sin(p.z*s*1.7-t*.7)*1.6-t*2.);g=smoothstep(.78,1.,w);}
         else{vec3 c=floor(p*s*3.),f=fract(p*s*3.)-.5;float h=hh(c);g=step(.84,h)*smoothstep(.42,.04,length(f))*(.45+.55*sin(t*3.+h*50.));}
         return g;}`;
-/* the edge light: strongest on the side the sun is on, so it belongs to the scene */
-const RIM = `vec3 rS=(viewMatrix*vec4(uSunD,0.)).xyz;float rV=clamp(dot(normal,normalize(vViewPosition)),0.,1.),rm=pow(1.-rV,3.2);float rL=smoothstep(-.35,.75,dot(normal,rS));outgoingLight+=(uRim*.5+uSunC*.5)*(diffuseColor.rgb*.7+.18)*rm*uRimS*(.35+1.5*rL)*(.35+.65*liF_);outgoingLight+=diffuseColor.rgb*(.07+.13*rV);
+/* the edge light: one hard band on the side the sun is on, so it belongs to the scene */
+const RIM = `vec3 rS=(viewMatrix*vec4(uSunD,0.)).xyz;float rV=clamp(dot(normal,normalize(vViewPosition)),0.,1.),rm=pow(1.-rV,3.2);float rH=smoothstep(.62,.68,1.-rV)*smoothstep(-.05,.18,dot(normal,rS));outgoingLight+=(uRim*.5+uSunC*.5)*(diffuseColor.rgb*.7+.18)*(rH*.95+rm*.2)*uRimS*(.35+.65*liF_);outgoingLight+=diffuseColor.rgb*(.07+.13*rV);
       {float hk=uFlash*(.28+.72*rm);outgoingLight=outgoingLight*(1.+hk*.55)+vec3(1.,.40,.10)*hk*.62;}
       {float lu=dot(outgoingLight,vec3(.3,.59,.11));outgoingLight=max(mix(vec3(lu),outgoingLight,1.1),0.);}`;
+const HEADV = 'uniform float uHeadB;varying float vHd;', HEADS = '\n#ifdef USE_SKINNING\nvHd=dot(skinWeight,vec4(equal(skinIndex,vec4(uHeadB))));\n#else\nvHd=0.;\n#endif\n';
 function heroMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: !!o.ghost, depthWrite: !o.ghost, blending: o.ghost ? THREE.AdditiveBlending : THREE.NormalBlending }); m.envMapIntensity = .8;
-  const U = m.userData.U = o.U || { uRim: { value: new THREE.Color(o.rim || '#ffe2b0') }, uRimS: { value: o.rimS ?? .5 }, uFlash: { value: 0 }, uTint: { value: new THREE.Color(o.tint || '#ffffff') }, uTintA: { value: o.tintA || 0 }, uFade: { value: o.fade ?? 1 }, uDis: { value: 0 }, uFace: { value: BLANK }, uMood: { value: 0 }, uEye: { value: .25 } }; U.uMark ||= { value: 1 }; U.uGlow ||= { value: new THREE.Vector4(0, 0, 1, 10) }; U.uGlowC ||= { value: new THREE.Color(1, 1, 1) };
+  const U = m.userData.U = o.U || { uRim: { value: new THREE.Color(o.rim || '#ffe2b0') }, uRimS: { value: o.rimS ?? .5 }, uFlash: { value: 0 }, uTint: { value: new THREE.Color(o.tint || '#ffffff') }, uTintA: { value: o.tintA || 0 }, uFade: { value: o.fade ?? 1 }, uDis: { value: 0 }, uFace: { value: BLANK }, uMood: { value: 0 }, uEye: { value: .25 } }; U.uMark ||= { value: 1 }; U.uHeadB ||= { value: -1 }; U.uGlow ||= { value: new THREE.Vector4(0, 0, 1, 10) }; U.uGlowC ||= { value: new THREE.Color(1, 1, 1) };
   m.onBeforeCompile = (s) => {
-    LIT(s); s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; s.uniforms.uT = SH.t; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 mre,fuv; varying vec3 vMre,vBind,vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=mre; vBind=position; vF=fuv;');
+    LIT(s); s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; s.uniforms.uT = SH.t; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 mre,fuv; varying vec3 vMre,vBind,vF;' + HEADV).replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=mre; vBind=position; vF=fuv;' + HEADS);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vMre,vBind,vF; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uFade,uDis,uMood,uEye,uMark; uniform sampler2D uFace; float gMetal; ${GLOWU}
+      varying vec3 vMre,vBind,vF; varying float vHd; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uFade,uDis,uMood,uEye,uMark; uniform sampler2D uFace; float gMetal; ${GLOWU}
       float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       float nn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}${GLOWF}`)
       .replace('#include <lights_physical_pars_fragment>', () => TOON(THREE.ShaderChunk.lights_physical_pars_fragment))
@@ -151,15 +156,20 @@ function heroMaterial(o = {}) {
       ${o.ghost ? '' : 'gl_FragColor.a=uMark;'}`);
   }; m.customProgramCacheKey = () => 'hero' + (o.ghost ? 'g' : ''); return m;
 }
-/* a coloured ink line around each hero: the same mesh, pushed out and drawn inside-out */
-let INK = null; const inkMaterial = () => INK || (INK = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { w: { value: 1 } },
+/* a coloured ink line around each hero: the same mesh, pushed out and drawn inside-out. It is also set back from the eye a little, and more on the head
+   (hb: which bone the head is), so that it only shows round the outside and does not creep into noses, mouths and folds. What glows (mre.z) keeps its light: no line round it */
+const INKS = {}, inkMaterial = (hb = -1) => INKS[hb] || (INKS[hb] = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { w: { value: 1 }, hb: { value: hb } },
   vertexShader: `#include <common>
 #include <skinning_pars_vertex>
-attribute vec3 color; uniform float w; varying vec3 vC; void main(){
+attribute vec3 color; attribute vec4 mre; uniform float w,hb; varying vec3 vC; void main(){
 #include <beginnormal_vertex>
 #include <skinbase_vertex>
 #include <skinnormal_vertex>
 #include <begin_vertex>
 #include <skinning_vertex>
-vec4 q=modelViewMatrix*vec4(transformed,1.);vec3 n=normalize(normalMatrix*objectNormal);q.xyz+=n*w*clamp(-q.z*.00115,.0026,.022);float l=max(color.r,max(color.g,color.b));vC=color*color*.2/max(l,.08)+vec3(.016,.006,.014);gl_Position=projectionMatrix*q;}`,
+float hd=0.;
+#ifdef USE_SKINNING
+hd=dot(skinWeight,vec4(equal(skinIndex,vec4(hb))));
+#endif
+vec4 q=modelViewMatrix*vec4(transformed,1.);vec3 n=normalize(normalMatrix*objectNormal);float k=w*clamp(-q.z*.0015,.004,.055)*(1.-smoothstep(.12,.3,mre.z));q.xyz+=n*k*(1.-.4*hd);q.z-=k*(.5+3.*hd);vec3 c=color*color;vC=c/max(max(c.r,max(c.g,c.b)),.02)*.03+vec3(.006,.003,.006);gl_Position=projectionMatrix*q;}`,
   fragmentShader: 'varying vec3 vC;void main(){gl_FragColor=vec4(vC,.5);}' }));

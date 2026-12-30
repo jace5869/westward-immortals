@@ -52,6 +52,7 @@ Claude, Codex, Gemini and the owner all work in this repo, so:
 | Ability effects | `fx.js`; ultimates in `ults/<hero>.js` (`docs/ULT-ART.md`) |
 | Bosses | `bosses/<arena>.js` (`docs/BOSS-ART.md`) |
 | Sound and music | `audio.js`, `music.js`; the scores are in `score/` |
+| Cel shading and ink lines on heroes | `TOON`, `RIM`, `inkMaterial` in `sculpt.js`; in the app `godot/shaders/fighter.gdshaderinc`, `hero_ink.gdshader`, `Dress.ink` |
 | Posters (title, opening, ultimates) | `assets/art/`, `ART` and `cut` in `main.js`; in the app `godot/art/poster/` and `Hud.strip` |
 | Camera and controls | `view.js` |
 | Match screen, menus | `main.js`, `hud.js`, `wardrobe.js` (wardrobe and abilities sheets), `index.html` |

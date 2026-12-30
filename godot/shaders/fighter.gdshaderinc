@@ -17,8 +17,12 @@ void posed(inout vec3 v, inout vec3 n, vec4 at, vec4 w, vec3 p) {
 	vec4 q = vec4(v, 1.0); v = vec3(dot(a, q), dot(b, q), dot(c, q)); n = normalize(vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)));
 }
 float grain(vec3 p) { p = fract(p * 0.3183099 + 0.1) * 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-// light from the edge, strongest on the side the sun is on, and a glow when struck
-vec3 edge(vec3 base, vec3 N, vec3 V, vec3 S, float lit, vec3 col, float k) { float v = clamp(dot(N, V), 0.0, 1.0), r = pow(1.0 - v, 3.2), l = smoothstep(-0.35, 0.75, dot(N, S)); return (col * 0.5 + sun_col * 0.5) * (base * 0.7 + 0.18) * r * k * (0.35 + 1.5 * l) * (0.35 + 0.65 * lit) + base * (0.07 + 0.13 * v); }
+// light from the edge: one hard band on the side the sun is on (and a faint soft one all round), and a glow when struck
+vec3 edge(vec3 base, vec3 N, vec3 V, vec3 S, float lit, vec3 col, float k) { float v = clamp(dot(N, V), 0.0, 1.0), r = pow(1.0 - v, 3.2), h = smoothstep(0.62, 0.68, 1.0 - v) * smoothstep(-0.05, 0.18, dot(N, S)); return (col * 0.5 + sun_col * 0.5) * (base * 0.7 + 0.18) * (h * 0.95 + r * 0.2) * k * (0.35 + 0.65 * lit) + base * (0.07 + 0.13 * v); }
+// Light drawn as a cel: two flat tones of light and one of shade, with a thin warm line where they meet (as TOON in src/sculpt.js)
+vec3 cel_turn(float ndl) { float c1 = smoothstep(0.06, 0.11, ndl), c2 = smoothstep(0.6, 0.65, ndl); return vec3(c1 * (0.8 + 0.2 * c2)) + vec3(0.16, 0.04, 0.0) * c1 * (1.0 - smoothstep(0.11, 0.2, ndl)); }
+// how much of a corner belongs to the head (bone b): a face keeps its soft turn, and the ink line stays off it
+float head_share(vec4 at, vec4 w, float b) { vec4 i = floor(at * 255.0 + 0.5); float h = 0.0; for (int k = 0; k < 4; k++) { if (abs(i[k] - b) < 0.5) { h += w[k]; } } return h / max(w.x + w.y + w.z + w.w, 1e-4); }
 vec3 struck(vec3 N, vec3 V, float f) { return vec3(1.0, 0.40, 0.10) * f * (0.28 + 0.72 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.2)) * 0.62; }
 
 // light that lives: everything that glows breathes, and a brighter band climbs through it now and then (as in src/sculpt.js)
@@ -34,14 +38,15 @@ float plate_light(vec3 p, vec4 gw) {
 	return g;
 }
 #ifdef PAINTED
-// a firmer, painted turn from light to shade that warms where it turns, and true highlights
+// The cel, with highlights that have a hard edge. A face (face_w) keeps the soft, painted turn: hard shade across a nose and a mouth reads as dirt
+varying float face_w;
 void light() {
-	float ndl = dot(NORMAL, LIGHT), wr = clamp((ndl + 0.22) / 1.22, 0.0, 1.0), bd = smoothstep(0.03, 0.4, wr), nl = max(ndl, 0.0);
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * (vec3(mix(wr * wr * (1.6 - 0.6 * wr), bd * (0.8 + 0.2 * wr), 0.5)) + vec3(0.13, 0.03, 0.0) * smoothstep(-0.3, 0.0, ndl) * smoothstep(0.3, 0.0, ndl)) * (1.0 / PI);
-	if (nl > 0.0 && ROUGHNESS < 0.74) {
-		vec3 hv = normalize(VIEW + LIGHT); float ndh = max(dot(NORMAL, hv), 0.0), ndv = max(dot(NORMAL, VIEW), 0.001), a = ROUGHNESS * ROUGHNESS, a2 = a * a, d = ndh * ndh * (a2 - 1.0) + 1.0, kk = a * 0.5;
-		vec3 f0 = mix(vec3(0.04), ALBEDO, METALLIC), F = f0 + (1.0 - f0) * pow(1.0 - max(dot(VIEW, hv), 0.0), 5.0);
-		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT * F * (a2 / (PI * d * d) * nl / (4.0 * (ndv * (1.0 - kk) + kk) * (nl * (1.0 - kk) + kk)));
+	float ndl = dot(NORMAL, LIGHT), wr = clamp((ndl + 0.22) / 1.22, 0.0, 1.0);
+	vec3 soft = vec3(mix(wr * wr * (1.6 - 0.6 * wr), smoothstep(0.03, 0.4, wr) * (0.8 + 0.2 * wr), 0.5)) + vec3(0.13, 0.03, 0.0) * smoothstep(-0.3, 0.0, ndl) * smoothstep(0.3, 0.0, ndl);
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * mix(cel_turn(ndl), soft, face_w) * (1.0 / PI);
+	if (ndl > 0.0 && ROUGHNESS < 0.74) {
+		float ndh = max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0), a = ROUGHNESS, th = 1.0 - a * a * 0.5 - 0.003;
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT * 2.0 * mix(vec3(0.04), ALBEDO, METALLIC) * smoothstep(th - 0.01, th + 0.01, ndh) * smoothstep(0.0, 0.12, ndl) * mix(2.4, 0.6, a) * (1.0 - smoothstep(0.5, 0.78, a)) * (1.0 / PI);
 	}
 }
 #endif

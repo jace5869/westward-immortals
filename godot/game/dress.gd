@@ -57,12 +57,15 @@ static func shape(id: String, w: Dictionary, L: Array, lod := "lite") -> ArrayMe
 	return o
 ## the thread woven through the cloth has its own colour in every outfit
 static func skin(id: String, w: Dictionary, lod := "lite") -> ShaderMaterial:
-	var s := int(w.get("skin", 0)); var key := "%s %d %s" % [id, s, "f" if lod == "fine" else ""]; var lit: bool = lod == "fine" or book().looks[id][s].glow != null
+	var s := int(w.get("skin", 0)); var key := "%s %d %s" % [id, s, "f" if lod == "fine" else ("m" if lod == "mid" else "")]; var lit: bool = lod == "fine" or book().looks[id][s].glow != null
 	if not skins.has(key):
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/hero.gdshader"); m.set_shader_parameter("pose_t", Views.rig(id).pose); m.set_shader_parameter("damask", load("res://models/damask.png")); m.set_shader_parameter("orm_t", load("res://models/orm.png")); var th: String = book().looks[id][s].th
 		if lod == "fine": m.set_shader_parameter("relief", load("res://models/relief.png")); m.set_shader_parameter("fine", 1.0)
 		if th != "": var c := Color(th).srgb_to_linear(); m.set_shader_parameter("thread", Vector3(c.r, c.g, c.b))
-		if lit: m.next_pass = halo(id, "hero") # jewels and armour spread their light
+		m.set_shader_parameter("head_b", float(book().fit[id].head.i))
+		# the ink line, and after it the light that jewels and armour spread. In battle (mid) the line is drawn from the coarse shape instead: see up()
+		if lod != "mid": m.next_pass = ink(id, "hero", lit)
+		elif lit: m.next_pass = halo(id, "hero")
 		skins[key] = m
 	return skins[key]
 static func halo(id: String, kind: String) -> ShaderMaterial:
@@ -71,11 +74,19 @@ static func halo(id: String, kind: String) -> ShaderMaterial:
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s_glow.gdshader" % kind); m.set_shader_parameter("pose_t", Views.rig(id).pose); skins[k] = m
 		if kind == "hero": var F: Dictionary = book().fit[id]; var c := frame(F.head) * Vector3(0, 0.14, 0.1); m.set_shader_parameter("face", Vector4(c.x, c.y, c.z, 0.11 * float(F.headR)))
 	return skins[k]
+## the ink line round a hero (kind "hero") or what it wears ("gear"); lit: the glow is drawn after it
+static func ink(id: String, kind: String, lit := false) -> ShaderMaterial:
+	var k := id + kind + ("ink+" if lit else "ink")
+	if not skins.has(k):
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s_ink.gdshader" % kind); m.set_shader_parameter("pose_t", Views.rig(id).pose); skins[k] = m
+		if kind == "hero" and book().fit.has(id): m.set_shader_parameter("head_b", float(book().fit[id].head.i))
+		if lit: m.next_pass = halo(id, kind)
+	return skins[k]
 static func gear(id: String, lit := false) -> ShaderMaterial:
 	var k := id + ("lit" if lit else "")
 	if not skins.has(k):
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/gear.gdshader"); m.set_shader_parameter("pose_t", Views.rig(id).pose); skins[k] = m
-		if lit: m.next_pass = halo(id, "gear")
+		m.next_pass = ink(id, "gear", lit)
 	return skins[k]
 static func piece(k: String) -> Mesh:
 	if not shapes.has(k): shapes[k] = load("res://models/wear/piece_%s.res" % k)
@@ -88,6 +99,8 @@ static func up(m: MeshInstance3D, id: String, w: Dictionary, was: Array = [], lo
 	var L := pieces(id, w); var F: Dictionary = D.fit[id]; var o: Array = []; m.mesh = shape(id, w, L, lod); m.material_override = skin(id, w, lod); var G = look_of(id, w).glow
 	if G != null: var c := Color(str(G[4])).srgb_to_linear(); m.set_instance_shader_parameter("glow", Vector4(G[0], G[1], G[2], G[3])); m.set_instance_shader_parameter("glow_c", Vector3(c.r, c.g, c.b))
 	else: m.set_instance_shader_parameter("glow", Vector4(0, 0, 1, 10))
+	if lod == "mid": # the ink line of a hero in battle: the coarse shape is enough for an outline, and an eighth of the work
+		var p := Piece.new(); p.k = "_ink"; p.n = MeshInstance3D.new(); p.n.mesh = shape(id, w, L, "lite"); p.n.material_override = ink(id, "hero"); p.n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.add_child(p.n); o.append(p)
 	for k in L:
 		var q: Dictionary = D.pieces[k]
 		for side in (["armR", "armL"] if q.bone == "arm" else [q.bone]):

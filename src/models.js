@@ -56,18 +56,18 @@ const Pack = {
   /* shadows are drawn just before the picture: every hero wears the twin for that moment */
   shadows(gl) { const S = gl.shadowMap, go = S.render, on = []; S.render = (...a) => { for (const v of views.values()) { const m = v.rig && v.rig.mesh, t = m && Pack.twin(m.geometry); if (t) { on.push(m, m.geometry); m.geometry = t; } } go.apply(S, a); for (let i = 0; i < on.length; i += 2) on[i].geometry = on[i + 1]; on.length = 0; }; },
   /* make sure these heroes are ready; a hero that fails to load falls back to the built-in sculpt */
-  need(ids) { return Promise.all(ids.filter(h => HEROES[h]).map(h => this.p[h] || (this.p[h] = this.again(LOW ? h + '-light' : h).then(({ g, X }) => { this.textures(); SCULPT_CACHE[h] = { geo: g, spec: X.spec, def: { style: X.style, ink: 0 }, verts: g.attributes.position.count, pack: 1 }; }).catch(() => { this.bad = 1; this.p[h] = null; getSculpt(h); })))); },
+  need(ids) { return Promise.all(ids.filter(h => HEROES[h]).map(h => this.p[h] || (this.p[h] = this.again(LOW ? h + '-light' : h).then(({ g, X }) => { this.textures(); SCULPT_CACHE[h] = { geo: g, spec: X.spec, def: { style: X.style, ink: 1 }, verts: g.attributes.position.count, pack: 1 }; }).catch(() => { this.bad = 1; this.p[h] = null; getSculpt(h); })))); },
   async again(h) { for (let i = 0; ; i++) try { return await this.read(h); } catch (e) { if (i > 3) throw e; await new Promise(r => setTimeout(r, 500 * 2 ** i)); } }, // a phone connection can drop a file: ask again before giving up
   tally() { const n = HERO_IDS.filter(h => SCULPT_CACHE[h] && SCULPT_CACHE[h].pack).length; return n === 8 ? 'Codex heroes: all 8 loaded.' : this.bad ? `Codex heroes: ${n} of 8 loaded. The rest didn't download. Close the game and open it again.` : `Codex heroes: ${n} of 8 loaded so far.`; },
   async close(id) { const S = SCULPT_CACHE[id]; if (LOW || !S || !S.pack) return null; if (!S.close) S.close = this.read(id + '-close').then(q => q.g).catch(() => null); return S.close; },
 };
 /* silk, brocade and jade: woven threads, grain and packed roughness maps on top of the usual rim, flash and dissolve */
 function brocade(base) {
-  const T = Pack.textures(), U = base.userData.U; U.uThr ||= { value: new THREE.Color(1, .57, .14) }; U.uGlow ||= { value: new THREE.Vector4(0, 0, 1, 10) }; U.uGlowC ||= { value: new THREE.Color(1, 1, 1) }; const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, map: T.map, roughnessMap: T.orm, metalnessMap: T.orm, aoMap: T.orm, aoMapIntensity: .48, normalMap: LOW ? null : T.relief }); m.normalScale.setScalar(.5); m.envMapIntensity = .8; m.userData.U = U;
+  const T = Pack.textures(), U = base.userData.U; U.uThr ||= { value: new THREE.Color(1, .57, .14) }; U.uGlow ||= { value: new THREE.Vector4(0, 0, 1, 10) }; U.uGlowC ||= { value: new THREE.Color(1, 1, 1) }; U.uHeadB ||= { value: -1 }; const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, map: T.map, roughnessMap: T.orm, metalnessMap: T.orm, aoMap: T.orm, aoMapIntensity: .48, normalMap: LOW ? null : T.relief }); m.normalScale.setScalar(.5); m.envMapIntensity = .8; m.userData.U = U;
   m.onBeforeCompile = (s) => {
-    LIT(s); s.uniforms.nzT = NZ; s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; s.uniforms.uT = SH.t; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre;varying vec4 vMre;varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec4(mre.xy,4.*mre.z,mre.w);vBind=position;');
+    LIT(s); s.uniforms.nzT = NZ; s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; s.uniforms.uT = SH.t; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre;varying vec4 vMre;varying vec3 vBind;' + HEADV).replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec4(mre.xy,4.*mre.z,mre.w);vBind=position;' + HEADS);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      ${LOW ? '' : 'uniform sampler2D nzT;'}varying vec4 vMre;varying vec3 vBind;uniform vec3 uRim,uTint,uSunD,uSunC,uThr;uniform float uRimS,uFlash,uTintA,uDis,uMark;${GLOWU}
+      ${LOW ? '' : 'uniform sampler2D nzT;'}varying vec4 vMre;varying vec3 vBind;varying float vHd;uniform vec3 uRim,uTint,uSunD,uSunC,uThr;uniform float uRimS,uFlash,uTintA,uDis,uMark;${GLOWU}
       float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       float nn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}
       float holes(){return ${LOW ? 'hh(floor(vBind*25.))' : 'nn(vBind*9.)*.75+nn(vBind*30.)*.25'};}${GLOWF}`)
@@ -143,7 +143,7 @@ const TroopPack = {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre; varying vec3 vMre, vBind;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec3(mre.xy,4.*mre.z); vBind=position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vMre,vBind; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uDis,uMark;
+        varying vec3 vMre,vBind; const float vHd=0.; uniform vec3 uRim,uTint,uSunD,uSunC; uniform float uRimS,uFlash,uTintA,uDis,uMark;
         float holes(){vec3 p=fract(floor(vBind*32.)*.3183099+.1)*17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}`)
         .replace('#include <lights_physical_pars_fragment>', () => TOON(THREE.ShaderChunk.lights_physical_pars_fragment))
         .replace('#include <color_fragment>', `#include <color_fragment>

@@ -3,10 +3,10 @@ render_mode ambient_light_disabled, cull_disabled;
 #define PAINTED
 #include "fighter.gdshaderinc"
 // silk, brocade and jade: woven threads over the painted colours. On the title stage (fine) the weave also stands out of the cloth.
-uniform sampler2D damask : source_color, filter_linear_mipmap, repeat_enable; uniform sampler2D orm_t : filter_linear_mipmap, repeat_enable; uniform sampler2D relief : filter_linear_mipmap, repeat_enable; uniform vec3 thread = vec3(1.0, 0.57, 0.14); uniform float fine = 0.0;
+uniform sampler2D damask : source_color, filter_linear_mipmap, repeat_enable; uniform sampler2D orm_t : filter_linear_mipmap, repeat_enable; uniform sampler2D relief : filter_linear_mipmap, repeat_enable; uniform vec3 thread = vec3(1.0, 0.57, 0.14); uniform float fine = 0.0; uniform float head_b = -1.0;
 instance uniform vec4 glow = vec4(0.0, 0.0, 1.0, 10.0); instance uniform vec3 glow_c = vec3(1.0); // an armour's own light: kind, strength, speed, fineness, and its colour
 varying vec4 mre; varying vec3 at; varying vec3 wp; varying vec4 hz;
-void vertex() { mre = vec4(CUSTOM0.xy, CUSTOM0.z * 4.0, CUSTOM0.w); at = VERTEX; posed(VERTEX, NORMAL, CUSTOM1, CUSTOM2, pose.xyz); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; hz = haze_at(wp, CAMERA_POSITION_WORLD); }
+void vertex() { mre = vec4(CUSTOM0.xy, CUSTOM0.z * 4.0, CUSTOM0.w); at = VERTEX; face_w = head_share(CUSTOM1, CUSTOM2, head_b); posed(VERTEX, NORMAL, CUSTOM1, CUSTOM2, pose.xyz); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; hz = haze_at(wp, CAMERA_POSITION_WORLD); }
 void fragment() {
 	float dis = state.y, h = 1.0; if (dis > 0.0) { h = grain(floor(at * 25.0)); if (h < dis) { discard; } }
 	vec3 orm = texture(orm_t, UV).rgb, base = COLOR.rgb * COLOR.rgb * texture(damask, UV).rgb; base = mix(base, thread, 0.57 * mre.w * orm.b); base = mix(max(mix(vec3(dot(base, vec3(0.3, 0.59, 0.11))), base, 1.08), vec3(0.0)), tint, state.z);
