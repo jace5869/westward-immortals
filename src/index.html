@@ -97,7 +97,7 @@ html.calm :is(*,*::before,*::after){animation:none!important;transition:none!imp
 #cut.art p{top:auto;bottom:30.5%;transform:translateY(50%) rotate(-4deg);font-size:clamp(19px,3.1vw,48px);padding-left:8%}
 @keyframes cutI{0%{transform:translateX(-105%);filter:brightness(3)}11%{transform:translateX(0);filter:brightness(1.6)}18%{filter:brightness(1)}80%{transform:translateX(0)}100%{transform:translateX(-105%)}}
 #warn{position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(64px + env(safe-area-inset-right));display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:10px;background:linear-gradient(90deg,#6d0f10ee,#2b0709ee);border:2px solid #ff6a5a;box-shadow:0 0 18px #ff3a2a88;opacity:0;pointer-events:none}
-#warn.on{animation:warn 1.9s both}
+#warn.on{animation:warn 1.9s both}html.calm #warn.on,html.calm #cut.on{opacity:1}
 #warn i{width:clamp(40px,7vh,62px);aspect-ratio:1;border-radius:7px;background:#1a0405 var(--art) 50% var(--face)/230% auto}
 #warn p{margin:0;font:800 clamp(13px,1.9vw,18px)/1.15 var(--ui);color:#ffe2c0;max-width:min(40vw,300px)}
 #warn p span{display:block;font-size:.8em;color:#ff9a8a}

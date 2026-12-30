@@ -64,6 +64,8 @@ Start with `AGENTS.md`. This file is the detail behind it.
 - The old banner across the top third covered the very numbers it announced. `say` is still used for the arena's name, kill streaks and the like.
 - **A signature for every ultimate** (`assets/music/u_<hero>.mp3`, written in `score/ults.py`): `Snd.motif(hero, who)` in `src/music.js` and `Snd.motif` in `godot/game/snd.gd`. who 0 = you, 1 = a friend near you, 2 = a foe near you (played three semitones lower). The score steps back 6 dB under it. A friend's or foe's is skipped while another is still playing. With music off, the old gong plays instead. `godot/test/sig.gd` checks it.
 - **The endings** (`win.mp3` 20 s, `lose.mp3` 16 s) are new, also from `score/ults.py`. The short ones they replace are in the git history.
+- **The app's sound clock** (`Snd.clock`) is set by the match to its own clock, which starts again at zero with every match. The setter forgets the kept times when the clock goes backwards; before 1.4 a second match in one sitting lost most of its sounds for as long as the first had lasted.
+- With animations off (`html.calm`: reduced motion, or camera shake turned off) the cut-in and the warning card are shown plainly and taken away by a timer in `cut` and `warn`.
 - `test/play.gd casts=3 shout=1` photographs the cut-in and the warning held still; `flight=0.2,0.8,1.4` the opening's posters.
 
 ## Three heroes with their own way of fighting (25 Dec, evening)

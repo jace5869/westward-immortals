@@ -1,6 +1,11 @@
 class_name Snd extends Node
 ## Sounds and music. The files were drawn by the web game itself (tools/sounds.py), each at its own loudness.
-var bank := {}; var rules := {}; var names := {}; var last := {}; var voices: Array[AudioStreamPlayer] = []; var music: AudioStreamPlayer; var bed: AudioStreamPlayer; var clock := 0.0; var call_: AudioStreamPlayer; var tuned: Array = []; var with_music := true; var here := ""; var ear := Vector3.ZERO; var on := true; var me = null; var sig: AudioStreamPlayer; var sigT := -9.0
+var bank := {}; var rules := {}; var names := {}; var last := {}; var voices: Array[AudioStreamPlayer] = []; var music: AudioStreamPlayer; var bed: AudioStreamPlayer; var call_: AudioStreamPlayer; var tuned: Array = []; var with_music := true; var here := ""; var ear := Vector3.ZERO; var on := true; var me = null; var sig: AudioStreamPlayer; var sigT := -9.0
+## The match sets this to its own clock, which starts again at zero with every match: times kept from the last one would hold sounds back for minutes
+var clock := 0.0:
+	set(v):
+		if v < clock - 0.5: last.clear(); sigT = -9.0
+		clock = v
 ## how far the score steps back under a signature, in dB
 var duck := 0.0:
 	set(v): duck = v; if music != null and tuned.size() > 2: music.volume_db = tuned[2] + v
