@@ -56,6 +56,18 @@ Start with `AGENTS.md`. This file is the detail behind it.
 ## Music
 `Snd.score(mode)` in `src/music.js` picks the recording: `a_<arena>` in the match, `a_boss` while a boss fight is near the player (`Snd.bossOn`, set in `step`), `battle` from the surge on. A score that was interrupted goes on where it stopped. `score/seams.py` checks the loop points.
 
+## Posters and ultimates (30 Dec)
+- **The posters** are eight tall paintings of the heroes and one night landscape that Codex made for its own version of the game. They are in `assets/art/` (web, `.webp`) and `godot/art/poster/` (app, `.jpg`). Web: `ART[hero]` in `src/main.js`, loaded by `loadArt`. App: `Hud.poster(hero)`. `FACE` in both says how far down each picture the eyes are.
+- They are shown on the title screen (down the left edge, behind the words), in the opening scene (one strip on each drum, foes right, you left; app only so far), when you cast your ultimate (`cut` in both versions) and, as a small face card, when a foe casts one near you (`warn`).
+- **An ultimate's blows are marked**: `ab` is 2 for an ultimate and 1 for any other ability (never `true`: the Godot rules compare it), so a `dmg` event carries `ult: 1`. Those numbers are gold, a little bigger, drawn above everything else that is said, and gathered on their target for 0.45 s so that nine tolls do not make nine numbers. The running total stands above the health bar (`tally`).
+- **Sounds**: `cutin` (your ultimate), `warn` (a foe's), `ulthit` (yours lands on a hero), and `ready`, which the app never played before. New sounds: draw them with `tools/sound.sh bench '{"only":"^(cutin|warn)$"}'`, add them to `sfx` in `godot/data/names.json`, then `python3 godot/tools/sounds.py cutin warn`.
+- The old banner across the top third covered the very numbers it announced. `say` is still used for the arena's name, kill streaks and the like.
+- **A signature for every ultimate** (`assets/music/u_<hero>.mp3`, written in `score/ults.py`): `Snd.motif(hero, who)` in `src/music.js` and `Snd.motif` in `godot/game/snd.gd`. who 0 = you, 1 = a friend near you, 2 = a foe near you (played three semitones lower). The score steps back 6 dB under it. A friend's or foe's is skipped while another is still playing. With music off, the old gong plays instead. `godot/test/sig.gd` checks it.
+- **The endings** (`win.mp3` 20 s, `lose.mp3` 16 s) are new, also from `score/ults.py`. The short ones they replace are in the git history.
+- **The app's sound clock** (`Snd.clock`) is set by the match to its own clock, which starts again at zero with every match. The setter forgets the kept times when the clock goes backwards; before 1.4 a second match in one sitting lost most of its sounds for as long as the first had lasted.
+- With animations off (`html.calm`: reduced motion, or camera shake turned off) the cut-in and the warning card are shown plainly and taken away by a timer in `cut` and `warn`.
+- `test/play.gd casts=3 shout=1` photographs the cut-in and the warning held still; `flight=0.2,0.8,1.4` the opening's posters.
+
 ## Three heroes with their own way of fighting (25 Dec, evening)
 - Rules in `src/ways.js`, looks in `src/fx3.js`, checks in `test/test-ways.js`, pictures with `tools/scene-ways.js`, cost per frame with `tools/cost-ways.js`.
 - Meters: `D.res` is now `qi`, `spirit` (Tang), `gale` (Iron Fan: filled by moving), `bones` (Bone Spirit: 20 a bone, filled by deaths near her) or `tide` (Sha: filled by blows on him and friends within 9 m). `METER` has the names, `meterAt` what a hero starts with, `Sim.meter` the slow filling.

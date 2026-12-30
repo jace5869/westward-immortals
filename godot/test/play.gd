@@ -47,13 +47,19 @@ func casts(M):
 		for g in gaps:
 			while is_instance_valid(main.M) and main.M and M.s.t < t1 + g: await process_frame
 			if main.M == null: print("t match over"); return
-			await shot("%s_%s" % [k, str(g)]); print("t cast ", k, " +", g, " recharging ", snappedf(M.P.cds[int(k)], 0.1))
+			await shot("%s_%s" % [k, str(g)]); print("t cast ", k, " +", g, " recharging ", snappedf(M.P.cds[int(k)], 0.1), " numbers of mine on show ", main.hud.nums.filter(func(n): return not n.me and not n.heal and n.at != null).map(func(n): return roundi(n.n)), " off screen ", main.hud.nums.filter(func(n): return not n.me and n.at == null).size())
+		if args.has("shout") and int(k) == 3: # the poster and, from the nearest foe, the warning: held still, because this renderer is too slow for them
+			main.hud.frozen = true; main.hud.cut(M.P); main.hud.cutin.t = 0.5; await process_frame; await shot("cut")
+			for u in M.s.units: if u.kind == "hero" and u.team != M.P.team: main.hud.warn(u); break
+			main.hud.cutin = {}; main.hud.alarm.t = 0.6; main.hud.tally = {"n": 3064.0, "t": 1.0, "last": 1.0, "name": str(M.P.D.ab[3].n), "pop": 9.0}; await process_frame; await shot("warn"); main.hud.frozen = false; main.hud.alarm = {}
 		M.finish(); M.steps(240); await process_frame
 ## the opening scene, at moments counted from the first drum
 func flight(M):
 	for k in args.flight.split(","):
 		while M.intro != null and M.intro.t < float(k): await process_frame
 		if M.intro == null: for i in 3: await process_frame
+		main.hud.frozen = true
+		if not main.hud.card.is_empty(): main.hud.card.t = 0.3; await process_frame # the posters are held still: this renderer is too slow for them
 		await shot("f" + k); print("t flight ", k, " ", M.intro.t if M.intro != null else "over", " land ", M.land)
 	for i in 30: await process_frame
 	await shot("fend")

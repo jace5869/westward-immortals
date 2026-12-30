@@ -10,11 +10,13 @@ func _ready():
 	mouse_filter = MOUSE_FILTER_IGNORE; F5 = load("res://fonts/alegreya-500.woff2"); F7 = load("res://fonts/alegreya-700.woff2"); F8 = load("res://fonts/alegreya-800.woff2"); FT = load("res://fonts/yuji.woff2"); touch = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 func say(a: String, b := ""): said = [a, b, 0.0]
 func feed(t: String, good: bool): feeds.push_front([t, good, 0.0]); if feeds.size() > 3: feeds.resize(3)
-func text(x: float, y: float, z: float, s: String, c: String, k := 1.0, to = null): texts.append({"p": Vector3(x, y, z), "s": s, "c": Color(c), "k": k, "t": 0.0, "to": to})
+func text(x: float, y: float, z: float, s: String, c: String, k := 1.0, to = null): texts.append({"p": Vector3(x, y, z), "s": s, "c": Color(c), "k": k, "t": 0.0, "to": to, "at": null})
 func number(e: Dictionary, own: bool, me: bool, heal := false):
-	for n in nums: if n.to == e.to and n.heal == heal and n.me == me and n.t < 0.12: n.n += e.n; return
-	var c := Color("#8dff9a") if heal else (Color("#ff6a5a") if me else (Color("#ffd23f") if e.get("crit") else (Color("#ffb070") if e.get("dot") else Color("#fff6e0"))))
-	nums.append({"to": e.to, "p": Vector3(e.x, 1.5, e.z), "n": e.n, "t": 0.0, "heal": heal, "me": me, "crit": (true if e.get("crit") else false), "c": c, "small": false})
+	var ult: bool = own and not heal and e.get("ult", 0) > 0
+	for n in nums:
+		if n.to == e.to and n.heal == heal and n.me == me and (n.t < 0.12 or ult and n.get("ult") and n.t < 0.45): n.n += e.n; n.t = minf(n.t, 0.1); return
+	var c := Color("#8dff9a") if heal else (Color("#ff6a5a") if me else (Color("#ffe25a") if ult else (Color("#ffd23f") if e.get("crit") else (Color("#ffb070") if e.get("dot") else Color("#fff6e0")))))
+	nums.append({"to": e.to, "p": Vector3(e.x, 1.5, e.z), "n": e.n, "t": 0.0, "heal": heal, "me": me, "crit": (true if e.get("crit") else false), "c": c, "small": false, "ult": ult, "at": null})
 func scr(p: Vector3): return null if M.cam.is_position_behind(p) else M.cam.unproject_position(p) - position
 func gather(m: Match, dt: float, offer):
 	curtain = maxf(0.0, curtain - dt * 1.1)
@@ -43,6 +45,15 @@ func gather(m: Match, dt: float, offer):
 			if v != null and n.has("small"): var vu = v.get("u"); n.small = vu != null and vu.get("kind") == "minion"
 			n.at = scr(n.p)
 	for i in range(feeds.size() - 1, -1, -1): feeds[i][2] += dt; if feeds[i][2] > 5: feeds.remove_at(i)
+	if not cutin.is_empty() and not frozen: cutin.t += dt
+	if not cutin.is_empty() and cutin.t > 1.3: cutin = {}
+	if not alarm.is_empty() and not frozen: alarm.t += dt
+	if not alarm.is_empty() and alarm.t > 1.9: alarm = {}
+	if not tally.is_empty(): tally.t += dt; tally.pop += dt
+	if not tally.is_empty() and (tally.t - tally.last > 2.6 or tally.t > 12.0): tally = {}
+	var can: bool = P.lvl >= 4 and P.cds[3] <= 0.05 and not P.get("dead", false)
+	if can and not u_ready and s.t > 2.0: M.snd.play("ready"); text(P.x, 3.3, P.z, "Ultimate ready", "#ffe25a", 1.05, P.id)
+	u_ready = can
 	for i in 4:
 		if cd_was[i] > 0.05 and P.cds[i] <= 0.05: woke[i] = 0.0
 		woke[i] += dt; cd_was[i] = P.cds[i]
@@ -75,6 +86,19 @@ static func suited(now: float, top: float, f: float, calm: float, wait: Array) -
 	if now > top - 0.01: return [now, calm + 1.0, [cool, back, up]]
 	if calm + 1.0 >= 6.0 and cool <= 0.0: return [minf(top, now + 0.1), 0.0, [cool, back, 1.0]]
 	return [now, calm + 1.0, [cool, back, up]]
+## The posters (art/poster, painted for the game by Codex) and what is said with them. cutin = your ultimate, alarm = a foe's near you,
+## tally = what your ultimate has done so far. FACE = how far down each picture the eyes are.
+var art := {}; var cutin := {}; var alarm := {}; var tally := {}; var u_ready := false; var frozen := false ## frozen: a test holds the pictures still to photograph them
+const FACE := {"wukong": 0.35, "tang": 0.29, "sha": 0.28, "bajie": 0.37, "dragon": 0.3, "fan": 0.29, "bull": 0.31, "bone": 0.34}
+func poster(hid: String) -> Texture2D:
+	if not art.has(hid): var p := "res://art/poster/%s.jpg" % hid; art[hid] = load(p) if ResourceLoader.exists(p) else null
+	return art[hid]
+func cut(u: Dictionary):
+	cutin = {"hid": u.hid, "name": str(u.D.ab[3].n), "who": str(u.D.name), "col": Color(str(u.D.col)), "t": 0.0}
+	tally = {"n": 0.0, "t": 0.0, "last": 0.0, "name": str(u.D.ab[3].n), "pop": 9.0}
+func warn(u: Dictionary): alarm = {"hid": u.hid, "name": str(u.D.ab[3].n), "who": str(u.D.name), "t": 0.0}
+func ult_hit(n: float):
+	if not tally.is_empty(): tally.n += n; tally.last = tally.t; tally.pop = 0.0
 var woke: Array = [9.0, 9.0, 9.0, 9.0]; var cd_was: Array = [0.0, 0.0, 0.0, 0.0] ## seconds since each ability came back, for the flash on its button
 var s_age := 0; var s_top := 1.0; var s_calm := 0.0; var s_wait: Array = [0.0, 30.0, 0.0]
 ## one line that says what to do now, as advise() in src/hud.js
@@ -238,7 +262,11 @@ func plate(r: Rect2, c := Color("#2b0709c8"), e := Color("#b9812c"), k := 10.0):
 func _draw():
 	if M == null or mine.is_empty() or q < 0.05: return
 	if still:
-		bands = minf(1.0, bands + get_process_delta_time() * 5.0) if M.intro != null else 0.0; words(H * 0.8, bands); shade_(); return
+		bands = minf(1.0, bands + get_process_delta_time() * 5.0) if M.intro != null else 0.0
+		if not card.is_empty() and M.intro != null:
+			if not frozen: card.t += get_process_delta_time()
+			strip(poster(card.hid), card.t, 0.62, card.foe, FOE if card.foe else TEAL)
+		words(H * 0.8, bands); shade_(); return
 	bands = maxf(0.0, bands - get_process_delta_time() * 5.0); strips()
 	if red > 0.01: draw_rect(Rect2(-position, full), Color(0.75, 0.05, 0.02, red * 0.16))
 	for b in bars:
@@ -248,13 +276,6 @@ func _draw():
 		if b.l > 0: draw_circle(Vector2(x - 6 * q, y + b.h / 2), 10 * q, WINE); draw_arc(Vector2(x - 6 * q, y + b.h / 2), 10 * q, 0, TAU, 20, GOLD, 1.5 * q, true); t(str(b.l), Vector2(x - 6 * q, y + b.h / 2 + 5 * q), 13, Color.WHITE, F8, 0)
 		if b.n != "": t(b.n, Vector2(b.p.x, y - 5 * q), 13, Color("#ffb3aa") if b.foe else Color("#b6fff6"))
 		elif b.ward: t("Warded", Vector2(b.p.x, y - 5 * q), 12, Color("#dfe8ee"))
-	var rows := {} # the size says how hard it hit; newest first, and each older number stands on the one before it
-	for i in range(nums.size() - 1, -1, -1):
-		var n: Dictionary = nums[i]; if n.at == null: continue
-		var key := str(n.to) + ("a" if n.me else "b"); var row: int = rows.get(key, 0) + 1; rows[key] = row; if row > 4: continue
-		var k: float = n.t / 0.95; var px: float = clampf(13.0 + sqrt(float(n.n)) * 0.7, 14.0, 31.0) * (1.4 if n.crit else 1.0) * (1.6 - float(n.t) * 6.0 if n.t < 0.1 else 1.0)
-		var side: float = (-1.0 if n.me else 1.0) * ((20.0 if n.small else (52.0 if n.me else 40.0)) + px * 0.55 + 6.0 * k)
-		t(("+" if n.heal else "") + str(roundi(n.n)), n.at + Vector2(side, 6.0 - 16.0 * sin(k * 1.6) - (row - 1) * (px * 0.5 + 9.0)) * q, px, n.c, F8, 4, true, 1.0 - k * k * k)
 	for n in texts: if n.at != null: var k: float = n.t / 0.95; t(n.s, n.at + Vector2(0, -30 - 24 * sin(k * 1.9)) * q, 16 * n.k, n.c, F8, 4, true, 1.0 - k * k * k)
 	minimap(); score(); for m in pins: pin(m)
 	if goal.has("p"): point()
@@ -263,7 +284,9 @@ func _draw():
 	if touch: buttons()
 	else: keys()
 	me()
+	shout()
 	words(H * 0.27)
+	hits()
 	if boon: 
 		t("Choose a boon", Vector2(W / 2, (84 if W > H else 142) * q), 20, GOLD, F8, 4)
 		for i in boon.size(): var r := cards(i); plate(r, Color("#3a0c0ee8"), GOLD); t(boon[i][0], r.position + Vector2(10, 22) * q, 16, GOLD, F8, 0, false); draw_multiline_string(F5, r.position + Vector2(10, 40) * q, boon[i][1], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 18 * q, int(13 * q), 3, Color("#ffe9d0")); if pad: t(["◀", "▲", "▶"][i], r.position + Vector2(r.size.x - 14 * q, 20 * q), 14, Color.WHITE)
@@ -271,6 +294,67 @@ func _draw():
 	if mine.dead: t("Back in %d" % mine.re, Vector2(W / 2, H * 0.45), 30, Color("#ffd0c0"), F8, 5)
 	if numbers: t("%d fps   low %d   sharpness %d%%   rules %.1f ms   show %.1f ms" % [roundi(fps.v), roundi(fps.low), roundi(res * 100), M.cost, M.work], Vector2(W / 2 if touch else 14 * q, H - 6 * q), 12, Color("#fff4d8"), F7, 3, touch, 0.8)
 var bands := 0.0
+## the numbers over the fight: drawn last, so that nothing said covers them
+func hits():
+	var rows := {} # the size says how hard it hit; newest first, and each older number stands on the one before it
+	for i in range(nums.size() - 1, -1, -1):
+		var n: Dictionary = nums[i]; if n.at == null: continue
+		var key := str(n.to) + ("a" if n.me else "b"); var row: int = rows.get(key, 0) + 1; rows[key] = row; if row > 4: continue
+		var k: float = n.t / 0.95; var px: float = clampf(13.0 + sqrt(float(n.n)) * 0.7, 14.0, 31.0) * (1.4 if n.crit else (1.25 if n.get("ult") else 1.0)) * (1.6 - float(n.t) * 6.0 if n.t < 0.1 else 1.0)
+		var side: float = (-1.0 if n.me else 1.0) * ((20.0 if n.small else (52.0 if n.me else 40.0)) + px * 0.55 + 6.0 * k)
+		t(("+" if n.heal else "") + str(roundi(n.n)), n.at + Vector2(side, 6.0 - 16.0 * sin(k * 1.6) - (row - 1) * (px * 0.5 + 9.0)) * q, px, n.c, F8, 4, true, 1.0 - k * k * k)
+## a poster as a slanted strip down one edge of the screen: in fast with a flash, out at the end of its life. Says where its inner edge stands.
+func strip(tex: Texture2D, T: float, life: float, right: bool, col: Color) -> float:
+	var x0: float = -position.x; var y0: float = -position.y; var hh: float = full.y; var w: float = minf(full.x * 0.27, hh * 0.46)
+	var inn: float = 1.0 - pow(1.0 - clampf(T / 0.14, 0, 1), 3.0); var out: float = pow(clampf((T - life + 0.28) / 0.26, 0, 1), 2.0); var dx: float = -w * 1.05 * (1.0 - inn + out); var a: float = clampf((life - 0.02 - T) * 6.0, 0, 1)
+	if tex == null: return x0 + dx + w
+	var X := func(x: float) -> float: return (x0 + full.x - x) if right else (x0 + x) # mirrored for the right edge
+	var pts := PackedVector2Array([Vector2(X.call(dx), y0), Vector2(X.call(dx + w), y0), Vector2(X.call(dx + w * 0.74), y0 + hh), Vector2(X.call(dx), y0 + hh)])
+	var asp: float = float(tex.get_width()) / tex.get_height(); var u0: float = 0.0; var u1: float = 1.0; var v1: float = 1.0
+	if w / hh < asp: var k: float = (w / hh) / asp; u0 = (1.0 - k) * 0.5; u1 = u0 + k
+	else: v1 = asp / (w / hh)
+	var uv := PackedVector2Array([Vector2(u0, 0), Vector2(u1, 0), Vector2(u0 + (u1 - u0) * 0.74, v1), Vector2(u0, v1)])
+	if right: uv = PackedVector2Array([Vector2(u1, 0), Vector2(u0, 0), Vector2(u1 - (u1 - u0) * 0.74, v1), Vector2(u1, v1)])
+	draw_colored_polygon(pts, Color(1, 1, 1, a), uv, tex)
+	var off := Vector2(-7 * q if right else 7 * q, 0)
+	draw_polyline(PackedVector2Array([pts[1], pts[2]]), Color(col.lightened(0.55), a), 5.0 * q, true); draw_polyline(PackedVector2Array([pts[1] + off, pts[2] + off]), Color(col, a * 0.7), 3.0 * q, true)
+	if T < 0.22: draw_colored_polygon(pts, Color(1, 1, 1, (1.0 - T / 0.22) * 0.85))
+	return x0 + dx + w
+## before the fight: on each blow of the drum the hero in the close-up gets its poster, foes on the right, you on the left
+var card := {}
+func show_card(u: Dictionary, foe: bool): card = {"hid": u.hid, "foe": foe, "col": Color(str(u.D.col)), "t": 0.0}
+## your ultimate: the hero's poster slides in along the left edge and its name stands low, clear of the fight; then the running total.
+## a foe's ultimate near you: a red card with the face, under the news at the top right.
+func shout():
+	if not cutin.is_empty():
+		var T: float = cutin.t; var tex := poster(cutin.hid); var inn: float = 1.0 - pow(1.0 - clampf(T / 0.14, 0, 1), 3.0); var a: float = clampf((1.28 - T) * 6.0, 0, 1); var col: Color = cutin.col
+		var edge: float = strip(tex, T, 1.3, false, col); var x0: float = -position.x; var w: float = edge - x0
+		var by: float = H * 0.72; var bx: float = (x0 + w * 0.8) if tex else W * 0.2; var bw: float = W * 0.72 - bx; var slide: float = (1.0 - inn) * -60.0 * q
+		if bw > 60 * q:
+			var band := PackedVector2Array([Vector2(bx + slide, by - 19 * q), Vector2(bx + bw + slide, by - 27 * q), Vector2(bx + bw - 14 * q + slide, by + 15 * q), Vector2(bx - 8 * q + slide, by + 21 * q)])
+			draw_colored_polygon(band, Color(WINE, 0.86 * a)); draw_polyline(PackedVector2Array([band[0], band[1]]), Color(col.lightened(0.3), a), 2.0 * q, true); draw_polyline(PackedVector2Array([band[3], band[2]]), Color(col, a * 0.8), 2.0 * q, true)
+			for i in 5: var ly: float = by - 14 * q + i * 7 * q; var lx: float = bx + fposmod(T * (900.0 + i * 170.0) * q + i * 97.0, bw); draw_line(Vector2(lx, ly), Vector2(minf(lx + 50 * q, bx + bw), ly - 1.5 * q), Color(1, 1, 1, 0.16 * a), 1.0 * q)
+			var z: float = minf(27.0, 27.0 * (bw - 26 * q) / maxf(1.0, FT.get_string_size(cutin.name, HORIZONTAL_ALIGNMENT_LEFT, -1, int(27 * q)).x))
+			t(cutin.name, Vector2(bx + 12 * q + slide, by + 3 * q), z, Color("#ffe9b0"), FT, 5, false, a); t(cutin.who, Vector2(bx + 14 * q + slide, by + 16 * q), 11, GOLD, F7, 3, false, a)
+	elif not tally.is_empty() and tally.n >= 1.0:
+		var a: float = clampf((tally.last + 2.6 - tally.t) * 2.5, 0, 1); var z: float = 30.0 * (1.0 + 0.28 * clampf(1.0 - tally.pop / 0.2, 0, 1)); var p := Vector2(W * 0.46, H * 0.73)
+		t(comma(roundi(tally.n)), p, z, Color("#ffe25a"), F8, 5, true, a); t(tally.name, p + Vector2(0, 15 * q), 11, GOLD, F7, 3, true, a)
+	if not alarm.is_empty():
+		var T: float = alarm.t; var tex := poster(alarm.hid); var a: float = clampf(T / 0.1, 0, 1) * clampf((1.9 - T) * 4.0, 0, 1); var fs: float = 44.0 * q
+		var tw: float = maxf(F8.get_string_size(alarm.name, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * q)).x, F7.get_string_size(alarm.who, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * q)).x)
+		var ww: float = fs + tw + 22 * q; var x: float = W - 10 * q - ww + (1.0 - clampf(T / 0.14, 0, 1)) * 50 * q; var y: float = 70 * q; var r := Rect2(x, y, ww, fs + 8 * q)
+		draw_rect(r, Color(0.36, 0.05, 0.05, 0.93 * a)); draw_rect(r, Color(FOE, a), false, 2.0 * q)
+		if T < 0.3: draw_rect(r, Color(1, 0.8, 0.7, (1.0 - T / 0.3) * 0.6))
+		if tex:
+			var side: float = tex.get_width() * 0.6; var cy: float = tex.get_height() * FACE.get(alarm.hid, 0.3)
+			draw_texture_rect_region(tex, Rect2(x + 4 * q, y + 4 * q, fs, fs), Rect2((tex.get_width() - side) * 0.5, cy - side * 0.5, side, side), Color(1, 1, 1, a))
+		t(alarm.name, Vector2(x + fs + 12 * q, y + 21 * q), 14, Color("#ffe2c0"), F8, 3, false, a); t(alarm.who, Vector2(x + fs + 12 * q, y + 38 * q), 11, Color("#ff9a8a"), F7, 3, false, a)
+func comma(n: int) -> String:
+	var s := str(n); var o := ""
+	for i in s.length():
+		if i > 0 and (s.length() - i) % 3 == 0: o += ","
+		o += s[i]
+	return o
 func strips(): if bands > 0.01: var h := full.y * 0.12 * bands; draw_rect(Rect2(-position, Vector2(full.x, h)), Color("#0a0304")); draw_rect(Rect2(-position.x, full.y - position.y - h, full.x, h), Color("#0a0304"))
 func words(y: float, cine := 0.0): # the big words. In the opening scene they stand low and land with the drum
 	if cine > 0: strips()

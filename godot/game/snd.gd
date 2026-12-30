@@ -1,6 +1,14 @@
 class_name Snd extends Node
 ## Sounds and music. The files were drawn by the web game itself (tools/sounds.py), each at its own loudness.
-var bank := {}; var rules := {}; var names := {}; var last := {}; var voices: Array[AudioStreamPlayer] = []; var music: AudioStreamPlayer; var bed: AudioStreamPlayer; var clock := 0.0; var call_: AudioStreamPlayer; var tuned: Array = []; var with_music := true; var here := ""; var ear := Vector3.ZERO; var on := true; var me = null
+var bank := {}; var rules := {}; var names := {}; var last := {}; var voices: Array[AudioStreamPlayer] = []; var music: AudioStreamPlayer; var bed: AudioStreamPlayer; var call_: AudioStreamPlayer; var tuned: Array = []; var with_music := true; var here := ""; var ear := Vector3.ZERO; var on := true; var me = null; var sig: AudioStreamPlayer; var sigT := -9.0
+## The match sets this to its own clock, which starts again at zero with every match: times kept from the last one would hold sounds back for minutes
+var clock := 0.0:
+	set(v):
+		if v < clock - 0.5: last.clear(); sigT = -9.0
+		clock = v
+## how far the score steps back under a signature, in dB
+var duck := 0.0:
+	set(v): duck = v; if music != null and tuned.size() > 2: music.volume_db = tuned[2] + v
 func _ready():
 	names = JSON.parse_string(FileAccess.get_file_as_string("res://data/names.json")); rules = names.sfx
 	for f in ResourceLoader.list_directory("res://sound"):
@@ -9,15 +17,15 @@ func _ready():
 		if not bank.has(n): bank[n] = []
 		bank[n].append(load("res://sound/" + f))
 	for i in 20: var v := AudioStreamPlayer.new(); add_child(v); voices.append(v)
-	music = AudioStreamPlayer.new(); music.volume_db = -9.0; add_child(music); bed = AudioStreamPlayer.new(); add_child(bed); call_ = AudioStreamPlayer.new(); add_child(call_)
+	music = AudioStreamPlayer.new(); music.volume_db = -9.0; add_child(music); bed = AudioStreamPlayer.new(); add_child(bed); call_ = AudioStreamPlayer.new(); add_child(call_); sig = AudioStreamPlayer.new(); add_child(sig)
 func tune(n: String, loop := true, db := -9.0, from := 0.0):
 	tuned = [n, loop, db]; if not with_music: return
 	var s: AudioStreamMP3 = load("res://music/%s.mp3" % n); s.loop = loop; if music.stream == s and music.playing: return
-	music.stream = s; music.volume_db = db; music.play(from)
+	music.stream = s; music.volume_db = db + duck; music.play(from)
 func music_on(v: bool):
 	if v == with_music: return
 	with_music = v
-	if not v: music.stop(); call_.stop()
+	if not v: music.stop(); call_.stop(); sig.stop()
 	elif tuned.size() > 0: tune(tuned[0], tuned[1], tuned[2])
 func quiet(): call_.stop(); bed.stop(); here = ""
 func sound_on(v: bool):
@@ -26,6 +34,15 @@ func sound_on(v: bool):
 	if v: scenery(here)
 	else: bed.stop(); for w in voices: w.stop()
 func hush(): tuned = []; music.stop()
+## A hero's signature (music/u_<hero>.mp3, written in score/ults.py) over the score as the ultimate is cast.
+## who: 0 you, 1 a friend, 2 a foe (three semitones lower, so it sounds darker). Says whether it played
+func motif(hid: String, who := 0) -> bool:
+	var f := "res://music/u_%s.mp3" % hid
+	if not on or not with_music or not ResourceLoader.exists(f) or (who > 0 and clock < sigT): return false
+	var s: AudioStreamMP3 = load(f); var r := 0.841 if who == 2 else 1.0; s.loop = false; sigT = clock + 1.8
+	sig.stream = s; sig.pitch_scale = r; sig.volume_db = [-3.0, -9.0, -6.0][who]; sig.play()
+	var tw := create_tween(); tw.tween_property(self, "duck", -6.0, 0.08); tw.tween_interval(maxf(0.3, s.get_length() / r - 0.7)); tw.tween_property(self, "duck", 0.0, 0.5)
+	return true
 ## the battle call: dun, dun, dun, DUNNNN. Says when each blow falls
 func sting() -> Array:
 	hush()

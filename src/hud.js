@@ -9,7 +9,7 @@ const camDist = (x, y, z) => Math.hypot(x - cam.position.x, y - cam.position.y, 
 
 function overlay(dt) {
   hx.setTransform(hdpr, 0, 0, hdpr, 0, 0); hx.clearRect(0, 0, W, HH); if (state !== 'play' || !sim || intro) { goalLine(null); return; }
-  hx.textAlign = 'center'; hx.lineJoin = 'round'; lifeBars(dt); numbers(dt); markers(); reticle(); minimap(); mates(); goalLine(advise()); bossBar(); aids(dt);
+  hx.textAlign = 'center'; hx.lineJoin = 'round'; lifeBars(dt); numbers(dt); tallyStep(dt); markers(); reticle(); minimap(); mates(); goalLine(advise()); bossBar(); aids(dt);
 }
 
 /* where the fixed panels are, measured now and then: name plates fade away under them instead of mixing with their text */

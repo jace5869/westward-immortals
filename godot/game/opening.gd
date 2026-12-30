@@ -21,7 +21,7 @@ static func run(m: Match, raw: float):
 		for k in 4: if I.t >= I.hits[k]: i = k
 		if i != I.i:
 			I.i = i; m.fx.kick(1.1 if i == 3 else 0.5)
-			if i < 3: var u: Dictionary = I.shots[i]; m.hud.say(u.D.name, "You" if i == 2 else (u.D.title if i == 1 and I.one else "Enemy"))
+			if i < 3: var u: Dictionary = I.shots[i]; m.hud.say(u.D.name, "You" if i == 2 else (u.D.title if i == 1 and I.one else "Enemy")); m.hud.show_card(u, i < 2)
 			else:
 				m.intro = null; m.land = 0.0 if m.fx.calm else 0.85; m.from_ = [cam.position, cam.quaternion, cam.fov]; m.fx.impact(P.x, P.z, 4.5, P.D.col, "#ffb04a", 1.1, 26); m.fx.pillar(P.x, P.z, 1.6, 12, m.fx.col(P.D.col, 1.8), m.fx.col("#ffb04a", 1.2), 0.9); m.hud.say("Battle!", ""); return
 	if I.i < 0:

@@ -64,7 +64,7 @@ func start():
 func pause():
 	if M == null or M.s == null or M.s.over != null or menu.kind != "": return
 	M.paused = true; hud.let_go(); menu.open("pause")
-func clear(): M.finish(); M.set_process(false); M.queue_free(); M = null; hud.M = null; hud.visible = false; hud.nums.clear(); hud.texts.clear(); hud.shown.clear(); hud.feeds.clear()
+func clear(): M.finish(); M.set_process(false); M.queue_free(); M = null; hud.M = null; hud.visible = false; hud.cutin = {}; hud.alarm = {}; hud.tally = {}; hud.card = {}; hud.u_ready = false; hud.nums.clear(); hud.texts.clear(); hud.shown.clear(); hud.feeds.clear()
 func leave(): menu.shut(); menu.back = ""; clear(); title()
 ## the match is over: what was it worth?
 func end(won: bool):
