@@ -192,7 +192,9 @@ func extras(dt: float):
 func handle(e: Dictionary):
 	match e.type:
 		"fx": 
-			var u = by(e.get("u")); snd.on_fx(e, u, fx)
+			var u = by(e.get("u"))
+			if e.n == "rotleap" and lurks(u): return
+			snd.on_fx(e, u, fx)
 			if e.n == "rotleap": ways.rotleap(e, u)
 			elif e.n == "reap": ways.reap(e)
 			else: Arts.play(self, e, u)
