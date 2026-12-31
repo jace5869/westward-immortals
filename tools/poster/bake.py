@@ -1,0 +1,163 @@
+import sys,json,struct,os;sys.path.insert(0,'/tmp/mk')
+import numpy as np,cv2
+from glb import load,CT,SZ
+from comp import comps
+from PIL import Image
+from scipy.interpolate import RBFInterpolator
+OUT='/root/wi/assets/models/';POSTER={h:np.asarray(Image.open(f'/tmp/mk/art/{h}.png').convert('RGB')).astype(np.float32)/255 for h in 'wukong tang sha bajie dragon fan bull bone'.split()}
+B={'wukong':(120,130,200,300),'tang':(130,170,340,510),'sha':(60,280,380,420),'bajie':(20,230,420,410),'dragon':(80,160,380,480),'fan':(100,60,240,360),'bull':(30,60,340,380),'bone':(60,200,400,440)}
+W0={h:(512 if h in('sha','bajie','dragon','bone') else 384) for h in B}
+K='eyeL eyeR nose mouth mL mR chin jL jR cL cR brow top'.split()
+P={ # on the posters
+'wukong':[(147,368),(292,378),(222,455),(213,505),(160,497),(268,508),(210,560),(110,480),(318,490),(90,375),(340,385),(220,345),(215,290)],
+'tang':[(45,130),(135,130),(87,190),(88,217),(57,217),(118,217),(88,262),(29,205),(147,205),(14,130),(166,130),(88,118),(90,5)],
+'sha':[(298,165),(426,183),(350,235),(348,293),(310,290),(388,295),(345,345),(225,250),(445,260),(217,180),(462,200),(360,150),(360,95)],
+'bajie':[(370,262),(498,297),(452,345),(425,430),(305,415),(525,455),(410,500),(180,430),(562,450),(200,300),(545,330),(450,235),(440,190)],
+'dragon':[(212,330),(325,330),(268,413),(263,448),(222,448),(305,448),(262,505),(165,440),(352,440),(148,340),(372,335),(265,312),(275,245)],
+'fan':[(188,305),(305,335),(253,370),(245,405),(205,410),(273,425),(240,495),(105,450),(300,450),(118,330),(326,345),(262,300),(255,210)],
+'bull':[(265,315),(392,320),(332,370),(328,470),(245,470),(410,465),(325,540),(210,470),(450,470),(200,330),(460,330),(330,295),(330,240)],
+'bone':[(232,325),(372,325),(297,412),(297,452),(258,448),(333,448),(300,505),(190,440),(385,440),(170,330),(415,330),(300,300),(315,225)]}
+M={ # on the models, seen straight from the front
+'wukong':[(258,306),(378,306),(320,365),(320,415),(262,408),(378,408),(320,488),(228,410),(412,410),(202,320),(438,320),(320,290),(320,245)],
+'tang':[(260,332),(379,332),(320,397),(320,432),(282,432),(360,432),(320,528),(210,440),(430,440),(192,335),(448,335),(320,310),(320,150)],
+'sha':[(258,318),(382,318),(320,395),(320,432),(275,435),(365,435),(320,510),(205,440),(435,440),(165,320),(475,320),(320,285),(320,250)],
+'bajie':[(228,283),(412,283),(320,357),(320,440),(245,440),(395,440),(320,560),(95,440),(545,440),(115,290),(525,290),(320,250),(320,212)],
+'dragon':[(258,318),(382,318),(320,395),(320,419),(276,419),(364,419),(320,508),(200,430),(440,430),(192,330),(448,330),(320,285),(320,215)],
+'fan':[(264,336),(376,336),(320,400),(320,434),(280,433),(360,433),(320,528),(215,440),(425,440),(193,335),(447,335),(320,310),(320,205)],
+'bull':[(246,294),(394,294),(320,410),(320,480),(260,480),(380,480),(320,560),(215,480),(425,480),(215,300),(425,300),(320,265),(320,235)],
+'bone':[(264,336),(376,336),(320,400),(320,434),(280,433),(360,433),(320,528),(215,440),(425,440),(193,335),(447,335),(320,315),(320,245)]}
+FLIP=[1,0,2,3,5,4,6,8,7,10,9,11,12]
+WIN=(70,80,500) # the square of head pixels that the face picture covers
+def tps(a,b,s=0):return RBFInterpolator(np.asarray(a,float),np.asarray(b,float),kernel='thin_plate_spline',smoothing=s)
+def sm(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
+def marks(h):
+    b=B[h];k=640/max(b[2],b[3]);f=POSTER[h].shape[1]/W0[h];p=(np.array(P[h],float)/k+np.array(b[:2]))*f;m=np.array(M[h],float)
+    # turn and size the painted face so that its eyes are level and eye line to chin is as long as on the model
+    e=p[1]-p[0];a=-np.arctan2(e[1],e[0]);R=np.array([[np.cos(a),-np.sin(a)],[np.sin(a),np.cos(a)]]);q=(p-p[:2].mean(0))@R.T;s=(m[6]-m[:2].mean(0))[1]/q[6,1];q=q*s
+    mir=q[FLIP]*[-1,1];t=(q-[q[[0,1,6,2,3]][:,0].mean(),0])
+    t=(t+t[FLIP]*[-1,1])/2;t=t+[320,m[:2,1].mean()];return p,m,t
+CFG={}
+def face(h,size=768):
+    p,m,t=marks(h);x0,y0,w=WIN;yy,xx=np.mgrid[0:size,0:size];g=np.stack([xx.ravel()/size*w+x0,yy.ravel()/size*w+y0],1);f=tps(t,p)
+    if h=='fan':dx=np.abs(g[:,0]-320);g[:,1]+=np.clip((dx-30)/38,-.6,1.2)*9*np.exp(-((g[:,1]-(t[0,1]-12))/26)**2)
+    c=f(g).reshape(size,size,2).astype(np.float32);im=cv2.remap(POSTER[h],c[...,0],c[...,1],cv2.INTER_LANCZOS4,borderMode=cv2.BORDER_REPLICATE);im=np.clip(im+.5*(im-cv2.GaussianBlur(im,(0,0),2)),0,1)
+    if h=='fan':m2=np.clip((np.arange(size)/size*w+x0-314)/12,0,1)[None,:,None];n=int(round((640-2*x0)/w*size));fl=im[:,np.clip(n-np.arange(size),0,size-1)];im=im*(1-m2)+fl*m2
+    # the oval of the face, feathered
+    L=t;o=np.array([L[12]+[0,-0],L[12]*.5+L[9]*.5+[-14,-22],L[9],L[7],(L[7]+L[6])/2+[-4,8],L[6]+[0,4],(L[8]+L[6])/2+[4,8],L[8],L[10],L[12]*.5+L[10]*.5+[14,-22]]);o=(o-[x0,y0])/w*size
+    k=np.zeros((size,size),np.float32);cv2.fillPoly(k,[o.astype(np.int32)],1.);r=CFG.get(h,{}).get('inset',26);k=cv2.erode(k,np.ones((r,r),np.uint8));k=cv2.GaussianBlur(k,(0,0),r*.42)
+    # skin tone: the middle of the cheeks
+    s=[];
+    for q in ((L[0]*.45+L[4]*.55),(L[1]*.45+L[5]*.55),(L[11]*.5+L[12]*.5)):u=((q-[x0,y0])/w*size).astype(int);s.append(im[u[1]-14:u[1]+14,u[0]-14:u[0]+14].reshape(-1,3).mean(0))
+    return im,k,np.median(np.array(s),0),t,m
+
+lin=lambda c:np.where(np.asarray(c)<=.04045,np.asarray(c)/12.92,((np.asarray(c)+.055)/1.055)**2.4)
+srgb=lambda c:np.where(np.asarray(c)<=.0031308,np.asarray(c)*12.92,1.055*np.maximum(np.asarray(c),1e-9)**(1/2.4)-.055)
+BODY={'wukong':(1.13,.86),'tang':(1.14,.86),'sha':(1.12,.88),'bajie':(1.06,.93),'dragon':(1.14,.84),'fan':(1.15,.86),'bull':(1.08,.9),'bone':(1.15,.86)} # legs longer by, head smaller by
+W=open('/root/wi/src/wear.js').read()
+import re
+DY={h:[(q.split(' ')[0],q.split(' ')[1],int(q.split(' ')[2]),(q.split(' ')+[''])[3]) for q in re.search(r"^  "+h+r": '([^']+)'",W,re.M)[1].split('|')] for h in B}
+CLOTH={'wukong':'red dark scarf','tang':'silk silkD cream red redD orange ochre','sha':'cloth legs sash','bajie':'legs plum rose pink wrap','dragon':'robeD robe robeG blueD blue navy','fan':'green greenD cream mint red redD','bull':'red black legs','bone':'cloth clothD lilac lilacD lav purple violet'}
+def lab(c):
+    c=np.asarray(c,float);r,g,b=c[...,0],c[...,1],c[...,2];l=np.cbrt(.4122*r+.5363*g+.0514*b);m=np.cbrt(.2119*r+.6807*g+.1074*b);q=np.cbrt(.0883*r+.2817*g+.63*b)
+    return np.stack([.2104*l+.7936*m-.0041*q,1.978*l-2.4286*m+.4506*q,.0259*l+.7828*m-.8087*q],-1)
+HA=re.compile(r'^(head|neck|hair|hb|hc|mane|beard|pf|ear)')
+def classes(h,C,met,bone):
+    L=lab(C);D=[]
+    for n,c,m,w in DY[h]:
+        z=lab(lin(np.array([int(c[i:i+2],16) for i in(0,2,4)])/255.));d=np.sqrt(((L[:,0]-z[0])*.55)**2+((L[:,1]-z[1])*1.6)**2+((L[:,2]-z[2])*1.6)**2+(((met>.5)*1.-m)*.35)**2)
+        if w:
+            ok=np.array([(any(b.startswith(p) for p in w.split(',')) if len(w)>1 else (w=='h')==bool(HA.match(b))) for b in bone]);d=np.where(ok,d,9)
+        D.append(d)
+    return np.array([x[0] for x in DY[h]])[np.argmin(np.array(D),0)]
+def save(J,acc,X,path):
+    """acc: name -> array for every accessor, in the order the file lists them"""
+    J=json.loads(json.dumps(J));P=J['meshes'][0]['primitives'][0];bufs=[];V=[];A=[];o=0
+    IC={np.dtype(v):k for k,v in CT.items()}
+    def add(a,norm,target):
+        nonlocal o;b=a.tobytes();V.append({'buffer':0,'byteOffset':o,'byteLength':len(b),'target':target});b+=b'\0'*(-len(b)%4);bufs.append(b);o+=len(b)
+        q={'bufferView':len(V)-1,'componentType':IC[a.dtype],'count':len(a),'type':{1:'SCALAR',2:'VEC2',3:'VEC3',4:'VEC4'}[a.shape[1]]}
+        if norm:q['normalized']=True
+        if a.dtype==np.int8:q['type']='VEC3';V[-1]['byteStride']=4
+        if a.dtype==np.float32:q['min']=a.min(0).tolist();q['max']=a.max(0).tolist()
+        A.append(q);return len(A)-1
+    at={}
+    for k,a in acc.items():
+        if k not in('I','S'):at[k]=add(a,k not in('POSITION','JOINTS_0'),34962)
+    P['attributes']=at;P['indices']=add(acc['I'],0,34963)
+    X=dict(X)
+    if acc.get('S') is not None:X['shadow']=add(acc['S'],0,34963)
+    J['extras']['westward']=X;J['accessors']=A;J['bufferViews']=V;J['buffers']=[{'byteLength':o}]
+    j=json.dumps(J,separators=(',',':')).encode();j+=b' '*(-len(j)%4);b=b''.join(bufs);open(path,'wb').write(struct.pack('<III',0x46546c67,2,28+len(j)+len(b))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(b),0x4e4942)+b)
+def bake(h,suf):
+    J,d,X=load('/tmp/mk/orig/'+h+suf+'.glb');raw=open('/tmp/mk/orig/'+h+suf+'.glb','rb').read();n=struct.unpack('<I',raw[12:16])[0]
+    S=None
+    if X.get('shadow') is not None:a=J['accessors'][X['shadow']];v=J['bufferViews'][a['bufferView']];S=np.frombuffer(raw[28+n:],CT[a['componentType']],a['count'],v['byteOffset']).reshape(-1,3).copy()
+    N=[b[0] for b in X['spec']['bones']];par={b[0]:b[1] for b in X['spec']['bones']};hd=N.index('head');up=set()
+    for k in N:
+        q=k
+        while q and q!='head':q=par[q]
+        if q:up.add(N.index(k))
+    j,w=d['JOINTS_0'],d['WEIGHTS_0']/255.;wh=(w*np.isin(j,list(up))).sum(1);wl=(w*np.isin(j,[N.index(k) for k in('hips','legUR','legLR','footR','legUL','legLL','footL','spine')])).sum(1)
+    p=d['POSITION'].astype(float);R=X['spec']['R'];hy=sum(R[k] for k in('hip','sp','ch','nk','hd'));half=.26 if h!='bull' else .34;cy=hy+.16;px=np.stack([(p[:,0]/half+1)*320,(1-(p[:,1]-cy)/half)*320],1)
+    im,k,skin,T,m=face(h);C=lin(np.maximum(d['COLOR_0'][:,:3]/255.,0)) if 0 else d['COLOR_0'][:,:3]/255.
+    # which piece is which
+    l=comps(d);cs=np.unique(l);dead=[];skins=[];best=(0,None)
+    for c in cs:
+        q=l==c
+        if wh[q].mean()<.5:continue
+        a,b=px[q].min(0),px[q].max(0);z=p[q][:,2].max();met=d['_MRE'][q][:,0].mean()
+        lim=dict(sha=(165,475,238,446),bajie=(130,510,205,495),bull=(200,440,270,610),wukong=(195,445,264,432)).get(h,(190,450,238,451))
+        if a[0]>=lim[0] and b[0]<=lim[1] and a[1]>=lim[2] and b[1]<=lim[3] and z>.07 and met<150 and q.sum()<(320 if suf=='-close' else 200):dead.append(c)
+        if a[0]<300 and b[0]>340 and a[1]<330 and b[1]>400 and z>.12 and z>best[0]+ (0) and q.sum()>300*(1 if suf=='-close' else .1) and not(h=='wukong' and a[0]<150):
+            best=(z,c)
+    if h in('wukong','bull'):
+        for c in cs: # tufts that hang over the eyes, and the big ring: the painted one is enough
+            q=l==c;a,b=px[q].min(0),px[q].max(0)
+            if wh[q].mean()<.5 or p[q][:,2].max()<.12:continue
+            for t in({'wukong':[(149,306,216,310),(333,490,216,310)],'bull':[(147,297,223,315),(342,492,223,315),(272,367,401,495)]}[h]):
+                if max(abs(a[0]-t[0]),abs(b[0]-t[1]),abs(a[1]-t[2]),abs(b[1]-t[3]))<9:dead.append(c)
+    if h=='bajie':
+        for c in list(dead):
+            q=l==c;a,b=px[q].min(0),px[q].max(0)
+            if a[1]>465:dead.remove(c) # his beard
+        big=max((c for c in cs if wh[l==c].mean()>.5 and abs(px[l==c][:,0].mean()-320)<12 and d['COLOR_0'][l==c][:,0].mean()>1.3*d['COLOR_0'][l==c][:,2].mean() and px[l==c][:,1].max()>560),key=lambda c:(l==c).sum());sn=[c for c in cs if wh[l==c].mean()>.5 and 210<px[l==c][:,0].min()<225 and 285<px[l==c][:,1].min()<296];skins=[big]+sn
+        dead=[c for c in dead if c not in skins]
+    else:skins=[best[1]]
+    print(h+suf,'removed',len(dead),'pieces, painted',[(int((l==c).sum())) for c in skins if c is not None])
+    kill=np.isin(l,dead);d['I']=d['I'][~kill[d['I']].any(1)];S=S if S is None else S[~kill[S].any(1)]
+    isk=np.isin(l,skins)&(wh>.3)
+    bone=np.array(N)[j[np.arange(len(j)),w.argmax(1)]];cl=classes(h,C,d['_MRE'][:,0]/255.,bone);cloth=np.isin(cl,CLOTH[h].split())&(bone!='weapon')
+    if h=='wukong':q=(bone=='weapon')&np.isin(cl,['red','scarf','gem']);C[q]=lin(np.array([0xea,0xbd,0x67])/255.)*np.clip(C[q][:,:1]/.3,.45,1.1);d['_MRE'][q,0]=255;d['_MRE'][q,1]=70
+    # skin everywhere takes the poster's tone
+    mean=C[isk].mean(0);near=np.linalg.norm(C/np.maximum(C.max(1,keepdims=True),.02)-mean/mean.max(),axis=1)<(.16 if h not in('bull','wukong') else .09);near&=~cloth;near&=(C.max(1)>mean.max()*.45)&(d['_MRE'][:,0]<60);sk=lin(skin)*{'sha':.62,'bajie':.9}.get(h,1)
+    if h!='bull':C[near]=np.clip(sk*np.clip((C[near].max(1)/mean.max())[:,None],.6,1.25),0,1)
+    # the head takes the poster's proportions
+    ring=np.array([[320+330*np.cos(t),300+330*np.sin(t)] for t in np.linspace(0,2*np.pi,16,endpoint=False)]);f=tps(np.r_[m,ring],np.r_[T-m,ring*0],2.);dx=f(px);zf=(.25+.75*sm(-.12,0,p[:,2]))*np.clip(wh,0,1);dx*=zf[:,None];qx=px+dx
+    p[:,0]=(qx[:,0]/320-1)*half;p[:,1]=cy-(qx[:,1]/320-1)*half
+    if h=='bull':p[:,2]=np.where(wh>.3,np.where(p[:,2]>.1,.1+(p[:,2]-.1)*.6,p[:,2]),p[:,2])
+    nz=d['NORMAL'][:,2]/127.;F=np.zeros((len(p),4));F[:,0]=np.clip((qx[:,0]-WIN[0])/WIN[2],0,1);F[:,1]=np.clip((qx[:,1]-WIN[1])/WIN[2],0,1);F[:,2]=isk*sm(-.05,.3,nz);F[:,3]=cloth
+    # a smaller head on longer legs
+    sL,sH=BODY[h];H=R['hip'];hz=.012;e=np.array([0,hy,hz]);p+=(np.clip(wh,0,1)*(sH-1))[:,None]*(p-e);D=H*(sL-1);p[:,1]+=np.where(p[:,1]<H,p[:,1]*(sL-1)*wl+D*(1-wl),D)
+    R=dict(R);R['hip']*=sL;R['lu']*=sL;R['ll']*=sL;R['head']*=sH;bn=[]
+    for b in X['spec']['bones']:
+        b=json.loads(json.dumps(b))
+        if b[0]=='hips':b[2][1]*=sL
+        if b[0][:4] in('legU','legL','foot'):b[2][1]*=sL
+        bn.append(b)
+    X=dict(X);X['spec']={'R':R,'bones':bn}
+    d['POSITION']=p.astype(np.float32);c4=d['COLOR_0'].copy();c4[:,:3]=np.round(np.clip(C,0,1)*255);d['COLOR_0']=c4.astype(np.uint8);d['_FACE']=np.round(F*65535).astype(np.uint16)
+    d['I']=d['I'].reshape(-1,1);save(J,{**d,'S':None if S is None else S.reshape(-1,1)},X,OUT+h+suf+'.glb')
+    if suf=='-close':
+        # colour bleeds out to the skin tone, alpha says where the paint is
+        im=srgb(np.clip(lin(im)*{'bull':.55,'sha':.85,'wukong':.85}.get(h,1),0,1));v=im*np.clip(k*3,0,1)[...,None]+skin*(1-np.clip(k*3,0,1)[...,None]);Image.fromarray((np.dstack([v,k])*255).astype(np.uint8)).save(OUT+'face-'+h+'.png')
+CUT={'wukong':(165,690,150,150),'tang':(80,640,150,150),'sha':(20,650,170,170),'bajie':(0,420,110,150),'dragon':(110,640,120,170),'fan':(0,640,110,180),'bull':(0,610,150,190),'bone':(90,640,140,190)}
+def cloths():
+    for h,(x,y,a,b) in CUT.items():
+        P=POSTER[h];k=P.shape[1]/320.;c=P[int(y*k):int((y+b)*k),int(x*k):int((x+a)*k)];c=cv2.resize(c,(512,512),interpolation=cv2.INTER_CUBIC);c=np.clip(c+.4*(c-cv2.GaussianBlur(c,(0,0),2)),0,1)
+        # even out the light so that no tile has a dark corner
+        lo=cv2.GaussianBlur(c,(0,0),110,borderType=cv2.BORDER_REFLECT);c=np.clip(c*(lo.mean((0,1))/np.maximum(lo,.03))**.7,0,1);L=lin(c);l=L@[.2126,.7152,.0722];c=srgb(np.clip(L*(.13/l.mean()),0,1));l=lin(c)@[.2126,.7152,.0722]
+        Image.fromarray((np.dstack([c,np.ones(l.shape)])*255).astype(np.uint8)).convert('RGB').save(OUT+'cloth-'+h+'.png');print(h,'cloth light',round(float(l.mean()),3))
+if __name__=='__main__':
+    cloths()
+    for h in (sys.argv[1:] or B):
+        for s in ['-close','','-light']:bake(h,s)
