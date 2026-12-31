@@ -47,11 +47,22 @@ Object.assign(Sim.prototype, {
   drain(u, T, per, range, fin) {
     this.after(per * .18, () => {
       if (u.dead || u.st.stun > 0) return; if (T.dead || dist(u, T) - T.r > range + 1.6 || this.unseen(T) || !this.inSight(u, T)) { u.hold = 0; u.held = 0; return; } u.hold = u.held === T.id && this.t - u.heldT < per * 1.7 ? Math.min(5, u.hold + 1) : 0; u.held = T.id; u.heldT = this.t; const amb = u.ambush > this.t; u.ambush = 0;
-      const o = { dmg: this.atkd(u) * (.62 + .13 * u.hold) * (amb ? 2.6 : 1), look: 'bone', big: amb }; if (u.burn) { o.burn = 6 * u.burn * this.pow(u); o.burnT = 2.5; } if (amb) o.fear = 1.1; const n = this.hit(u, T, o); if (T.kind !== 'tower' && T.kind !== 'core') this.heal(u, n * (T.kind === 'hero' ? .13 : .06), true); this.emit('drain', { u: u.id, to: T.id, k: u.hold, amb }); if (fin && u.set3 === 'beast' && !T.dead) this.after(.1, () => { if (!T.dead) { this.hit(u, T, { dmg: this.atkd(u) * .8, look: 'bone', big: 1 }); this.emit('fx', { n: 'claws', u: u.id, x: u.x, z: u.z, d: u.dir, r: 3, team: u.team }); } });
+      const o = { dmg: this.atkd(u) * (.46 + .08 * u.hold) * (amb ? 2.8 : 1), rot: amb ? 2 : fin ? 1 : 0, look: 'bone', big: amb }; if (u.burn) { o.burn = 6 * u.burn * this.pow(u); o.burnT = 2.5; } if (amb) o.fear = 1.1; const n = this.hit(u, T, o); if (T.kind !== 'tower' && T.kind !== 'core') this.heal(u, n * (T.kind === 'hero' ? .19 : .09), true); this.emit('drain', { u: u.id, to: T.id, k: u.hold, amb }); if (fin && u.set3 === 'beast' && !T.dead) this.after(.1, () => { if (!T.dead) { this.hit(u, T, { dmg: this.atkd(u) * .8, look: 'bone', big: 1 }); this.emit('fx', { n: 'claws', u: u.id, x: u.x, z: u.z, d: u.dir, r: 3, team: u.team }); } });
     });
   },
   /* something died near her: bones for her, and a mouthful */
   gather(b, e) { this.heal(b, b.max * (e.kind === 'hero' ? .15 : .025), true); if (e.kind === 'pet') return; const n = e.kind === 'hero' ? 3 : 1; if (b.res < 100) this.emit('fx', { n: 'bonepick', u: b.id, x: e.x, z: e.z, k: n, d: 0, team: b.team }); b.res = Math.min(100, b.res + 20 * n); },
+  /* grave rot: marks on a foe, up to five. They eat at him together and all last as long as the newest. n marks more, from the ability ab (0 her touch, 2 the ultimate). What the ultimate has marked stays the ultimate's until it runs out, whoever refreshes it */
+  rot(u, e, n, ab) { const K = TUNE.rot, S = u.owner || u, b = e.rotN; if (!(b > 0)) e.rotK = 0; e.rotN = Math.min(K.max, b + n); e.rotT = K.t; e.rotBy = S; e.rotAb = b > 0 && e.rotAb === 2 ? 2 : ab; if (e.rotN !== b) this.emit('rot', { u: S.id, to: e.id, n: e.rotN, was: b, x: e.x, z: e.z }); },
+  decay(e, dt) { e.rotT -= dt; e.rotK += dt; if (e.rotK > .5) { e.rotK -= .5; this.hurt(e.rotBy, e, e.rotN * TUNE.rot.dps * .5 * this.pow(e.rotBy), { dot: 2, da: e.rotAb }); if (e.dead) return; } if (e.rotT <= 0) e.rotN = 0; },
+  /* a rotting foe died: half his marks, rounded up, jump to the nearest others. What the ultimate started stays the ultimate's */
+  rotLeap(e) {
+    const K = TUNE.rot, S = e.rotBy, n = Math.ceil(e.rotN / 2); e.rotN = 0; if (!S || S.team === e.team) return;
+    const L = this.foes(S, q => q !== e && q.kind !== 'tower' && q.kind !== 'core' && !(q.st.inv > 0) && dist(q, e) < K.leap + q.r).sort((a, b) => (a.kind === 'hero' ? 0 : 9) + dist(a, e) - (b.kind === 'hero' ? 0 : 9) - dist(b, e)).slice(0, K.to);
+    for (const q of L) { this.emit('fx', { n: 'rotleap', u: q.id, x: e.x, z: e.z, d: Math.atan2(q.x - e.x, q.z - e.z), team: S.team }); this.rot(S, q, n, e.rotAb === 2 ? 2 : 1); }
+  },
+  /* the ridge eats: every mark inside turns into harm at once */
+  reap(u, x, z, r, k) { for (const e of this.foes(u, q => q.rotN > 0 && hyp(q.x - x, q.z - z) < r + q.r)) { const n = e.rotN; e.rotN = 0; this.emit('fx', { n: 'reap', u: e.id, x: e.x, z: e.z, k: n, d: 0, team: u.team }); this.hit(u, e, { dmg: k * n, ab: 2, big: 1, look: 'bone' }); } },
   /* skeletons climb out of the ground */
   raise(u, x, z, n) { for (let k = 0; k < n; k++) { const a = u.dir + k * 2.4, r = n > 1 ? .7 + .28 * k : 0, q = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }; pushIn(q, .4); this.unit({ kind: 'pet', hid: 'skel', D: u.D, owner: u, team: u.team, lvl: u.lvl, life: 9, x: q.x, z: q.z, dir: u.dir, hp: u.max * .13, max: u.max * .13, spd: 6.4, r: .42, atk: this.atkd(u) * .36, res: 0, boons: [], sinkD: .9, st: newSt({ sink: .45, stun: .45 }) }); } },
 });
