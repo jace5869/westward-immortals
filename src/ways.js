@@ -52,8 +52,8 @@ Object.assign(Sim.prototype, {
   },
   /* something died near her: bones for her, and a mouthful */
   gather(b, e) { this.heal(b, b.max * (e.kind === 'hero' ? .15 : .025), true); if (e.kind === 'pet') return; const n = e.kind === 'hero' ? 3 : 1; if (b.res < 100) this.emit('fx', { n: 'bonepick', u: b.id, x: e.x, z: e.z, k: n, d: 0, team: b.team }); b.res = Math.min(100, b.res + 20 * n); },
-  /* grave rot: marks on a foe, up to five. They eat at him together and all last as long as the newest. n marks more, from the ability ab (0 her touch, 2 the ultimate) */
-  rot(u, e, n, ab) { const K = TUNE.rot, S = u.owner || u, b = e.rotN; if (!(b > 0)) e.rotK = 0; e.rotN = Math.min(K.max, b + n); e.rotT = K.t; e.rotBy = S; e.rotAb = ab; if (e.rotN !== b) this.emit('rot', { u: S.id, to: e.id, n: e.rotN, was: b, x: e.x, z: e.z }); },
+  /* grave rot: marks on a foe, up to five. They eat at him together and all last as long as the newest. n marks more, from the ability ab (0 her touch, 2 the ultimate). What the ultimate has marked stays the ultimate's until it runs out, whoever refreshes it */
+  rot(u, e, n, ab) { const K = TUNE.rot, S = u.owner || u, b = e.rotN; if (!(b > 0)) e.rotK = 0; e.rotN = Math.min(K.max, b + n); e.rotT = K.t; e.rotBy = S; e.rotAb = b > 0 && e.rotAb === 2 ? 2 : ab; if (e.rotN !== b) this.emit('rot', { u: S.id, to: e.id, n: e.rotN, was: b, x: e.x, z: e.z }); },
   decay(e, dt) { e.rotT -= dt; e.rotK += dt; if (e.rotK > .5) { e.rotK -= .5; this.hurt(e.rotBy, e, e.rotN * TUNE.rot.dps * .5 * this.pow(e.rotBy), { dot: 2, da: e.rotAb }); if (e.dead) return; } if (e.rotT <= 0) e.rotN = 0; },
   /* a rotting foe died: half his marks, rounded up, jump to the nearest others. What the ultimate started stays the ultimate's */
   rotLeap(e) {

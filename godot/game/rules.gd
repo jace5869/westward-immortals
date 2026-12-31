@@ -2739,7 +2739,7 @@ func rot(u = null, e = null, n = null, ab = null):
 	e.rotN = minf(K.get("max", NAN), (b + n))
 	e.rotT = K.get("t")
 	e.rotBy = S
-	e.rotAb = ab
+	e.rotAb = (2.0 if ((b > 0.0) and (e.get("rotAb") == 2.0)) else ab)
 	if (not _same(e.get("rotN"), b)):
 		self.emit("rot", {"u": S.get("id"), "to": e.get("id"), "n": e.get("rotN"), "was": b, "x": e.get("x"), "z": e.get("z")})
 
