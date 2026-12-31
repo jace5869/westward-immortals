@@ -72,9 +72,28 @@ def ribbon(path,up,wd,th,n):
     for i in range(n-1):
         for j in range(m-1):q=[i*m+j,i*m+j+1,(i+1)*m+j+1,(i+1)*m+j];I+=[(q[0],q[1],q[2]),(q[0],q[2],q[3])]
     return np.array(V),np.array(I),np.array(L)
+DOT=dict(x=.0150,r=.0047,rows=4,step=.0205) # his ordination marks: two columns, how big, how far apart (metres)
+def dots(O,rf,level,scar):
+    '''raised marks from the hairline up over the crown'''
+    n,m=[(12,4),(8,3),(6,2)][level];at=lambda x,a:(lambda g:O+g*rf(g[None])[0])(unit(np.array([x/.115,np.sin(a),np.cos(a)*1.0])));arc=np.radians(np.arange(20,125,.5));L=np.array([at(0,a) for a in arc]);s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(L,axis=0),axis=1))];s0=np.interp(HAIR,L[:60,1]-O[1],s[:60]);V=[];I=[];N=[]
+    for r in range(DOT['rows']):
+        a=np.interp(s0+DOT['step']*r,s,arc)
+        for sd in(-1,1):
+            c=at(sd*DOT['x'],a);e=.004;gu=at(sd*DOT['x'],a+e)-at(sd*DOT['x'],a-e);gx=at(sd*DOT['x']+e,a)-at(sd*DOT['x']-e,a);nn=unit(np.cross(gx,gu));nn=nn if nn@(c-O)>0 else -nn;u=unit(gu);x=np.cross(u,nn);o=len(V)
+            for i in range(m):
+                t=np.pi/2*i/m;rr=DOT['r']*np.cos(t);h=DOT['r']*.42*np.sin(t)-.0006
+                for j in range(n):b=2*np.pi*j/n;d=x*np.cos(b)+u*np.sin(b);V.append(c+d*rr+nn*h);N.append(unit(d*np.cos(t)*.8+nn*(np.sin(t)+.25)))
+            V.append(c+nn*(DOT['r']*.42-.0006));N.append(nn);top=len(V)-1
+            for i in range(m-1):
+                for j in range(n):q=[o+i*n+j,o+i*n+(j+1)%n,o+(i+1)*n+(j+1)%n,o+(i+1)*n+j];I+=[(q[0],q[1],q[2]),(q[0],q[2],q[3])]
+            for j in range(n):I.append((o+(m-1)*n+j,o+(m-1)*n+(j+1)%n,top))
+    V,I,N=np.array(V),np.array(I),np.array(N);g=np.cross(V[I[:,1]]-V[I[:,0]],V[I[:,2]]-V[I[:,0]]);f=(g*N[I].mean(1)).sum(1)<0;I[f]=I[f][:,::-1];return V,I,np.repeat(scar[None],len(V),0),np.zeros((len(V),4)),N
+HAIR=.092 # height of the lowest pair above the middle of the head
 WINP=(98,180,206) # the square of the poster that his face picture holds
 def picture(img,lin,srgb,size=768):
-    x0,y0,w=WINP;g=np.mgrid[0:size,0:size].astype(np.float32);X=g[1]/size*w+x0;Y=g[0]/size*w+y0;hb=np.abs(X-199.9);yb=274-(hb-10)*.43;db=Y-yb;Ys=(Y+db*.62*np.exp(-(db/7.5)**2)*sm(4,12,hb)*sm(68,58,hb)).astype(np.float32);im=cv2.remap(img,X-.5,Ys-.5,cv2.INTER_LANCZOS4);im=np.clip(im,0,1);im=np.clip(im+.35*(im-cv2.GaussianBlur(im,(0,0),3.2)),0,1)
+    x0,y0,w=WINP;xm=199.9;g=np.mgrid[0:size,0:size].astype(np.float32);X=g[1]/size*w+x0;Y=g[0]/size*w+y0;hb=np.abs(X-199.9);yb=274-(hb-10)*.43;db=Y-yb;Ys=(Y+db*.62*np.exp(-(db/7.5)**2)*sm(4,12,hb)*sm(68,58,hb)).astype(np.float32);im=cv2.remap(img,X-.5,Ys-.5,cv2.INTER_LANCZOS4);im=np.clip(im,0,1);im=np.clip(im+.35*(im-cv2.GaussianBlur(im,(0,0),3.2)),0,1)
+    for dx in(-12.7,16.8): # the two painted marks that fall inside the picture: dots() makes them all, raised
+        m=(np.hypot(X-(xm+dx),Y-200)<6.5).astype(np.uint8);im=cv2.inpaint((im*255).astype(np.uint8),m,9,cv2.INPAINT_TELEA).astype(np.float32)/255
     # light from both sides alike: each side takes half of the other's
     xc=199.9;fl=cv2.remap(im,((2*xc-X-x0)/w*size).astype(np.float32),g[0],cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE);lo=cv2.GaussianBlur(im,(0,0),size*.03);lf=cv2.GaussianBlur(fl,(0,0),size*.03);im=np.clip(im*(((lo+lf)/2+.02)/(lo+.02)),0,1)
     # the gold of the sky that rims his cheeks is not skin: bring it to the tone beside it
@@ -98,6 +117,7 @@ def head(level,img,lin,srgb):
     C=C*(1-.42*sm(chin[1]+.02,chin[1]-.004,y)*sm(.05,.0,z))[:,None] # the shade under the jaw
     C*=1-.10*np.exp(-((np.abs(P[:,0])-.074)/.012)**2-((z-.004)/.02)**2)[:,None]
     own=np.concatenate([uv,mask[:,None],np.zeros((len(P),1))],1);V,J,L=ear();out=[(P,I,C,own,N)]
+    out.append(dots(O,rf,level,lin(np.array([0x8e,0x48,0x32])/255.)))
     ey=(F.V[TOPF,1]*.0+F.V[[33,263],1].mean()+F.V[NOSE,1])/2+.004
     for sd in(-1,1):
         t=.34;c,s=np.cos(t),np.sin(t);xf,yu,zo=V[:,0],V[:,1],V[:,2];lean=-.16;xr=xf*np.cos(lean)-yu*np.sin(lean);yr=xf*np.sin(lean)+yu*np.cos(lean);xr,yr,zo=xr*.92,yr*.92,zo*.92;E=np.stack([sd*(.0815+zo*c-xr*s),ey+yr,O[2]-.004+xr*c+zo*s],1);K=J if sd<0 else J[:,::-1];n=norms(E,K);cen=np.array([sd*.06,ey,O[2]])
