@@ -17,7 +17,9 @@ jarsigner -verify westward-play.aab
 The second command must say `jar verified`. A warning that the certificate is self-signed is normal.
 
 ## 3. Upload
-Play Console: Create app (Game) → Test and release → Testing → Internal testing → Create release → upload the bundle. Try it on your own phone from there first. Then make a **closed test** with the same bundle.
+Play Console: Create app (Game) → Test and release → Testing → Internal testing → Create release → upload the bundle. Try it on your own phone from there first. Then make a **closed test** with the same bundle. A personal developer account opened after 13 November 2023 must keep at least 12 testers opted in for 14 days in a row before it may ask for the public release; the internal test does not count.
+
+The app id `com.beecloudstudio.westwardimmortals` is fixed for good by the first upload.
 
 **Free or paid is a one-way door.** A paid game can become free, but one that was ever offered free can never become paid under the same app id.
 
