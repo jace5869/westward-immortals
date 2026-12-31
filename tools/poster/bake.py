@@ -39,9 +39,25 @@ def marks(h):
 CFG={}
 CROWN={'P':[(85,-58),(10,-25),(168,-25),(-8,12),(188,12)],'M':[(320,114),(236,160),(404,160),(200,235),(440,235)]}
 def crown(h,p,m,t):
+    if h in EYES:
+        c,dn=EYES[h];t=t.copy();t[:2,0]=320+(t[:2,0]-320)*c
     if h!='tang':return p,m,t
-    b=B[h];k=640/max(b[2],b[3]);f=POSTER[h].shape[1]/W0[h];q=(np.array(CROWN['P'],float)/k+np.array(b[:2]))*f;M2=np.array(CROWN['M'],float);e=t[:2,1].mean();T2=np.stack([320+(M2[:,0]-320)*.87,e+(M2[:,1]-e)*.78],1);A=np.array([[250,e-42],[390,e-42],[320,e-48],[262,e-80],[378,e-80],[320,e-86]]);pa=tps(t,p)(A);ma=tps(t,m)(A)
+    b=B[h];k=640/max(b[2],b[3]);f=POSTER[h].shape[1]/W0[h];q=(np.array(CROWN['P'],float)/k+np.array(b[:2]))*f;M2=np.array(CROWN['M'],float);e=t[:2,1].mean();T2=np.stack([320+(M2[:,0]-320)*np.array([1,.78,.78,.87,.87]),e+(M2[:,1]-e)*np.array([.785,.77,.77,.8,.8])],1);A=np.array([[250,e-42],[390,e-42],[320,e-48],[262,e-80],[378,e-80],[320,e-86]]);pa=tps(t,p)(A);ma=tps(t,m)(A)
     j=[i for i in range(len(p)) if i!=12];return np.r_[p[j],q,pa],np.r_[m[j],M2,ma],np.r_[t[j],T2,A] # the mark 'top' gives way to the five of the crown
+RELIEF={'tang':1.}
+EYES={'tang':(.89,2.)} # eyes closer together by, and their outer ends lower by (head pixels)
+def relief(x,y,t):
+    '''how far each point of a face comes forward, in metres: bridge, tip and wings of the nose, sockets and balls of the eyes, brow, cheekbones, lips, chin'''
+    d=np.abs(x-320);ex=abs(t[1,0]-320);ey=t[:2,1].mean();ny=t[2,1];my=t[3,1];cy=t[6,1];G=lambda a,b,c,e:np.exp(-(((d-a)/b)**2+((y-c)/e)**2))
+    u=np.clip((y-(ey-10))/(ny-12-(ey-10)),0,1);w=9+7*u;end=1-sm(ny-7,ny+5,y);top=sm(ey-26,ey-4,y);z=(.002+.002*u)*np.exp(-(d/w)**2)*end*top-(.004+.010*u)*np.exp(-((d-(24+6*u))/(11+2*u))**2)*end*top
+    z=z-.003*np.exp(-((x-320)/12)**2-((y-(ny-12))/9)**2)+.006*G(17,7,ny-9,8)*end
+    z=z-.009*G(ex*.62,19,ey-3,14)-.005*G(ex*1.25,20,ey+2,13)+.005*G(ex,14,ey+1,8)+.0015*G(ex*.9,26,ey-26,10)
+    z=z+.007*G(ex*1.18,24,ey+42,18)-.006*G(ex*1.02,24,my-14,20)+.006*G(0,30,my+1,8)-.003*G(0,34,my+17,6)-.003*G(43,9,my,9)+.007*G(0,26,cy-15,14)-.002*np.exp(-((x-320)/5)**2-((y-(ny+16))/9)**2)
+    return z
+def normals(p,I,old,which):
+    key=np.round(p*20000).astype(np.int64);_,v=np.unique(key,axis=0,return_inverse=True);v=v.ravel();T3=I.reshape(-1,3);T3=T3[which[T3].all(1)];g=np.cross(p[T3[:,1]]-p[T3[:,0]],p[T3[:,2]]-p[T3[:,0]]);N=np.zeros((v.max()+1,3))
+    for c in range(3):np.add.at(N,v[T3[:,c]],g)
+    N=N[v];N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-12;f=np.sign((N*old).sum(1));f[f==0]=1;return N*f[:,None]
 def fanface(size):
     im,k,s,t,m=face('bone',size);own,_,s2,_,_=face('fan0',size);x0,y0,w=WIN;yy,xx=np.mgrid[0:size,0:size].astype(np.float32);gx=xx/size*w+x0;gy=yy/size*w+y0;dx=np.abs(gx-320);e=t[:2,1].mean();ex=abs(t[1,0]-320)
     n=int(round((640-2*x0)/w*size));fl=im[:,np.clip(n-np.arange(size),0,size-1)];m2=np.clip((gx-316)/8,0,1)[...,None];im=(im*(1-m2)+fl*m2).astype(np.float32) # her left side is clean of scales: use it twice
@@ -166,7 +182,9 @@ def bake(h,suf):
     # skin everywhere takes the poster's tone
     mean=C[isk].mean(0);near=np.linalg.norm(C/np.maximum(C.max(1,keepdims=True),.02)-mean/mean.max(),axis=1)<(.16 if h not in('bull','wukong') else .09);near&=~cloth;near&=(C.max(1)>mean.max()*.45)&(d['_MRE'][:,0]<60);sk=lin(skin)*{'sha':.62,'bajie':.9}.get(h,1)
     if h!='bull':C[near]=np.clip(sk*np.clip((C[near].max(1)/mean.max())[:,None],.6,1.25),0,1)
-    if h=='tang':q=isk&(px[:,1]<np.interp(np.abs(px[:,0]-320),[0,60,110,135],[215,222,262,330]))|isk&(p[:,2]<-.02)&(px[:,1]<360);C[q]=lin(skin)*[.70,.66,.68]*np.clip(C[q].max(1)/C[isk].max(1).mean(),.8,1.1)[:,None]
+    if h=='tang': # a shaved scalp that fades out above the ears; inner ears in skin, not red
+        a=np.maximum(1-sm(-18,18,px[:,1]-np.interp(np.abs(px[:,0]-320),[0,60,110,135],[215,222,262,320])),(1-sm(-.06,.0,p[:,2]))*(1-sm(330,400,px[:,1])))*isk;tone=np.clip(C.max(1)/C[isk].max(1).mean(),.8,1.1)[:,None];C=C*(1-a[:,None])+lin(skin)*[.80,.77,.80]*tone*a[:,None]
+        e2=(wh>.5)&~isk&(np.abs(px[:,0]-320)>95)&(np.abs(px[:,0]-320)<160)&(px[:,1]>290)&(px[:,1]<420)&(d['_MRE'][:,0]<60);C[e2]=lin(skin)*.62
     # the head takes the poster's proportions
     ring=np.array([[320+330*np.cos(t),300+330*np.sin(t)] for t in np.linspace(0,2*np.pi,16,endpoint=False)]);f=tps(np.r_[m,ring],np.r_[T-m,ring*0],2.);dx=f(px);zf=(.25+.75*sm(-.12,0,p[:,2]))*np.clip(wh,0,1);zf=np.where(isk&(h=='tang'),np.clip(wh,0,1),zf);dx*=zf[:,None];qx=px+dx
     if h=='wukong':
@@ -174,6 +192,8 @@ def bake(h,suf):
         cap=np.isin(l,big)&~isk&(wh>.3);p[:,2]-=np.where(cap,.035*sm(.02,.1,p[:,2]),0) # the layer under the fur stays under it
         qx[:,0]=np.where(f2,320+np.sign(qx[:,0]-320)*n2,qx[:,0]);qx[:,1]=np.where(f2&(y>430),y+(y-430)*.12*np.clip(1-a/90,0,1),qx[:,1]);p[:,2]=np.where(f2&(y>420)&(p[:,2]>0),p[:,2]+.03*sm(420,560,y),p[:,2])
     p[:,0]=(qx[:,0]/320-1)*half;p[:,1]=cy-(qx[:,1]/320-1)*half
+    if h in RELIEF:
+        rz=relief(qx[:,0],qx[:,1],T)*RELIEF[h]*isk*sm(.02,.07,p[:,2]);p[:,2]+=rz;o3=d['NORMAL'][:,:3]/127.;nn=normals(p,d['I'].astype(int),o3,isk);k2=(isk&(p[:,2]>.0))[:,None];o3=np.where(k2,nn,o3);d['NORMAL'][:,:3]=np.round(np.clip(o3,-1,1)*127).astype(np.int8)
     if h=='bull':p[:,2]=np.where(wh>.3,np.where(p[:,2]>.1,.1+(p[:,2]-.1)*.6,p[:,2]),p[:,2])
     nz=d['NORMAL'][:,2]/127.;F=np.zeros((len(p),4));F[:,0]=np.clip((qx[:,0]-WIN[0])/WIN[2],0,1);F[:,1]=np.clip((qx[:,1]-WIN[1])/WIN[2],0,1);F[:,2]=isk*sm(-.05,.3,nz);F[:,3]=cloth
     # a smaller head on longer legs

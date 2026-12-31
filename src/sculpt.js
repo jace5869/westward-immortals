@@ -127,7 +127,7 @@ const GLOWU = 'uniform float uT;uniform vec4 uGlow;uniform vec3 uGlowC;', GLOWF 
         else{vec3 c=floor(p*s*3.),f=fract(p*s*3.)-.5;float h=hh(c);g=step(.84,h)*smoothstep(.42,.04,length(f))*(.45+.55*sin(t*3.+h*50.));}
         return g;}`;
 /* the edge light: one hard band on the side the sun is on, so it belongs to the scene */
-const RIM = `vec3 rS=(viewMatrix*vec4(uSunD,0.)).xyz;float rV=clamp(dot(normal,normalize(vViewPosition)),0.,1.),rm=pow(1.-rV,3.2);float rH=smoothstep(.62,.68,1.-rV)*smoothstep(-.05,.18,dot(normal,rS));outgoingLight+=(uRim*.5+uSunC*.5)*(diffuseColor.rgb*.7+.18)*(rH*.95+rm*.2)*uRimS*(.35+.65*liF_);outgoingLight+=diffuseColor.rgb*(.07+.13*rV);
+const RIM = `vec3 rS=(viewMatrix*vec4(uSunD,0.)).xyz;float rV=clamp(dot(normal,normalize(vViewPosition)),0.,1.),rm=pow(1.-rV,3.2);float rH=smoothstep(.62,.68,1.-rV)*smoothstep(-.05,.18,dot(normal,rS));outgoingLight+=(uRim*.5+uSunC*.5)*(diffuseColor.rgb*.7+.18)*(rH*.95*(1.-.75*vHd)+rm*(.2+.25*vHd))*uRimS*(.35+.65*liF_);outgoingLight+=diffuseColor.rgb*(.07+.13*rV);
       {float hk=uFlash*(.28+.72*rm);outgoingLight=outgoingLight*(1.+hk*.55)+vec3(1.,.40,.10)*hk*.62;}
       {float lu=dot(outgoingLight,vec3(.3,.59,.11));outgoingLight=max(mix(vec3(lu),outgoingLight,1.1),0.);}`;
 const HEADV = 'uniform float uHeadB;varying float vHd;', HEADS = '\n#ifdef USE_SKINNING\nvHd=dot(skinWeight,vec4(equal(skinIndex,vec4(uHeadB))));\n#else\nvHd=0.;\n#endif\n';
