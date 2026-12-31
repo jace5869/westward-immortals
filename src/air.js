@@ -14,7 +14,7 @@ const Air = {
   /* called for every picture of the menu */
   follow() {
     if (!this.open || !this.want || !this.want.ok) return; const S = this.sky; if (S.material.map !== this.want) { const first = !S.material.map; S.material.map = this.want; if (first) S.material.needsUpdate = true; }
-    if (!this.up) { this.up = true; scene.add(S, this.foot); scene.traverse(o => { if (o.isLight) this.lit.push([o, o.color.clone(), o.groundColor && o.groundColor.clone()]); }); this.light(); }
+    if (!this.up) { this.up = true; scene.add(S, this.foot); this.of = null; } if (this.of !== world) { this.of = world; this.lit.length = 0; scene.traverse(o => { if (o.isLight) this.lit.push([o, o.color.clone(), o.groundColor && o.groundColor.clone()]); }); this.light(); } /* another arena brings lights of its own */
 cam.layers.set(3); const on = o => o.layers.enable(3); for (const [l] of this.lit) on(l); if (stage) stage.root.traverse(on); on(S); on(this.foot); for (const k of scene.children) if (k.isPoints || k.renderOrder > 0) on(k); // the camera sees only layer 3: the hero, the sky, the lights and what sparkles
     const d = 14, h = 2 * d * Math.tan(cam.fov * Math.PI / 360) * 1.02, w = Math.max(h * 1.6, h * cam.aspect); S.position.copy(cam.position).add(tv4.set(0, 0, -d).applyQuaternion(cam.quaternion)); S.quaternion.copy(cam.quaternion); S.scale.set(w, w / 1.6, 1);
   },
