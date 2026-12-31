@@ -2,6 +2,7 @@ import sys,json,struct,os;sys.path.insert(0,'/tmp/mk')
 import numpy as np,cv2
 from glb import load,CT,SZ
 from comp import comps
+from fur import fur
 from PIL import Image
 from scipy.interpolate import RBFInterpolator
 OUT='/root/wi/assets/models/';POSTER={h:np.asarray(Image.open(f'/tmp/mk/art/{h}.png').convert('RGB')).astype(np.float32)/255 for h in 'wukong tang sha bajie dragon fan bull bone'.split()}
@@ -64,13 +65,7 @@ def normals(p,I,old,which):
     N=N[v];N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-12;f=np.sign((N*old).sum(1));f[f==0]=1;return N*f[:,None]
 def tufts(sf,fine):
     '''(root, bend, tip, width, light, lift) in head pixels for one side; the other side is the mirror image. sf(x,y) gives the surface depth there'''
-    T=[ # hair closing in round the eyes: over the temple, then down the cheekbone
-     ((112,252),(100,272),(66,286),17,.35,.016),((120,276),(108,298),(80,314),17,.6,.015),((124,300),(112,322),(84,340),18,.25,.014),
-     # the chops: broad, low, sweeping in to the corners of the mouth, and ending in points along the jaw
-     ((128,322),(112,356),(70,378),25,.55,.017),((126,350),(108,390),(60,408),27,.3,.018),((122,378),(104,420),(56,440),27,.7,.018),((114,404),(98,448),(62,476),26,.4,.016),((104,428),(92,470),(74,512),24,.65,.012),
-     ((138,330),(134,380),(112,436),24,.2,.004),((132,362),(126,412),(100,470),23,.5,.004),
-     # the beard: long, layered, to a point
-     ((13,470),(18,580),(4,716),32,.45,.010),((32,464),(38,556),(14,672),30,.75,.006),((52,452),(58,526),(28,618),29,.4,.002),((70,438),(80,500),(46,570),27,.7,.0),((6,484),(8,560),(2,650),22,.95,.020),
+    T=[
      # two peaks swept up and back from the temples
      ((108,196),(150,120),(178,-62),50,.45,.004),((98,178),(134,80),(150,-96),46,.75,.012),((84,160),(104,64),(116,-70),40,.35,.016),((120,220),(166,168),(202,30),42,.65,-.002),((124,246),(170,214),(204,118),34,.4,-.004)]
     n,k=(9,8) if fine else (5,4);V=[];I=[];L=[]
@@ -115,7 +110,7 @@ def face(h,size=768):
     L=t;o=np.array([L[12]+[0,-0],L[12]*.5+L[9]*.5+[-14,-22],L[9],L[7],(L[7]+L[6])/2+[-4,8],L[6]+[0,4],(L[8]+L[6])/2+[4,8],L[8],L[10],L[12]*.5+L[10]*.5+[14,-22]]);o=(o-[x0,y0])/w*size
     k=np.zeros((size,size),np.float32);cv2.fillPoly(k,[o.astype(np.int32)],1.);r=CFG.get(h,{}).get('inset',26);k=cv2.erode(k,np.ones((r,r),np.uint8));k=cv2.GaussianBlur(k,(0,0),r*.42)
     if h=='tang':
-        o=np.array([t[12],t[13],t[15],t0[9],t0[7],t0[6]+[0,4],t0[8],t0[10],t[16],t[14]]);o=(o-[x0,y0])/w*size;k=np.zeros((size,size),np.float32);cv2.fillPoly(k,[cv2.convexHull(o.astype(np.int32))],1.);k=cv2.erode(k,np.ones((22,22),np.uint8));k=cv2.GaussianBlur(k,(0,0),9)
+        o=np.array([t[12],t[13],t[15],t0[9],t0[7],t0[6]+[0,4],t0[8],t0[10],t[16],t[14]]);o=(o-[x0,y0])/w*size;k=np.zeros((size,size),np.float32);cv2.fillPoly(k,[cv2.convexHull(o.astype(np.int32))],1.);lw=np.zeros_like(k);yj=int((t[4,1]-y0)/w*size);lw[:yj]=1;lw=cv2.GaussianBlur(lw,(0,0),14);k=cv2.GaussianBlur(cv2.erode(k,np.ones((22,22),np.uint8)),(0,0),9)*lw+cv2.GaussianBlur(cv2.erode(k,np.ones((58,58),np.uint8)),(0,0),15)*(1-lw) # further in along the jaw, where the poster has a line of light
     L=t0
     if h=='bull': # red eyes that burn: a hot core in a dark lid
         g2=np.mgrid[0:size,0:size].astype(np.float32);X=g2[1]/size*w+x0;Y=g2[0]/size*w+y0
@@ -124,6 +119,8 @@ def face(h,size=768):
         im=np.clip(im,0,1).astype(np.float32)
     if not fan0: # the poster's light comes from one side: even it out, cheek against cheek, and keep every line of the drawing
         lo=cv2.GaussianBlur(im,(0,0),size*.045);nx=int(round((640-2*x0)/w*size));lf=lo[:,np.clip(nx-np.arange(size),0,size-1)];im=np.clip(im*(((lo+lf)/2+.02)/(lo+.02))**.85,0,1).astype(np.float32)
+    if h=='tang': # his shaved hair, darker and cooler than the skin, as skull() paints it on the rest of the head
+        kk=640/510;Px=(c[...,0]/(POSTER[h].shape[1]/W0[h])-130)*kk;Py=(c[...,1]/(POSTER[h].shape[1]/W0[h])-170)*kk;a=1-sm(-7,9,Py-(40+.0062*(Px-88)**2));dot=np.clip((im[...,0]-im[...,1]*1.9)*6,0,1);im=srgb(lin(im)*(1-(a*(1-dot))[...,None]*(1-np.array([.62,.64,.74])))).astype(np.float32)
     # skin tone: the middle of the cheeks
     s=[];
     for q in ((L[0]*.45+L[4]*.55),(L[1]*.45+L[5]*.55),(L[11]*.5+L[12]*.5)):u=((q-[x0,y0])/w*size).astype(int);s.append(im[u[1]-14:u[1]+14,u[0]-14:u[0]+14].reshape(-1,3).mean(0))
@@ -167,6 +164,53 @@ def save(J,acc,X,path):
     if acc.get('S') is not None:X['shadow']=add(acc['S'],0,34963)
     J['extras']['westward']=X;J['accessors']=A;J['bufferViews']=V;J['buffers']=[{'byteLength':o}]
     j=json.dumps(J,separators=(',',':')).encode();j+=b' '*(-len(j)%4);b=b''.join(bufs);open(path,'wb').write(struct.pack('<III',0x46546c67,2,28+len(j)+len(b))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(b),0x4e4942)+b)
+YB=[1.70,1.71,1.72,1.73,1.74,1.76,1.78,1.80,1.82,1.84,1.86,1.88,1.89,1.90,1.91,1.92,1.93];ZB=[.010,-.035,-.066,-.080,-.087,-.096,-.102,-.109,-.115,-.117,-.119,-.119,-.117,-.110,-.096,-.074,-.03] # how far back the old skull went, by height
+def ear():
+    '''one ear, seen from outside: x forward, y up, z out. A rim that curls round, a hollow, a lobe'''
+    n,k=20,7;V=[];I=[];L=[]
+    for i in range(k):
+        r=i/(k-1)
+        for j in range(n):
+            a=2*np.pi*j/n;c,s=np.cos(a),np.sin(a);wx=.0165*(1+.16*s)*(1-.10*(c>0));wy=.031;x=c*wx*r-.0035*s*r;y=s*wy*r+.001;hel=np.exp(-((r-.86)/.13)**2)*(.0062 if (s>-.55) else .0040)*(1 if c<.55 else .45);an=np.exp(-((r-.52)/.12)**2)*.0036*(c<.35);bowl=-.0058*np.exp(-(r/.36)**2);z=hel+an+bowl+.0030*(r<1)-.004*(r>=1);V.append((x,y,z));L.append(.62+(hel+an)*62+bowl*70)
+    for i in range(k-1):
+        for j in range(n):q=[i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j];I+=[(q[0],q[2],q[1]),(q[0],q[3],q[2])]
+    # the back of the ear, down to the head
+    o=len(V)
+    for j in range(n):b=V[(k-1)*n+j];V.append((b[0]*.72,b[1]*.8,-.020));L.append(.5)
+    for j in range(n):q=[(k-1)*n+j,(k-1)*n+(j+1)%n,o+(j+1)%n,o+j];I+=[(q[0],q[2],q[1]),(q[0],q[3],q[2])]
+    return np.array(V),np.array(I),np.clip(np.array(L),.3,1.08)
+def skull(d,p,C,F,isk,l,px,skin,suf,wh):
+    '''Tang's head behind the face: a round skull, a nape, a jaw that rises to the ear, new ears and the shadow of shaved hair. In metres, on the finished head'''
+    q=p.copy();y=p[:,1];z=p[:,2];z0=.045;zc=np.interp(y,YB,ZB);ys=1.85;e=np.sqrt(np.clip(1-((y-ys)/.0815)**2,0,1));zb=np.where(y>ys,.010-.102*e,np.interp(y,[1.69,1.70,1.72,1.74,1.76,1.78,1.80,1.825,1.85],[.03,.022,-.012,-.034,-.052,-.067,-.079,-.088,-.092]))
+    t=np.clip((z0-z)/np.maximum(z0-zc,.01),0,1.05);k=isk&(z<z0);q[:,2]=np.where(k,z0-(z0-zb)*t,z)
+    # round from behind as well: narrower the further back, a little fuller over the ears
+    q[:,0]=np.where(isk,p[:,0]*(1+.035*np.exp(-((y-1.86)/.03)**2)*np.exp(-((z+.01)/.06)**2)),p[:,0])
+    # the jaw: in towards the chin, up towards the ear
+    j=sm(1.79,1.705,y);q[:,0]=np.where(isk,q[:,0]*(1-.15*j*sm(-.02,.06,z)),q[:,0]);q[:,1]=np.where(isk,y+.030*sm(1.775,1.70,y)*sm(.085,-.01,z),y)
+    # the nose: tip back a little, the step under it filled
+    f=isk&(z>.05);w=np.exp(-(p[:,0]/.019)**2);q[:,2]=np.where(f,q[:,2]-.0055*w*np.exp(-((y-1.768)/.013)**2)+.0045*w*np.exp(-((y-1.750)/.007)**2),q[:,2])
+    p=q
+    # shaved hair: cooler and darker, from the hairline back, with a point in front of the ear
+    dx=np.abs(p[:,0]);zz=p[:,2];hl=np.interp(zz,[-.10,-.06,-.03,.0,.022,.034,.05,.075,.10,.13],[1.765,1.768,1.785,1.815,1.795,1.806,1.834,1.858,1.872,1.880]);a=sm(-.006,.007,p[:,1]-hl)*isk;L0=C.max(1,keepdims=True);C=C*(1-a[:,None])+skin*np.array([.50,.50,.60])*a[:,None]*(.9+.1*np.clip(L0/L0[isk].mean(),.7,1.3))
+    # ears: the old ones go, new ones grow
+    old=np.zeros(len(p),bool)
+    for c in np.unique(l):
+        m=l==c
+        if m.sum()>8 and wh[m].mean()>.5 and .066<np.abs(p[m,0]).max()<.097 and np.abs(p[m,0]).min()>.060 and p[m,1].min()>1.755 and p[m,1].max()<1.835 and np.abs(p[m,2]).max()<.03 and d['_MRE'][m][:,0].mean()<100:old|=m
+    d['I']=d['I'][~old[d['I']].any(1)];V,I,G=ear()
+    if suf!='-close':pass
+    s2=np.flatnonzero(isk&(wh>.95))[0]
+    for side in(-1,1):
+        c,s=np.cos(.42),np.sin(.42);xf=V[:,0]*c-V[:,2]*s*0;P=np.stack([side*(.0815+V[:,2]*c+(-V[:,0])*s*.75),1.806+V[:,1]-V[:,0]*.10,-.002+V[:,0]*c+V[:,2]*s],1);J=I if side>0 else I[:,::-1];J=J[:,::-1]
+        g=np.cross(P[J[:,1]]-P[J[:,0]],P[J[:,2]]-P[J[:,0]]);N=np.zeros((len(P),3));[np.add.at(N,J[:,q],g) for q in range(3)];N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-12
+        if (N[:20,0]*side).mean()<0:N=-N;J=J[:,::-1]
+        n0=len(p)
+        for k2 in list(d):
+            if k2 in('I','POSITION'):continue
+            d[k2]=np.r_[d[k2],np.repeat(d[k2][s2:s2+1],len(P),0)]
+        d['NORMAL'][n0:,:3]=np.round(N*127).astype(np.int8);d['I']=np.r_[d['I'].reshape(-1,3),(J+n0).astype(d['I'].dtype)];p=np.r_[p,P];C=np.r_[C,skin*G[:,None]*np.where(G[:,None]<.6,np.array([1.02,.86,.84]),1)];F=np.r_[F,np.zeros((len(P),4))];isk=np.r_[isk,np.zeros(len(P),bool)]
+    o=d['NORMAL'][:,:3]/127.;nn=normals(p,d['I'].astype(int),o,isk);d['NORMAL'][:,:3]=np.round(np.where(isk[:,None],nn,o)*127).astype(np.int8)
+    return p,C,F
 def bake(h,suf):
     J,d,X=load('/tmp/mk/orig/'+h+suf+'.glb');raw=open('/tmp/mk/orig/'+h+suf+'.glb','rb').read();n=struct.unpack('<I',raw[12:16])[0]
     S=None
@@ -199,6 +243,12 @@ def bake(h,suf):
             if wh[q].mean()<.5 or p[q][:,2].max()<.12:continue
             for t in({'wukong':[(149,306,216,310),(333,490,216,310)],'bull':[(147,297,223,315),(342,492,223,315),(272,367,401,495)]}[h]):
                 if max(abs(a[0]-t[0]),abs(b[0]-t[1]),abs(a[1]-t[2]),abs(b[1]-t[3]))<9:dead.append(c)
+    if h=='wukong':
+        for c in cs: # the old side tufts and beard: fur.py grows new ones
+            q=l==c;e=px[q].mean(0)
+            if wh[q].mean()<=.5:continue
+            if 214<e[1]<560 and 40<abs(e[0]-320)<240 and p[q][:,2].min()>.02 and d['_MRE'][q][:,0].mean()<20 and q.sum()<200:dead.append(c)
+            elif 150<abs(e[0]-320)<240 and 250<e[1]<430 and p[q][:,2].min()>-.03:dead.append(c) # and the flat round ears with their rings: fur covers the place
     if h=='bajie':
         for c in list(dead):
             q=l==c;a,b=px[q].min(0),px[q].max(0)
@@ -206,7 +256,7 @@ def bake(h,suf):
         big=max((c for c in cs if wh[l==c].mean()>.5 and abs(px[l==c][:,0].mean()-320)<12 and d['COLOR_0'][l==c][:,0].mean()>1.3*d['COLOR_0'][l==c][:,2].mean() and px[l==c][:,1].max()>560),key=lambda c:(l==c).sum());sn=[c for c in cs if wh[l==c].mean()>.5 and 210<px[l==c][:,0].min()<225 and 285<px[l==c][:,1].min()<296];skins=[big]+sn
         dead=[c for c in dead if c not in skins]
     else:skins=[best[1]]
-    print(h+suf,'removed',len(dead),'pieces, painted',[(int((l==c).sum())) for c in skins if c is not None])
+    print(h+suf,len(d["I"]),'removed',len(dead),'pieces, painted',[(int((l==c).sum())) for c in skins if c is not None])
     kill=np.isin(l,dead);d['I']=d['I'][~kill[d['I']].any(1)];S=S if S is None else S[~kill[S].any(1)]
     isk=np.isin(l,skins)&(wh>.3)
     bone=np.array(N)[j[np.arange(len(j)),w.argmax(1)]];cl=classes(h,C,d['_MRE'][:,0]/255.,bone);cloth=np.isin(cl,CLOTH[h].split())&(bone!='weapon')
@@ -239,11 +289,13 @@ def bake(h,suf):
             if j1.sum()>2 and y>240:return float(np.percentile(Z4[j1],85))
             j1=np.argsort(a)[:12];return float(np.median(Z4[j1])) if y>240 else float(np.clip(np.median(Z4[j1]),-.03,.06))
         cp=np.r_[cap&(p[:,2]>.03)&(np.abs(qx[:,0]-320)<112)&(qx[:,1]>246)];d['I']=d['I'][~cp[d['I']].all(1)] # what lies hidden behind the face
-        V4,I4,L4=tufts(sf,suf=='-close');n4=len(V4);P4=np.stack([(V4[:,0]/320-1)*half,cy-(V4[:,1]/320-1)*half,V4[:,2]],1);n0=len(p);src=np.flatnonzero(~isk&(wh>.95)&(cl=='fur'))[0]
-        g=np.cross(P4[I4[:,1]]-P4[I4[:,0]],P4[I4[:,2]]-P4[I4[:,0]]);N4=np.zeros((n4,3));[np.add.at(N4,I4[:,c],g) for c in range(3)];N4/=np.linalg.norm(N4,axis=1,keepdims=True)+1e-12
+        V4,I4,L4=tufts(sf,suf=='-close');P4=np.stack([(V4[:,0]/320-1)*half,cy-(V4[:,1]/320-1)*half,V4[:,2]],1);n5=8 if suf=='-close' else 4;n0=len(p);src=np.flatnonzero(~isk&(wh>.95)&(cl=='fur'))[0]
+        g=np.cross(P4[I4[:,1]]-P4[I4[:,0]],P4[I4[:,2]]-P4[I4[:,0]]);n4=len(P4);N4=np.zeros((n4,3));[np.add.at(N4,I4[:,c],g) for c in range(3)];N4/=np.linalg.norm(N4,axis=1,keepdims=True)+1e-12
         cen=P4.reshape(-1,8 if suf=='-close' else 4,3).mean(1).repeat(8 if suf=='-close' else 4,0);fl=np.sign(((P4-cen)*N4).sum())or 1;N4*=fl
         if fl<0:I4=I4[:,::-1]
-        fc=[lin(np.array([int(c[i:i+2],16) for i in(0,2,4)])/255.) for c in('481415','693017','a15429')];C4=np.where(L4[:,None]<.5,fc[0]+(fc[1]-fc[0])*(L4[:,None]*2),fc[1]+(fc[2]-fc[1])*(L4[:,None]*2-1))
+        tk=(isk|cap)[d['I']].all(1);tr=[p[d['I'][tk][:,k]] for k in range(3)];V5,I5,L5=fur(lambda dx,y:(dx/320*half,cy-(y/320-1)*half),tr,['-close','','-light'].index(suf));g=np.cross(V5[I5[:,1]]-V5[I5[:,0]],V5[I5[:,2]]-V5[I5[:,0]]);N5=np.zeros((len(V5),3));[np.add.at(N5,I5[:,c],g) for c in range(3)];N5/=np.linalg.norm(N5,axis=1,keepdims=True)+1e-12
+        P4=np.r_[P4,V5];I4=np.r_[I4,I5+n4];L4=np.r_[L4,L5];N4=np.r_[N4,N5];n4=len(P4);print('fur',len(V5),'points',len(I5),'triangles')
+        fc=[lin(np.array([int(c[i:i+2],16) for i in(0,2,4)])/255.) for c in('3d140c','7c3f1c','d48f45')];C4=np.where(L4[:,None]<.5,fc[0]+(fc[1]-fc[0])*(L4[:,None]*2),fc[1]+(fc[2]-fc[1])*(L4[:,None]*2-1))
         for q4 in list(d):
             if q4 in('I','POSITION'):continue
             d[q4]=np.r_[d[q4],np.repeat(d[q4][src:src+1],n4,0)]
@@ -258,6 +310,7 @@ def bake(h,suf):
         if b[0]=='head':b[2][1]-=SINK.get(h,0)
         bn.append(b)
     X=dict(X);X['spec']={'R':R,'bones':bn}
+    if h=='tang':p,C,F=skull(d,p,C,F,isk,l,px,lin(skin),suf,wh)
     d['POSITION']=p.astype(np.float32);c4=d['COLOR_0'].copy();c4[:,:3]=np.round(np.clip(C,0,1)*255);d['COLOR_0']=c4.astype(np.uint8);d['_FACE']=np.round(F*65535).astype(np.uint16)
     d['I']=d['I'].reshape(-1,1);save(J,{**d,'S':None if S is None else S.reshape(-1,1)},X,OUT+h+suf+'.glb')
     if suf=='-close':
