@@ -42,8 +42,11 @@ def crown(h,p,m,t):
     if h in EYES:
         c,dn=EYES[h];t=t.copy();t[:2,0]=320+(t[:2,0]-320)*c
     if h!='tang':return p,m,t
-    b=B[h];k=640/max(b[2],b[3]);f=POSTER[h].shape[1]/W0[h];q=(np.array(CROWN['P'],float)/k+np.array(b[:2]))*f;M2=np.array(CROWN['M'],float);e=t[:2,1].mean();T2=np.stack([320+(M2[:,0]-320)*np.array([1,.78,.78,.87,.87]),e+(M2[:,1]-e)*np.array([.785,.77,.77,.8,.8])],1);A=np.array([[250,e-42],[390,e-42],[320,e-48],[262,e-80],[378,e-80],[320,e-86]]);pa=tps(t,p)(A);ma=tps(t,m)(A)
+    e=t[:2,1].mean();lo=t[:,1]>e;t[lo,1]=e+(t[lo,1]-e)*SHORT;t[7:9,0]=320+(t[7:9,0]-320)*1.05
+    b=B[h];k=640/max(b[2],b[3]);f=POSTER[h].shape[1]/W0[h];q=(np.array(CROWN['P'],float)/k+np.array(b[:2]))*f;M2=np.array(CROWN['M'],float);e=t[:2,1].mean();T2=np.stack([320+(M2[:,0]-320)*np.array([1,.78,.78,.87,.87]),e+(M2[:,1]-e)*np.array([.76,.75,.75,.78,.78])],1);A=np.array([[250,e-42],[390,e-42],[320,e-48],[262,e-80],[378,e-80],[320,e-86]]);pa=tps(t,p)(A);ma=tps(t,m)(A)
     j=[i for i in range(len(p)) if i!=12];return np.r_[p[j],q,pa],np.r_[m[j],M2,ma],np.r_[t[j],T2,A] # the mark 'top' gives way to the five of the crown
+SHORT=.83
+SINK={'tang':.024} # the head sits this much lower on the neck, in metres
 RELIEF={'tang':1.}
 EYES={'tang':(.89,2.)} # eyes closer together by, and their outer ends lower by (head pixels)
 def relief(x,y,t):
@@ -58,6 +61,31 @@ def normals(p,I,old,which):
     key=np.round(p*20000).astype(np.int64);_,v=np.unique(key,axis=0,return_inverse=True);v=v.ravel();T3=I.reshape(-1,3);T3=T3[which[T3].all(1)];g=np.cross(p[T3[:,1]]-p[T3[:,0]],p[T3[:,2]]-p[T3[:,0]]);N=np.zeros((v.max()+1,3))
     for c in range(3):np.add.at(N,v[T3[:,c]],g)
     N=N[v];N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-12;f=np.sign((N*old).sum(1));f[f==0]=1;return N*f[:,None]
+def tufts(sf,fine):
+    '''(root, bend, tip, width, light, lift) in head pixels for one side; the other side is the mirror image. sf(x,y) gives the surface depth there'''
+    T=[ # hair closing in round the eyes: over the temple, then down the cheekbone
+     ((112,252),(100,272),(66,286),17,.35,.016),((120,276),(108,298),(80,314),17,.6,.015),((124,300),(112,322),(84,340),18,.25,.014),
+     # the chops: broad, low, sweeping in to the corners of the mouth, and ending in points along the jaw
+     ((128,322),(112,356),(70,378),25,.55,.017),((126,350),(108,390),(60,408),27,.3,.018),((122,378),(104,420),(56,440),27,.7,.018),((114,404),(98,448),(62,476),26,.4,.016),((104,428),(92,470),(74,512),24,.65,.012),
+     ((138,330),(134,380),(112,436),24,.2,.004),((132,362),(126,412),(100,470),23,.5,.004),
+     # the beard: long, layered, to a point
+     ((13,470),(18,580),(4,716),32,.45,.010),((32,464),(38,556),(14,672),30,.75,.006),((52,452),(58,526),(28,618),29,.4,.002),((70,438),(80,500),(46,570),27,.7,.0),((6,484),(8,560),(2,650),22,.95,.020),
+     # two peaks swept up and back from the temples
+     ((108,196),(150,120),(178,-62),50,.45,.004),((98,178),(134,80),(150,-96),46,.75,.012),((84,160),(104,64),(116,-70),40,.35,.016),((120,220),(166,168),(202,30),42,.65,-.002),((124,246),(170,214),(204,118),34,.4,-.004)]
+    n,k=(9,8) if fine else (5,4);V=[];I=[];L=[]
+    for side in(-1,1):
+        for a,b,c,w,li,up in T:
+            a,b,c=[np.array(q,float) for q in(a,b,c)];o=len(V);v=np.linspace(0,1,n)
+            P=np.outer((1-v)**2,a)+np.outer(2*v*(1-v),b)+np.outer(v**2,c);D=np.gradient(P,axis=0);D/=np.linalg.norm(D,axis=1,keepdims=True)+1e-9;Q=np.stack([-D[:,1],D[:,0]],1)
+            z=np.array([sf(320+q[0],q[1]) for q in P]);z=np.convolve(np.r_[z[0],z,z[-1]],[.25,.5,.25],'valid') if n>3 else z;wd=w*np.sin(np.pi*np.clip(v*.86+.14,0,1))**.75*.5;wd[-1]=.4
+            for i in range(n):
+                nx=np.clip(P[i,0]/150,0,.9);N=np.array([nx,0,np.sqrt(1-nx*nx)])
+                for j in range(k):
+                    t=2*np.pi*j/k;cs,sn=np.cos(t),np.sin(t);h=wd[i]*(.42 if sn>0 else .16)*sn;x=P[i,0]+Q[i,0]*cs*wd[i]+N[0]*h;y=P[i,1]+Q[i,1]*cs*wd[i];V.append((320+side*x,y,z[i]+up*np.sin(np.pi*min(1,v[i]*.9+.08))+N[2]*h*.0008));L.append(np.clip(li*.5+.75*v[i]*(.6+.4*sn)+.1*sn,0,1))
+            for i in range(n-1):
+                for j in range(k):
+                    q=[o+i*k+j,o+i*k+(j+1)%k,o+(i+1)*k+(j+1)%k,o+(i+1)*k+j];q=q if side<0 else q[::-1];I+=[(q[0],q[1],q[2]),(q[0],q[2],q[3])]
+    return np.array(V),np.array(I),np.array(L)
 def fanface(size):
     im,k,s,t,m=face('bone',size);own,_,s2,_,_=face('fan0',size);x0,y0,w=WIN;yy,xx=np.mgrid[0:size,0:size].astype(np.float32);gx=xx/size*w+x0;gy=yy/size*w+y0;dx=np.abs(gx-320);e=t[:2,1].mean();ex=abs(t[1,0]-320)
     n=int(round((640-2*x0)/w*size));fl=im[:,np.clip(n-np.arange(size),0,size-1)];m2=np.clip((gx-316)/8,0,1)[...,None];im=(im*(1-m2)+fl*m2).astype(np.float32) # her left side is clean of scales: use it twice
@@ -76,7 +104,8 @@ def fanface(size):
 MARKDY=0
 def face(h,size=768):
     if h=='fan':return fanface(size)
-    if h=='fan0':h='fan'
+    fan0=h=='fan0'
+    if fan0:h='fan'
     p,m,t=marks(h);t0=t;p,m,t=crown(h,p,m,t);x0,y0,w=WIN;yy,xx=np.mgrid[0:size,0:size];g=np.stack([xx.ravel()/size*w+x0,yy.ravel()/size*w+y0],1);f=tps(t,p)
     if h=='fan':dx=np.abs(g[:,0]-320);g[:,1]+=np.clip((dx-30)/38,-.6,1.2)*9*np.exp(-((g[:,1]-(t[0,1]-12))/26)**2)
     c=f(g).reshape(size,size,2).astype(np.float32);im=cv2.remap(POSTER[h],c[...,0],c[...,1],cv2.INTER_LANCZOS4,borderMode=cv2.BORDER_REPLICATE);im=np.clip(im+.5*(im-cv2.GaussianBlur(im,(0,0),2)),0,1)
@@ -92,6 +121,8 @@ def face(h,size=768):
         for sg,c in((1,t[0]),(-1,t[1])):
             u=(X-c[0])*sg;v=(Y-c[1]);uu=u*.94+v*.34;vv=-u*.34+v*.94;a=np.clip(1.25-np.hypot(uu/17,vv/6.5)**2.2,0,1);co=np.clip(1-np.hypot(uu/7,vv/5.5)**2,0,1);im=im*(1-a[...,None])+(np.array([.93,.03,.02])*(1-co[...,None])+np.array([1.,.42,.12])*co[...,None])*a[...,None];hal=np.exp(-(np.hypot(uu/30,vv/17))**2)*(1-a)*.5;im=im+hal[...,None]*np.array([.5,.02,.02])
         im=np.clip(im,0,1).astype(np.float32)
+    if not fan0: # the poster's light comes from one side: even it out, cheek against cheek, and keep every line of the drawing
+        lo=cv2.GaussianBlur(im,(0,0),size*.045);nx=int(round((640-2*x0)/w*size));lf=lo[:,np.clip(nx-np.arange(size),0,size-1)];im=np.clip(im*(((lo+lf)/2+.02)/(lo+.02))**.85,0,1).astype(np.float32)
     # skin tone: the middle of the cheeks
     s=[];
     for q in ((L[0]*.45+L[4]*.55),(L[1]*.45+L[5]*.55),(L[11]*.5+L[12]*.5)):u=((q-[x0,y0])/w*size).astype(int);s.append(im[u[1]-14:u[1]+14,u[0]-14:u[0]+14].reshape(-1,3).mean(0))
@@ -189,6 +220,9 @@ def bake(h,suf):
     ring=np.array([[320+330*np.cos(t),300+330*np.sin(t)] for t in np.linspace(0,2*np.pi,16,endpoint=False)]);f=tps(np.r_[m,ring],np.r_[T-m,ring*0],2.);dx=f(px);zf=(.25+.75*sm(-.12,0,p[:,2]))*np.clip(wh,0,1);zf=np.where(isk&(h=='tang'),np.clip(wh,0,1),zf);dx*=zf[:,None];qx=px+dx
     if h=='wukong':
         y=qx[:,1];a=np.abs(qx[:,0]-320);inn=np.interp(y,[200,320,400,460,520],[104,100,90,68,34]);kx=np.interp(y,[-60,40,150,215,290,360,430,520,620],[.66,.78,.92,.98,.88,.74,.6,.5,.42]);big=[c for c in cs if (l==c).sum()>(1000 if suf=='-close' else 100)];f2=~isk&(wh>.3)&~np.isin(l,big);n2=np.where(a>inn,inn+(a-inn)*kx,a)
+        # two peaks and a dip: the hair (not the gold) sinks in the middle and sweeps up over the temples, and the sides lie closer
+        hr=f2&(d['_MRE'][:,0]<100)|(np.isin(l,big)&~isk&(wh>.3));a2=np.abs(qx[:,0]-320);sg=np.sign(qx[:,0]-320);up=np.clip((185-qx[:,1])/170,0,1.35);pk=np.exp(-((a2-118)/46)**2);dy=up*(78*np.exp(-(a2/58)**2)-104*pk);ox=up*30*pk
+        qx[:,1]=np.where(hr,qx[:,1]+dy,qx[:,1]);qx[:,0]=np.where(hr,320+sg*(np.where(a2>120,120+(a2-120)*np.interp(qx[:,1],[60,160,300,360],[1,.72,.66,.9]),a2)+ox),qx[:,0])
         cap=np.isin(l,big)&~isk&(wh>.3);p[:,2]-=np.where(cap,.035*sm(.02,.1,p[:,2]),0) # the layer under the fur stays under it
         qx[:,0]=np.where(f2,320+np.sign(qx[:,0]-320)*n2,qx[:,0]);qx[:,1]=np.where(f2&(y>430),y+(y-430)*.12*np.clip(1-a/90,0,1),qx[:,1]);p[:,2]=np.where(f2&(y>420)&(p[:,2]>0),p[:,2]+.03*sm(420,560,y),p[:,2])
     p[:,0]=(qx[:,0]/320-1)*half;p[:,1]=cy-(qx[:,1]/320-1)*half
@@ -196,13 +230,31 @@ def bake(h,suf):
         rz=relief(qx[:,0],qx[:,1],T)*RELIEF[h]*isk*sm(.02,.07,p[:,2]);p[:,2]+=rz;o3=d['NORMAL'][:,:3]/127.;nn=normals(p,d['I'].astype(int),o3,isk);k2=(isk&(p[:,2]>.0))[:,None];o3=np.where(k2,nn,o3);d['NORMAL'][:,:3]=np.round(np.clip(o3,-1,1)*127).astype(np.int8)
     if h=='bull':p[:,2]=np.where(wh>.3,np.where(p[:,2]>.1,.1+(p[:,2]-.1)*.6,p[:,2]),p[:,2])
     nz=d['NORMAL'][:,2]/127.;F=np.zeros((len(p),4));F[:,0]=np.clip((qx[:,0]-WIN[0])/WIN[2],0,1);F[:,1]=np.clip((qx[:,1]-WIN[1])/WIN[2],0,1);F[:,2]=isk*sm(-.05,.3,nz);F[:,3]=cloth
+    if h=='wukong':
+        o4=(wh>.3)&(p[:,2]>-.12);X4=np.stack([320*(p[o4,0]/half+1),320*(1-(p[o4,1]-cy)/half)],1);Z4=p[o4,2];k4=isk[o4]
+        def sf(x,y):
+            if y>472:return sf(x,472)-.012+(y-472)*.00062
+            a=np.hypot(X4[:,0]-x,X4[:,1]-y);j1=a<13
+            if j1.sum()>2 and y>240:return float(np.percentile(Z4[j1],85))
+            j1=np.argsort(a)[:12];return float(np.median(Z4[j1])) if y>240 else float(np.clip(np.median(Z4[j1]),-.03,.06))
+        cp=np.r_[cap&(p[:,2]>.03)&(np.abs(qx[:,0]-320)<112)&(qx[:,1]>246)];d['I']=d['I'][~cp[d['I']].all(1)] # what lies hidden behind the face
+        V4,I4,L4=tufts(sf,suf=='-close');n4=len(V4);P4=np.stack([(V4[:,0]/320-1)*half,cy-(V4[:,1]/320-1)*half,V4[:,2]],1);n0=len(p);src=np.flatnonzero(~isk&(wh>.95)&(cl=='fur'))[0]
+        g=np.cross(P4[I4[:,1]]-P4[I4[:,0]],P4[I4[:,2]]-P4[I4[:,0]]);N4=np.zeros((n4,3));[np.add.at(N4,I4[:,c],g) for c in range(3)];N4/=np.linalg.norm(N4,axis=1,keepdims=True)+1e-12
+        cen=P4.reshape(-1,8 if suf=='-close' else 4,3).mean(1).repeat(8 if suf=='-close' else 4,0);fl=np.sign(((P4-cen)*N4).sum())or 1;N4*=fl
+        if fl<0:I4=I4[:,::-1]
+        fc=[lin(np.array([int(c[i:i+2],16) for i in(0,2,4)])/255.) for c in('481415','693017','a15429')];C4=np.where(L4[:,None]<.5,fc[0]+(fc[1]-fc[0])*(L4[:,None]*2),fc[1]+(fc[2]-fc[1])*(L4[:,None]*2-1))
+        for q4 in list(d):
+            if q4 in('I','POSITION'):continue
+            d[q4]=np.r_[d[q4],np.repeat(d[q4][src:src+1],n4,0)]
+        d['NORMAL'][n0:,:3]=np.round(N4*127).astype(np.int8);d['I']=np.r_[d['I'],(I4+n0).astype(d['I'].dtype)];p=np.r_[p,P4];C=np.r_[C,C4];F=np.r_[F,np.zeros((n4,4))];wh=np.r_[wh,np.ones(n4)];wl=np.r_[wl,np.zeros(n4)]
     # a smaller head on longer legs
-    sL,sH=BODY[h];H=R['hip'];hz=.012;e=np.array([0,hy,hz]);p+=(np.clip(wh,0,1)*(sH-1))[:,None]*(p-e);D=H*(sL-1);p[:,1]+=np.where(p[:,1]<H,p[:,1]*(sL-1)*wl+D*(1-wl),D)
-    R=dict(R);R['hip']*=sL;R['lu']*=sL;R['ll']*=sL;R['head']*=sH;bn=[]
+    sL,sH=BODY[h];H=R['hip'];hz=.012;e=np.array([0,hy,hz]);p+=(np.clip(wh,0,1)*(sH-1))[:,None]*(p-e);dn=SINK.get(h,0);p[:,1]-=dn*np.clip(wh,0,1);D=H*(sL-1);p[:,1]+=np.where(p[:,1]<H,p[:,1]*(sL-1)*wl+D*(1-wl),D)
+    R=dict(R);R['hip']*=sL;R['lu']*=sL;R['ll']*=sL;R['head']*=sH;R['hd']-=SINK.get(h,0);bn=[]
     for b in X['spec']['bones']:
         b=json.loads(json.dumps(b))
         if b[0]=='hips':b[2][1]*=sL
         if b[0][:4] in('legU','legL','foot'):b[2][1]*=sL
+        if b[0]=='head':b[2][1]-=SINK.get(h,0)
         bn.append(b)
     X=dict(X);X['spec']={'R':R,'bones':bn}
     d['POSITION']=p.astype(np.float32);c4=d['COLOR_0'].copy();c4[:,:3]=np.round(np.clip(C,0,1)*255);d['COLOR_0']=c4.astype(np.uint8);d['_FACE']=np.round(F*65535).astype(np.uint16)
