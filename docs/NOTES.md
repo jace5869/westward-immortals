@@ -66,7 +66,7 @@ The owner asked how close the 3D heroes could get to the poster art. All eight n
 
 ## White Bone: grave rot (31 Dec)
 The owner agreed to make her the hero of damage over time.
-- Her abilities leave **marks of rot** (up to 5, 3.5 s each time, `TUNE.rot` in `src/sim.js`). More marks, more damage each second. A target that dies rotten passes its marks to up to 3 enemies nearby. Her ultimate reaps every mark at once, and the computer waits for marks before using it.
+- Her abilities leave **marks of rot** (up to 5, 3.5 s each time, `TUNE.rot` in `src/sim.js`). More marks, more damage each second. A target that dies rotten passes half its marks (rounded up) to up to 3 enemies within 5 m. Her ultimate reaps every mark at once, and the computer waits for marks before using it.
 - Five small marks under a health bar show the count; rot's numbers are violet. A cleanse takes all of it.
 - **Balance**, computer against computer: she wins 50% of team fights and 57% of duels (before: 44% and 52%).
 - `test/test-rot.js` checks the rule.
