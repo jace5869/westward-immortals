@@ -3,6 +3,7 @@ import numpy as np,cv2
 from glb import load,CT,SZ
 from comp import comps
 from fur import fur
+import monk
 from PIL import Image
 from scipy.interpolate import RBFInterpolator
 OUT='/root/wi/assets/models/';POSTER={h:np.asarray(Image.open(f'/tmp/mk/art/{h}.png').convert('RGB')).astype(np.float32)/255 for h in 'wukong tang sha bajie dragon fan bull bone'.split()}
@@ -211,6 +212,47 @@ def skull(d,p,C,F,isk,l,px,skin,suf,wh):
         d['NORMAL'][n0:,:3]=np.round(N*127).astype(np.int8);d['I']=np.r_[d['I'].reshape(-1,3),(J+n0).astype(d['I'].dtype)];p=np.r_[p,P];C=np.r_[C,skin*G[:,None]*np.where(G[:,None]<.6,np.array([1.02,.86,.84]),1)];F=np.r_[F,np.zeros((len(P),4))];isk=np.r_[isk,np.zeros(len(P),bool)]
     o=d['NORMAL'][:,:3]/127.;nn=normals(p,d['I'].astype(int),o,isk);d['NORMAL'][:,:3]=np.round(np.where(isk[:,None],nn,o)*127).astype(np.int8)
     return p,C,F
+CHINAT=(0,1.703,.088) # where his chin is, in metres
+def newhead(d,p,C,F,l,wh,isk,N,suf):
+    '''Tang: the old head, ears, neck and collar go; monk.py makes new ones'''
+    lv=['-close','','-light'].index(suf);used=np.zeros(len(p),bool);used[d['I'].ravel()]=1;j,w=d['JOINTS_0'],d['WEIGHTS_0']/255.;wn=(w*(j==N.index('neck'))).sum(1);old=isk.copy();met=d['_MRE'][:,0];P0=p.copy()
+    for c in np.unique(l[used]):
+        m=(l==c)&used;a,b=p[m].min(0),p[m].max(0);s=b-a
+        if wh[m].mean()>.5 and np.abs(p[m,0]).max()<.105 and a[2]>-.10:old|=l==c # head, ears, eyes, rings (not the halo)
+        elif wn[m].mean()>.4 and s[0]<.15:old|=l==c # neck
+        elif met[m].mean()<20 and abs(s[0]-.215)<.012 and abs(s[1]-.245)<.02 and b[1]<1.69:old|=l==c # the two old lapels
+    for c in np.unique(l[used]): # two gold rods that lay loose across his chest
+        m=(l==c)&used;b=np.ptp(p[m],axis=0)
+        if met[m].mean()>120 and abs(b[0]-.249)<.02 and abs(b[1]-.385)<.02:old|=l==c
+    robe=[c for c in np.unique(l[used]) if met[l==c].mean()<20 and 1.69<p[l==c][:,1].max()<1.72 and p[l==c][:,0].min()>-.13 and p[l==c][:,0].max()<.13 and np.ptp(p[l==c][:,0])>.2];q=np.isin(l,robe)&~old;fr=p[q&(p[:,2]>.0)]
+    def chest(x,y):
+        e=np.hypot((fr[:,0]-x),(fr[:,1]-y));k=np.argsort(e)[:6];return float(fr[k,2].max()) if e[k[0]]<.05 else -1.
+    # the inner robe is white
+    F[q,3]=0.;g0=C[q].max(1,keepdims=True);C[q]=lin(np.array([0xdf,0xe4,0xf6])/255.)*np.clip(.55+.45*g0/max(g0.max(),.01),.5,1.)
+    strap=[c for c in np.unique(l[used]) if met[l==c].mean()<60 and abs(np.ptp(p[l==c][:,0])-.40)<.03 and abs(np.ptp(p[l==c][:,1])-.473)<.03 and p[l==c][:,2].min()>.05]
+    if strap:qs=np.isin(l,strap);F[qs,3]=0;C[qs]=lin(np.array([0x95,0x19,0x16])/255.)*.9
+    P1=p[d['I'].reshape(-1,3)].mean(1);cut=q[d['I'].reshape(-1,3)].all(1)&(P1[:,2]>.0)&(P1[:,1]>1.575)&((np.abs(P1[:,0])<.012+.052*np.clip((P1[:,1]-1.575)/.10,0,1))|(P1[:,1]>1.605)) # the robe is open inside the collar
+    d['I']=d['I'].reshape(-1,3)[~cut]
+    d['I']=d['I'].reshape(-1,3);d['I']=d['I'][~old[d['I']].any(1)];parts,skin,hair,chin,O,im=monk.head(lv,POSTER['tang'],lin,srgb);sh=np.array(CHINAT)-chin;src=np.flatnonzero(isk&(wh>.95))[0];nk=np.flatnonzero((wn>.1)&(met<60));out=[]
+    if '' or len(nk)==0:nk=np.flatnonzero(wh>.5)
+    for V,I,c,f,n in parts:out.append((V+sh,I,c,f,n,0))
+    pal=dict(skin=skin,white=lin(np.array([0xdf,0xe4,0xf6])/255.),gold=lin(np.array([0xfe,0xb6,0x35])/255.))
+    for kind,V,I,L in monk.dress(CHINAT,chest):
+        n=monk.norms(V,I)
+        if kind=='skin':
+            k=V-[0,0,V[:,2].mean()];n=np.where((n*[1,0,1]*k).sum(1,keepdims=True)<0,-n,n)
+        else:n=np.where((n[:,2]*np.sign(V[:,2]-.03)+n[:,0]*np.sign(V[:,0])*.3)[:,None]<0,-n,n)
+        g=np.cross(V[I[:,1]]-V[I[:,0]],V[I[:,2]]-V[I[:,0]]);fl=(g*n[I].mean(1)).sum(1)<0;I=I.copy();I[fl]=I[fl][:,::-1];out.append((V,I,pal[kind]*L[:,None],np.zeros((len(V),4)),n,1 if kind=='skin' else 2))
+    chestv=np.flatnonzero(q)[0]
+    for V,I,c,f,n,how in out:
+        n0=len(p);near=np.full(len(V),src) if how==0 else nk[[np.argmin(np.abs(P0[nk,1]-v[1])*3+np.abs(P0[nk,0]-v[0])) for v in V]] if how==1 else np.full(len(V),chestv)
+        for k2 in list(d):
+            if k2 in('I','POSITION'):continue
+            d[k2]=np.r_[d[k2],d[k2][near]]
+        d['NORMAL'][n0:,:3]=np.round(np.clip(n,-1,1)*127).astype(np.int8);d['_MRE'][n0:]=d['_MRE'][src] if how<2 else d['_MRE'][chestv];d['I']=np.r_[d['I'],(I+n0).astype(d['I'].dtype)];p=np.r_[p,V];C=np.r_[C,c];F=np.r_[F,f]
+    if suf=='-close':
+        mk=np.ones(im.shape[:2],np.float32);newhead.pic=(im,mk)
+    return p,C,F
 def bake(h,suf):
     J,d,X=load('/tmp/mk/orig/'+h+suf+'.glb');raw=open('/tmp/mk/orig/'+h+suf+'.glb','rb').read();n=struct.unpack('<I',raw[12:16])[0]
     S=None
@@ -310,11 +352,12 @@ def bake(h,suf):
         if b[0]=='head':b[2][1]-=SINK.get(h,0)
         bn.append(b)
     X=dict(X);X['spec']={'R':R,'bones':bn}
-    if h=='tang':p,C,F=skull(d,p,C,F,isk,l,px,lin(skin),suf,wh)
-    d['POSITION']=p.astype(np.float32);c4=d['COLOR_0'].copy();c4[:,:3]=np.round(np.clip(C,0,1)*255);d['COLOR_0']=c4.astype(np.uint8);d['_FACE']=np.round(F*65535).astype(np.uint16)
+    if h=='tang':p,C,F=newhead(d,p,C,F,l,wh,np.isin(l,skins),N,suf)
+    d['POSITION']=p.astype(np.float32);c4=d['COLOR_0'].copy();c4[:,:3]=np.round(np.clip(C,0,1)*255);d['COLOR_0']=c4.astype(np.uint8);d['_FACE']=np.round(np.clip(F,0,1)*65535).astype(np.uint16)
     d['I']=d['I'].reshape(-1,1);save(J,{**d,'S':None if S is None else S.reshape(-1,1)},X,OUT+h+suf+'.glb')
     if suf=='-close':
         # colour bleeds out to the skin tone, alpha says where the paint is
+        if h=='tang':im,k=newhead.pic
         eye=np.clip((im[...,0]-im[...,1:].max(-1)*1.5-.3)*4,0,1)[...,None]*(h=='bull');im=srgb(np.clip(lin(im)*({'bull':.62,'sha':.85,'wukong':.85}.get(h,1)*(1-eye)+1.*eye),0,1));v=im*np.clip(k*3,0,1)[...,None]+skin*(1-np.clip(k*3,0,1)[...,None]);Image.fromarray((np.dstack([v,k])*255).astype(np.uint8)).resize((640,640),Image.LANCZOS).save(OUT+'face-'+h+'.webp',quality=90,alpha_quality=95,method=6)
 CUT={'wukong':(165,690,150,150),'tang':(80,640,150,150),'sha':(20,650,170,170),'bajie':(0,420,110,150),'dragon':(110,640,120,170),'fan':(0,640,110,180),'bull':(0,610,150,190),'bone':(90,640,140,190)}
 def cloths():
