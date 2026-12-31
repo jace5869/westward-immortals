@@ -54,7 +54,7 @@ Start with `AGENTS.md`. This file is the detail behind it.
 - Strength on Normal with a casual bot (60 matches each, so about 6 points of noise): first versions 58 to 77%, second versions 48 to 78%, full sets 63 to 82% against 62% with nothing.
 
 ## Music
-`Snd.score(mode)` in `src/music.js` picks the recording: `a_<arena>` in the match, `a_boss` while a boss fight is near the player (`Snd.bossOn`, set in `step`), `battle` from the surge on. A score that was interrupted goes on where it stopped. `score/seams.py` checks the loop points.
+`Snd.score(mode)` in `src/music.js` picks the recording: `a_<arena>` in the match, `a_boss` while a boss fight is near the player (`Snd.bossOn`, set in `step`), `battle` from the surge on. A score that was interrupted goes on where it stopped. `score/seams.py` checks the loop points. The app takes the same loop points from `godot/data/loops.json` (`node godot/tools/sync-numbers.js` after a change to `TRACK`); until 31 Dec it jumped from the end of the file to its opening. `godot/test/loop.gd` plays every piece across its join and compares.
 
 ## Heroes in the hand of their posters (31 Dec)
 The owner asked how close the 3D heroes could get to the poster art. All eight now carry their poster's face, colours and cloth, in both versions.

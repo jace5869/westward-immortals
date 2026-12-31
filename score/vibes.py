@@ -83,7 +83,7 @@ def part(S,kind,k,t):
         pads(S,ch,t,'slow',52,69,.5 if B else .55); 
         if not B: low(S,ch,t,.8,('cb','tuba') if k=='F' else ('cb',))
         if k=='F': pads(S,ch,t,'choir',57,72,.75 if not B else .55); S.hit('crash',t,.45)
-        if k!='F': fill(S,t+30*b)
+        fill(S,t+30*b) # also at the very end: it leads back in
         return 8
     if k=='S': # the long line on the fiddle
         bow(S,SONG,t,1.25); put(S,'vln1',SONG,t,.55); pads(S,SCH,t,'slow',52,69,.6); pads(S,SCH,t,'ooh',57,70,.5); put(S,'vcl',[(p,l,m) for p,l,m in SONG if l>=1],t,.5,-12)
@@ -101,15 +101,20 @@ def DRh():
     global DR
     if DR is None: r=np.random.default_rng(8); DR=dict(k=k808(),c=[clap(r) for _ in range(3)],h=[hat(r,.045) for _ in range(4)],o=hat(r,.22))
     return DR['h'][0]
+def same(S): # the players start his tune exactly alike each time, so that the end can melt into the beginning
+    S.rng=np.random.default_rng(5)
+    for q in(ZI,ZS,VN,SV,SA,SC): q.rr=0
 def vibes(kind):
     F=['I','A','A3','S','K','F']; t=.05; M=[]
     for k in F: M.append((t,k)); t+=(4 if k in 'IK' else 8)*BAR
     S=Song(t+BAR*4+6,seed=99)
-    for u,k in M: part(S,kind,k,u)
-    part(S,kind,'A',t) # after the end it goes back to his tune
+    for u,k in M:
+        if k=='A': same(S)
+        part(S,kind,k,u)
+    same(S); part(S,kind,'A',t) # after the end it goes back to his tune
     T=dict(TG,**{'zither':-19,'pipa':-23,'erhu':-20,'dizi':-23.5,'kick':-15.5,'sub':-15.5,'clap':-23,'hats':-31,'spic':-24,'taiko':-18 if kind=='battle' else -24,'choir':-24,'slow':-27,'koto':-28,'harp':-27.5,'vln1':-24.5,'suona':-27,'tpt':-25,'horn':-24,'timp':-24,'kit':-26,'wood':-31,'ooh':-27,'vcl':-27,'trem':-27,'yang':-27})
     x=S.mix(T,rt=2.2 if kind=='battle' else 1.5,wet=.85 if kind=='battle' else .6); d=1.; info=dict(id='vibes_'+kind,a=round(M[1][0]+d,4),b=round(t+d,4),marks=[(round(u,2),k) for u,k in M]); x=x[:int((t+d+.6)*SR)]; x[-2000:]*=np.linspace(1,0,2000)[:,None]; return S,x,info
 if __name__=='__main__':
     for w in sys.argv[1:]:
-        S,x,info=vibes(w); i,j,n=int(info['a']*SR),int(info['b']*SR),int(.08*SR); u=np.linspace(0,np.pi/2,n)[:,None]; x[j-n:j]=x[j-n:j]*np.cos(u)+x[i-n:i]*np.sin(u); m=min(len(x)-j,SR//2); x[j:j+m]=x[i:i+m]
+        S,x,info=vibes(w); i,j,n=int(info['a']*SR),int(info['b']*SR),int(.9*SR); u=np.linspace(0,1,n)[:,None]; u=u*u*(3-2*u); print('alike at the join: %.2f'%np.corrcoef(x[j-n//2:j].mean(1),x[i-n//2:i].mean(1))[0,1]); x[j-n:j]=x[j-n:j]*(1-u)+x[i-n:i]*u; m=min(len(x)-j,SR//2); x[j:j+m]=x[i:i+m]
         print(master(x,HERE+'out/vibes_'+w,-13.5,128)); json.dump(info,open(HERE+f'out/vibes_{w}.json','w')); y,_=sf.read(HERE+f'out/vibes_{w}.mp3',always_2d=True); print('==',w,'%.1f s'%(len(y)/SR),info); report(y,8); print(' '.join(f'{k}:{v[0]}{v[1]:+}/{v[2]}' for k,v in S.lv.items()))

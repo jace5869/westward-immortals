@@ -27,7 +27,7 @@ func visit(id: String):
 		for p in l: var x := Hud.num(p[0]); var z := Hud.num(p[1]); var d: float = absf(z - 22.0) + absf(x) * 0.6; if d < best: best = d; spot = Vector3(x, 0, z)
 	if hero: hero.position = spot
 func title():
-	cam = Camera3D.new(); cam.fov = 34; world.add_child(cam); cam.make_current(); hero = MeshInstance3D.new(); hero.set_instance_shader_parameter("rim", Vector3(1.0, 0.7, 0.36)); hero.set_instance_shader_parameter("rim_k", 0.9); hero.set_instance_shader_parameter("state", Vector4.ZERO); world.add_child(hero); worn = []; who = ""; fx = Fx.new(); fx.snd = snd; fx.arena = arena; world.add_child(fx); breathe(); stage(); snd.tune("sage", true, -11.0); snd.quiet(); menu.fresh()
+	cam = Camera3D.new(); cam.fov = 34; world.add_child(cam); cam.make_current(); hero = MeshInstance3D.new(); hero.set_instance_shader_parameter("rim", Vector3(1.0, 0.7, 0.36)); hero.set_instance_shader_parameter("rim_k", 0.9); hero.set_instance_shader_parameter("state", Vector4.ZERO); world.add_child(hero); worn = []; who = ""; fx = Fx.new(); fx.snd = snd; fx.arena = arena; world.add_child(fx); breathe(); stage(); snd.tune("vibes", true, -11.0); snd.quiet(); menu.fresh()
 ## the painted air behind the hero, as src/air.js: the title camera sees only layer 11, which holds the hero, the air and what sparkles, so the arena is not drawn
 const RIMS := {"wukong": ["#ff5a1a", 1.5], "tang": ["#ffc040", 1.6], "sha": ["#5fd0ff", 1.6], "bajie": ["#ff5a9a", 1.5], "dragon": ["#8fd0ff", 1.6], "fan": ["#7affc0", 1.4], "bull": ["#b46aff", 1.9], "bone": ["#b070ff", 1.7]}
 func deep(n: Node): if n is VisualInstance3D: n.layers |= 1 << 10

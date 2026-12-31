@@ -79,12 +79,12 @@ def u_bone(): # the fiddle sighs downward; bones rattle faster; thin voices
     S.chord('ooh',[N('A4'),N('E5')],t+.5,2.2,.5); S.note('goblin',N('A3'),t,2.6,.5); S.hit('gong2',t+.88,.3,.62,3); S.note('low',N('A1'),t+.88,1.8,.7); S.note('glock',N('E6'),t+.88,.6,.3)
     return fin(S,3.4,{'erhu':-19,'perc':-23,'wood':-27,'ooh':-26,'goblin':-30,'low':-25,'glock':-32},rt=3.0)
 CHD={'Am':('A2','E3','A3','C4','E4','A4'),'F':('F2','C3','A3','C4','F4','A4'),'C':('C3','G3','C4','E4','G4','C5'),'G':('G2','D3','B3','D4','G4','B4'),'E':('E2','B2','G#3','B3','E4','G#4'),'A':('A2','E3','A3','C#4','E4','A4','C#5','E5')}
-def victory(): # a drum roll, the first line of the title song with everybody, and the last chord in the major
+def victory(): # a drum roll, the first line of the main theme with everybody, and the last chord in the major
     up=-3; b=60/84; S=Song(27,seed=21); t0=.08; t=t0+1.3
     S.roll('timpC',t0,1.25,.2,1,N('E3')+up); S.cresc('1.5',t,.6); S.gliss(near([57+up,59+up,61+up,64+up,66+up],57+up,88+up),t-.5,.45,.6)
     for i in range(8): S.note('taiko',[48,52][i%2],t-.56+i*.07,.15,.3+.09*i)
-    M=[('A5',1),('G5',.5),('A5',.5),('E6',2),('D6',1),('C6',.5),('A5',.5),('C6',2),('G5',1),('A5',.5),('C6',.5),('E6',1.5),('D6',.5),('D6',2),('E6',2),('A6',7)]
-    bars=[('Am',4),('F',4),('C',4),('G',2),('E',2),('A',7)]; q=t; L=[]
+    M=[('A5',1),('A5',1),('A5',1),('G5',.5),('E5',.5),('G5',.5),('E5',.5),('D5',.5),('E5',.5),('C5',1),('D5',.5),('E5',.5),('A5',1),('A5',1),('A5',1),('G5',.5),('E5',.5),('G5',.5),('E5',.5),('D5',.5),('E5',.5),('E6',2),('A6',7)] # the owner's tune (vibes.py)
+    bars=[('Am',4),('C',4),('F',4),('G',2),('E',2),('A',7)]; q=t; L=[]
     for n,l in M: L.append((q,l*b,N(n)+up)); q+=l*b
     S.erhu([(a,d,m-12 if m>88+up else m) for a,d,m in L],1.15)
     for a,d,m in L:
@@ -102,14 +102,14 @@ def victory(): # a drum roll, the first line of the title song with everybody, a
         q+=d
     S.cresc('2',q-7*b,.5)
     return fin(S,q+2.4,{'erhu':-22,'vln1':-23,'tpt':-23.5,'choir':-22,'horn':-23,'tbn':-25,'perc':-19,'taiko':-18.5,'zither':-24,'rolls':-24},rt=2.6,wet=.9)
-def defeat(): # the title song's first line on one fiddle, slowly; the piano starts it again and does not go on
+def defeat(): # the main theme's first line on one fiddle, slowly; the piano starts it again and does not go on
     up=-3; b=1.0; S=Song(21,seed=22); S.soft=True; t=.1; q=t+.4; L=[]
     S.hit('gong',t,.35,1,7); S.note('taiko',38,t,.8,.6)
-    for n,l in (('A4',1),('G4',.5),('A4',.5),('E5',2),('D5',1),('C5',.5),('A4',.5),('C5',2)): L.append((q,l*b,N(n)+up)); q+=l*b
+    for n,l in (('A4',1),('A4',1),('A4',1),('G4',.5),('E4',.5),('G4',.5),('E4',.5),('D4',.5),('E4',.5),('C4',2)): L.append((q,l*b,N(n)+up)); q+=l*b
     S.erhu(L,1.25,tone=4200,dark=1)
     S.chord('slow',[N(x)+up for x in ('A2','E3','A3','C4','E4')],t+.4,4*b,.45); S.chord('slow',[N(x)+up for x in ('F2','C3','A3','C4','F4')],t+.4+4*b,4*b+3.6,.45); S.chord('ooh',[N(x)+up for x in ('A3','C4','F4')],t+.4+4*b,4*b+3.4,.35); S.note('cb',N('A2')+up,t+.4,4*b,.5); S.note('cb',N('F2')+up,t+.4+4*b,4*b+3.6,.5)
     z=q+.3
-    for n,l in (('A4',1.1),('G4',.65),('A4',3.2)): S.note('piano',N(n)+up,z,l*1.3,.4); S.note('piano',N(n)+up-12,z,l*1.3,.25); z+=l
+    for n,l in (('A4',1.1),('A4',1.15),('G4',.6),('E4',3.)): S.note('piano',N(n)+up,z,l*1.3,.4); S.note('piano',N(n)+up-12,z,l*1.3,.25); z+=l
     S.pluck(N('F3')+up,q+.3,.4,1,-.3); S.pluck(N('C4')+up,q+2.05,.35,1,.2); S.hit('gong',q+2.05,.18,.8,6)
     return fin(S,q+7.4,{'erhu':-21,'slow':-27,'ooh':-27,'piano':-25,'cb':-27,'perc':-24,'zither':-27},rt=3.0,wet=.95)
 if __name__=='__main__':

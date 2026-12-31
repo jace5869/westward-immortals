@@ -1,6 +1,6 @@
 class_name Snd extends Node
 ## Sounds and music. The files were drawn by the web game itself (tools/sounds.py), each at its own loudness.
-var bank := {}; var rules := {}; var names := {}; var last := {}; var voices: Array[AudioStreamPlayer] = []; var music: AudioStreamPlayer; var bed: AudioStreamPlayer; var call_: AudioStreamPlayer; var tuned: Array = []; var with_music := true; var here := ""; var ear := Vector3.ZERO; var on := true; var me = null; var sig: AudioStreamPlayer; var sigT := -9.0
+var loops: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/loops.json")); var bank := {}; var rules := {}; var names := {}; var last := {}; var voices: Array[AudioStreamPlayer] = []; var music: AudioStreamPlayer; var bed: AudioStreamPlayer; var call_: AudioStreamPlayer; var tuned: Array = []; var with_music := true; var here := ""; var ear := Vector3.ZERO; var on := true; var me = null; var sig: AudioStreamPlayer; var sigT := -9.0
 ## The match sets this to its own clock, which starts again at zero with every match: times kept from the last one would hold sounds back for minutes
 var clock := 0.0:
 	set(v):
@@ -21,7 +21,10 @@ func _ready():
 func tune(n: String, loop := true, db := -9.0, from := 0.0):
 	tuned = [n, loop, db]; if not with_music: return
 	var s: AudioStreamMP3 = load("res://music/%s.mp3" % n); s.loop = loop; if music.stream == s and music.playing: return
+	if loop and loops.has(n): smooth(s, loops[n][0], loops[n][1])
 	music.stream = s; music.volume_db = db + duck; music.play(from)
+## From b straight back to a, not from the end of the file to its opening. Godot counts the length in beats, so b is written as 1000 of them
+static func smooth(s: AudioStreamMP3, a: float, b: float): s.loop_offset = a; s.bpm = 60000.0 / b; s.beat_count = 1000
 func music_on(v: bool):
 	if v == with_music: return
 	with_music = v

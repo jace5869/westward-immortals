@@ -7,3 +7,6 @@ const txt = q => { const o = {}; for (const k in q) if (['string', 'number', 'bo
 for (const h of HERO_IDS) { const H = HEROES[h]; D.heroes[h] = { ...txt(H), passive: H.passive, ab: H.ab.map(txt) }; D.alts[h] = Sim.ALTS[h].map(txt); }
 const now = JSON.stringify([D.heroes, D.alts]); if (now !== was) fs.writeFileSync(F, JSON.stringify(D));
 console.log(now === was ? 'gear.json: heroes and abilities already match the rules' : 'gear.json: heroes and abilities updated from the rules');
+/* where every piece of music loops, in seconds, from src/music.js: data/loops.json */
+const M = fs.readFileSync(path.join(__dirname, '../../src/music.js'), 'utf8'), T = Function('return ' + M.match(/const TRACK = (\{[\s\S]*?\});/)[1])(), LF = path.join(__dirname, '../data/loops.json'), L = JSON.stringify(Object.fromEntries(Object.entries(T).map(([k, v]) => [k, [v.a, v.b]])));
+if (!fs.existsSync(LF) || fs.readFileSync(LF, 'utf8') !== L) { fs.writeFileSync(LF, L); console.log('loops.json: updated'); } else console.log('loops.json: matches');

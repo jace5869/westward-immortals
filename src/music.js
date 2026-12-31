@@ -31,6 +31,7 @@ const SCORE = {
 const CHORD = { Em: ['E2', 'B2', 'G3', 'B3', 'E4', 'G4'], Am: ['A2', 'E3', 'A3', 'C4', 'E4', 'A4'], F: ['F2', 'C3', 'A3', 'C4', 'F4', 'A4'], C: ['C3', 'G3', 'C4', 'E4', 'G4', 'C5'], G: ['G2', 'D3', 'B3', 'D4', 'G4', 'B4'], Dm: ['D3', 'A3', 'D4', 'F4', 'A4', 'D5'], E: ['E2', 'B2', 'G#3', 'B3', 'E4', 'G#4'] };
 // [section, who leads, semitones up]; loop = where to return after the last one
 const THEMES = [
+  { id: 'vibes', name: 'China Vibes', bpm: 88, fn: 'epic', loop: 0, seq: [['dune', 'build', -3], ['swell', 'dun', -3], ['vow5', 'full', -3], ['vow5', 'max', -3], ['dune', 'erhu', -3], ['swell', 'voice', -3], ['vow5', 'max', -1]] }, /* the owner's own tune: score/vibes.py. Until the recording has loaded, the old theme stands in */
   { id: 'years', name: 'Five Hundred Years', bpm: 88, fn: 'epic', loop: 0, seq: [['dune', 'build', -3], ['swell', 'dun', -3], ['vow5', 'full', -3], ['vow5', 'max', -3], ['dune', 'erhu', -3], ['swell', 'voice', -3], ['vow5', 'max', -1]] },
   { id: 'sage', name: 'Great Sage Overture', bpm: 136, fn: 'hero', loop: 1, seq: [['rise', '', -5], ['sage', 'full', -5], ['sage', 'max', -5], ['ride', 'erhu', -5], ['sage', 'max', -3]] },
   { id: 'express', name: 'Cloud Palace Express', bpm: 128, fn: 'disco', loop: 1, seq: [['rise', '', -5], ['disco', 'full', -5], ['glide', 'voice', -5], ['disco', 'max', -5], ['glide', 'erhu', -5], ['disco', 'max', -3]] },
@@ -41,7 +42,7 @@ const FORM = { fight: { loop: 0, surge: 5, seq: [['call', 'suona'], ['vow5', 'bo
 /* The same score played by a sampled orchestra and recorded (see music/). The live synth above plays until a recording has loaded,
    and whenever the files are missing. a, b = loop points in seconds. Every arena fights to its own score (a_<arena>), a boss fight brings its
    own (a_boss), and when the pagodas lose their shields the first battle theme comes in for the finish. Scores: score/arenas.py. */
-const TRACK = {years: {a: 1.05, b: 131.9591}, sage: {a: 1.7118, b: 58.1824}, express: {a: 1.8938, b: 76.8937}, vow: {a: 28.55, b: 135.2167}, battle: {a: 1.05, b: 76.5339, surge: 60.05, verse: 5.86},
+const TRACK = {vibes: { a: 10.65, b: 97.05 }, years: {a: 1.05, b: 131.9591}, sage: {a: 1.7118, b: 58.1824}, express: {a: 1.8938, b: 76.8937}, vow: {a: 28.55, b: 135.2167}, battle: {a: 1.05, b: 76.5339, surge: 60.05, verse: 5.86},
   a_terrace: { a: 8.669, b: 77.2405, verse: .05 },
   a_flame: { a: 8.2142, b: 72.6918, verse: .05 },
   a_palace: { a: 10.65, b: 97.05, verse: .05 },
@@ -50,9 +51,9 @@ const TRACK = {years: {a: 1.05, b: 131.9591}, sage: {a: 1.7118, b: 58.1824}, exp
   a_desert: { a: 8.669, b: 77.2405, verse: .05 },
   a_snow: { a: 10.2808, b: 93.3577, verse: .05 },
   a_webs: { a: 8.9189, b: 79.7385, verse: .05 },
-  a_market: { a: 7.9071, b: 69.6214, verse: .05 },
+  a_market: { a: 10.65, b: 97.05, verse: .05 },
   a_hell: { a: 11.4848, b: 105.3978, verse: .05 },
-  a_boss: { a: 7.5365, b: 46.4554, verse: .05 } };
+  a_boss: { a: 7.5365, b: 59.4284, verse: .05 } };
 const FIGHT = a => TRACK['a_' + a] ? 'a_' + a : 'battle';
 Object.assign(Snd, {
   bus() { // music gets its own hall
