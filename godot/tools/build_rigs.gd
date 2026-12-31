@@ -3,6 +3,10 @@ extends SceneTree
 var B: PackedByteArray
 func by(r) -> PackedByteArray: return B.slice(int(r[0]), int(r[0] + r[1]))
 func f32(r) -> PackedFloat32Array: return by(r).to_float32_array()
+static func halves(f: PackedFloat32Array) -> PackedByteArray:
+	var o := PackedByteArray(); o.resize(f.size() * 2)
+	for i in f.size(): o.encode_half(i * 2, f[i])
+	return o
 func make(j: Dictionary, idx: PackedInt32Array, small := false) -> ArrayMesh:
 	var n := int(j.n); var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = by(j.pos).to_vector3_array(); var fl := 0
 	for i in range(0, idx.size() - 2, 3): var t := idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t
@@ -16,7 +20,8 @@ func make(j: Dictionary, idx: PackedInt32Array, small := false) -> ArrayMesh:
 			var e := m[i * s + 2] if s == 4 else m[i * s + 2] / 4.0; M[i * 4] = roundi(clampf(m[i * s], 0, 1) * 255); M[i * 4 + 1] = roundi(clampf(m[i * s + 1], 0, 1) * 255); M[i * 4 + 2] = roundi(clampf(e, 0, 1) * 255); M[i * 4 + 3] = roundi(clampf(m[i * s + 3], 0, 1) * 255) if s == 4 else 0
 		A[Mesh.ARRAY_COLOR] = C; A[Mesh.ARRAY_CUSTOM0] = M; fl |= Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		if j.has("uv"): A[Mesh.ARRAY_TEX_UV] = by(j.uv).to_vector2_array()
-		if j.has("fuv") and not j.get("mat"): A[Mesh.ARRAY_CUSTOM3] = f32(j.fuv); fl |= Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT
+		if int(j.get("fuvs", 3)) == 4: A[Mesh.ARRAY_CUSTOM3] = halves(f32(j.fuv)); fl |= Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT # a hero's painted face and cloth
+		elif j.has("fuv") and not j.get("mat"): A[Mesh.ARRAY_CUSTOM3] = f32(j.fuv); fl |= Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT
 	var own = j if j.get("pack") is Array else j.get("mat")
 	if own != null and not small: fl |= extra(A, own, n)
 	var o := ArrayMesh.new(); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, fl); o.custom_aabb = AABB(Vector3(-1.8, -0.4, -1.8), Vector3(3.6, 3.6, 3.6)); return o

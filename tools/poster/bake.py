@@ -41,20 +41,21 @@ CROWN={'P':[(85,-58),(10,-25),(168,-25),(-8,12),(188,12)],'M':[(320,114),(236,16
 def crown(h,p,m,t):
     if h in EYES:
         c,dn=EYES[h];t=t.copy();t[:2,0]=320+(t[:2,0]-320)*c
+        if h in('fan','bone'):t[7:9,0]=320+(t[7:9,0]-320)*.9
     if h!='tang':return p,m,t
     e=t[:2,1].mean();lo=t[:,1]>e;t[lo,1]=e+(t[lo,1]-e)*SHORT;t[7:9,0]=320+(t[7:9,0]-320)*1.05
     b=B[h];k=640/max(b[2],b[3]);f=POSTER[h].shape[1]/W0[h];q=(np.array(CROWN['P'],float)/k+np.array(b[:2]))*f;M2=np.array(CROWN['M'],float);e=t[:2,1].mean();T2=np.stack([320+(M2[:,0]-320)*np.array([1,.78,.78,.87,.87]),e+(M2[:,1]-e)*np.array([.76,.75,.75,.78,.78])],1);A=np.array([[250,e-42],[390,e-42],[320,e-48],[262,e-80],[378,e-80],[320,e-86]]);pa=tps(t,p)(A);ma=tps(t,m)(A)
     j=[i for i in range(len(p)) if i!=12];return np.r_[p[j],q,pa],np.r_[m[j],M2,ma],np.r_[t[j],T2,A] # the mark 'top' gives way to the five of the crown
 SHORT=.83
 SINK={'tang':.024} # the head sits this much lower on the neck, in metres
-RELIEF={'tang':1.}
-EYES={'tang':(.89,2.)} # eyes closer together by, and their outer ends lower by (head pixels)
+RELIEF={'tang':1.,'dragon':1.,'fan':.8,'bone':.8}
+EYES={'tang':(.89,2.),'dragon':(.92,0),'bone':(.93,0),'fan':(.93,0)} # eyes closer together by, and their outer ends lower by (head pixels)
 def relief(x,y,t):
     '''how far each point of a face comes forward, in metres: bridge, tip and wings of the nose, sockets and balls of the eyes, brow, cheekbones, lips, chin'''
     d=np.abs(x-320);ex=abs(t[1,0]-320);ey=t[:2,1].mean();ny=t[2,1];my=t[3,1];cy=t[6,1];G=lambda a,b,c,e:np.exp(-(((d-a)/b)**2+((y-c)/e)**2))
     u=np.clip((y-(ey-10))/(ny-12-(ey-10)),0,1);w=9+7*u;end=1-sm(ny-7,ny+5,y);top=sm(ey-26,ey-4,y);z=(.002+.002*u)*np.exp(-(d/w)**2)*end*top-(.004+.010*u)*np.exp(-((d-(24+6*u))/(11+2*u))**2)*end*top
     z=z-.003*np.exp(-((x-320)/12)**2-((y-(ny-12))/9)**2)+.006*G(17,7,ny-9,8)*end
-    z=z-.009*G(ex*.62,19,ey-3,14)-.005*G(ex*1.25,20,ey+2,13)+.005*G(ex,14,ey+1,8)+.0015*G(ex*.9,26,ey-26,10)
+    z=z-.009*G(ex*.62,19,ey-3,14)-.005*G(ex*1.25,20,ey+2,13)+.005*G(ex,14,ey+1,8)
     z=z+.007*G(ex*1.18,24,ey+42,18)-.006*G(ex*1.02,24,my-14,20)+.006*G(0,30,my+1,8)-.003*G(0,34,my+17,6)-.003*G(43,9,my,9)+.007*G(0,26,cy-15,14)-.002*np.exp(-((x-320)/5)**2-((y-(ny+16))/9)**2)
     return z
 def normals(p,I,old,which):
@@ -184,7 +185,7 @@ def bake(h,suf):
         q=l==c
         if wh[q].mean()<.5:continue
         a,b=px[q].min(0),px[q].max(0);z=p[q][:,2].max();met=d['_MRE'][q][:,0].mean()
-        lim=dict(sha=(165,475,238,446),bajie=(130,510,205,495),bull=(200,440,270,610),wukong=(195,445,264,432)).get(h,(190,450,238,451))
+        lim=dict(sha=(165,475,238,446),bajie=(130,510,205,495),bull=(200,440,270,610),dragon=(180,460,238,451),wukong=(195,445,264,432)).get(h,(190,450,238,451))
         if a[0]>=lim[0] and b[0]<=lim[1] and a[1]>=lim[2] and b[1]<=lim[3] and z>.07 and met<150 and q.sum()<(320 if suf=='-close' else 200):dead.append(c)
         if a[0]<300 and b[0]>340 and a[1]<330 and b[1]>400 and z>.12 and z>best[0]+ (0) and q.sum()>300*(1 if suf=='-close' else .1) and not(h=='wukong' and a[0]<150):
             best=(z,c)
@@ -261,14 +262,14 @@ def bake(h,suf):
     d['I']=d['I'].reshape(-1,1);save(J,{**d,'S':None if S is None else S.reshape(-1,1)},X,OUT+h+suf+'.glb')
     if suf=='-close':
         # colour bleeds out to the skin tone, alpha says where the paint is
-        eye=np.clip((im[...,0]-im[...,1:].max(-1)*1.5-.3)*4,0,1)[...,None]*(h=='bull');im=srgb(np.clip(lin(im)*({'bull':.62,'sha':.85,'wukong':.85}.get(h,1)*(1-eye)+1.*eye),0,1));v=im*np.clip(k*3,0,1)[...,None]+skin*(1-np.clip(k*3,0,1)[...,None]);Image.fromarray((np.dstack([v,k])*255).astype(np.uint8)).save(OUT+'face-'+h+'.png')
+        eye=np.clip((im[...,0]-im[...,1:].max(-1)*1.5-.3)*4,0,1)[...,None]*(h=='bull');im=srgb(np.clip(lin(im)*({'bull':.62,'sha':.85,'wukong':.85}.get(h,1)*(1-eye)+1.*eye),0,1));v=im*np.clip(k*3,0,1)[...,None]+skin*(1-np.clip(k*3,0,1)[...,None]);Image.fromarray((np.dstack([v,k])*255).astype(np.uint8)).resize((640,640),Image.LANCZOS).save(OUT+'face-'+h+'.webp',quality=90,alpha_quality=95,method=6)
 CUT={'wukong':(165,690,150,150),'tang':(80,640,150,150),'sha':(20,650,170,170),'bajie':(0,420,110,150),'dragon':(110,640,120,170),'fan':(0,640,110,180),'bull':(0,610,150,190),'bone':(90,640,140,190)}
 def cloths():
     for h,(x,y,a,b) in CUT.items():
         P=POSTER[h];k=P.shape[1]/320.;c=P[int(y*k):int((y+b)*k),int(x*k):int((x+a)*k)];c=cv2.resize(c,(512,512),interpolation=cv2.INTER_CUBIC);c=np.clip(c+.4*(c-cv2.GaussianBlur(c,(0,0),2)),0,1)
         # even out the light so that no tile has a dark corner
         lo=cv2.GaussianBlur(c,(0,0),110,borderType=cv2.BORDER_REFLECT);c=np.clip(c*(lo.mean((0,1))/np.maximum(lo,.03))**.7,0,1);L=lin(c);l=L@[.2126,.7152,.0722];c=srgb(np.clip(L*(.13/l.mean()),0,1));l=lin(c)@[.2126,.7152,.0722]
-        Image.fromarray((np.dstack([c,np.ones(l.shape)])*255).astype(np.uint8)).convert('RGB').save(OUT+'cloth-'+h+'.png');print(h,'cloth light',round(float(l.mean()),3))
+        Image.fromarray((np.dstack([c,np.ones(l.shape)])*255).astype(np.uint8)).convert('RGB').save(OUT+'cloth-'+h+'.webp',quality=84,method=6);print(h,'cloth light',round(float(l.mean()),3))
 if __name__=='__main__':
     cloths()
     for h in (sys.argv[1:] or B):

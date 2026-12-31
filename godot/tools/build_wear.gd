@@ -25,8 +25,9 @@ func _init():
 				for i in range(0, I.size() - 2, 3): var t := I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t
 				var c := root(by(q.col)); var C := PackedColorArray(); C.resize(W.n)
 				for i in W.n: C[i] = Color8(c[i * 4], c[i * 4 + 1], c[i * 4 + 2])
-				A[Mesh.ARRAY_INDEX] = I; A[Mesh.ARRAY_COLOR] = C; A[Mesh.ARRAY_CUSTOM0] = by(q.mre); A[Mesh.ARRAY_CUSTOM1] = by(q.si); A[Mesh.ARRAY_CUSTOM2] = by(q.sw)
-				var o := ArrayMesh.new(); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, u8 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | u8 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | u8 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT); o.custom_aabb = AABB(Vector3(-1.8, -0.4, -1.8), Vector3(3.6, 3.6, 3.6)); ResourceSaver.save(o, "res://models/lod/%s_%s.res" % [h, lod], ResourceSaver.FLAG_COMPRESS)
+				A[Mesh.ARRAY_INDEX] = I; A[Mesh.ARRAY_COLOR] = C; A[Mesh.ARRAY_CUSTOM0] = by(q.mre); A[Mesh.ARRAY_CUSTOM1] = by(q.si); A[Mesh.ARRAY_CUSTOM2] = by(q.sw); var f := by(q.fuv).to_float32_array(); var H := PackedByteArray(); H.resize(f.size() * 2); for i in f.size(): H.encode_half(i * 2, f[i])
+				A[Mesh.ARRAY_CUSTOM3] = H
+				var o := ArrayMesh.new(); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, u8 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | u8 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | u8 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT); o.custom_aabb = AABB(Vector3(-1.8, -0.4, -1.8), Vector3(3.6, 3.6, 3.6)); ResourceSaver.save(o, "res://models/lod/%s_%s.res" % [h, lod], ResourceSaver.FLAG_COMPRESS)
 			for d in q.dye:
 				if d == null: W.dye.append(PackedByteArray()); W.dye_m.append(PackedByteArray())
 				else: W.dye.append(root(by(d[0]))); W.dye_m.append(by(d[1]))
