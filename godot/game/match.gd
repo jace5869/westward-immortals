@@ -92,7 +92,7 @@ func by(i):
 	for u in s.units: if u.id == i: return u
 	return null
 ## a foe whose place the player must not learn
-func lurks(u) -> bool: return u != null and u.team != P.team and (u.st.hide > 0 or bool(u.get("veil")))
+func lurks(u) -> bool: return u != null and u.team != P.team and (u.st.hide > 0 or u.get("veil") == true)
 func near(x: float, z: float) -> float: return clampf(1.25 - Vector2(x - camP.x, z - camP.z).length() / 26.0, 0, 1)
 func dist(a: Dictionary, b: Dictionary) -> float: return Vector2(a.x - b.x, a.z - b.z).length()
 
