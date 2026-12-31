@@ -55,6 +55,9 @@ func live(u: Dictionary, v, dt: float):
 			var m := o.bones[i]; m.visible = i < b; if i >= b: continue
 			var a := t * 1.7 + i * TAU / maxi(1, b); m.position = Vector3(x + cos(a) * 0.92, u.y + 0.55 + sin(t * 2.4 + i * 2) * 0.14, z + sin(a) * 0.92); m.basis = Basis.from_euler(Vector3(t * 1.9 + i, a, 0.9)).scaled(Vector3.ONE * 0.34)
 	if not seen: return
+	# grave rot: it smokes and drips, more with every mark
+	if u.get("rotN") != null and u.rotN > 0 and randf() < dt * (3 + u.rotN * 4):
+		var w := randf() * TAU; fx.spawn(fx.nor, Vector3(x + cos(w) * 0.5 * s, u.y + 0.5 + randf() * 1.2 * s, z + sin(w) * 0.5 * s), Vector3(0, 0.7, 0), 0.8, 0.5, 1.0, fx.col("#4a1f78" if randf() < 0.5 else "#2c4a22"), 0.5, 1, 0.0, 1.0, 2.0); add(x + sin(w) * 0.5 * s, u.y + 1.5 * s, z + cos(w) * 0.5 * s, 0, -1.4, 0, 0.6, 0.3, 0.08, fx.col("#e8c0ff" if u.rotN > 4 else "#b070ff", 1.7), 1.0)
 	if u.st.sink > 0:
 		if randf() < dt * 42: fx.burst({"x": x, "z": z, "y": 0.1, "r": 0.9, "n": 2, "c": ["#4fb8ff", "#dff6ff", "#d8b878"], "k": 1.3, "sp": 4.0, "up": 1.1, "l": 0.5, "s": 0.42, "g": 12.0})
 		if t - o.sinkT > 1.2: o.sinkT = t; fx.decal("sand_n", x, z, 1.9, fx.col("#5fb0ff", 1.2), fx.col("#0a2f90", 1.2), 1.25); fx.ring(x, z, 2.6, fx.col("#dff6ff", 1.7), fx.col("#2f8fff", 1.1), 0.45)
@@ -72,6 +75,24 @@ func live(u: Dictionary, v, dt: float):
 			if u.moving > 1 and u.get("dash") == null:
 				if randf() < dt * (7 + u.res * 0.21): fx.spawn(fx.nor, Vector3(x - sin(u.dir) * 0.5 + randf() - 0.5, 0.15 + randf() * 0.7, z - cos(u.dir) * 0.5 + randf() - 0.5), Vector3(-sin(u.dir) * 3, 0.8, -cos(u.dir) * 3), 0.6, 0.3, 0.1, fx.col("#7fe05a" if randf() < 0.5 else "#c8ef7a"), 1, 2, 0, 1.5, 12)
 				if u.res >= 95 and randf() < dt * 40: var a := t * 9 + randi() % 3 * 2.1; add(x + cos(a) * 1.05, 0.2 + fmod(t * 2 + a, 1.7), z + sin(a) * 1.05, -sin(a) * 2, 0.5, cos(a) * 2, 0.3, 0.5, 0.1, fx.col("#8affc0", 1.7), 0.9)
+## a mark of rot more
+func rot(e: Dictionary, u: Dictionary, mine: bool):
+	var k := M.near(e.x, e.z); if k < 0.2: return
+	fx.burst({"x": e.x, "z": e.z, "y": 1.3, "r": 0.4, "n": 3 + int(e.n) * 2, "c": ["#a05aff", "#5a8a3a"], "k": 1.5, "sp": 1.2, "vy": 1.4, "l": 0.5, "s": 0.28})
+	if e.n >= 5 and e.was < e.n:
+		fx.ring(e.x, e.z, 2, fx.col("#e8c8ff", 1.8), fx.col("#6a1aff", 1.2), 0.5); M.snd.play("ghost", 0.5 * k, u)
+		if mine: M.hud.text(u.x, 2.7, u.z, "Rotten through", "#d8a8ff", 0.85, u.id)
+## half the rot of the dead jumps to somebody near
+func rotleap(e: Dictionary, u):
+	if u == null: return
+	var m := solid("proj_skull", "#c07aff", 2.6, "#b080ff", 0.3); m.scale = Vector3.ONE * 0.02
+	fx.run(null, 0.36, func(p, _o):
+		var q: float = p * p * (3 - 2 * p); m.position = Vector3(lerpf(e.x, u.x, q), 0.7 + sin(p * PI) * 1.6, lerpf(e.z, u.z, q)); m.basis = Basis(Vector3.UP, e.d).scaled(Vector3.ONE * maxf(0.02, 0.6 * minf(1.0, minf(p / 0.2, (1.0 - p) / 0.15)))); add(m.position.x, m.position.y, m.position.z, 0, 0.3, 0, 0.45, 0.6, 0.1, fx.col("#a05aff", 1.7), 0.9))
+	fx.wait(0.37, func(): m.queue_free(); fx.ring(u.x, u.z, 1.5, fx.col("#e8c8ff", 1.6), fx.col("#7a2aff", 1.2), 0.4))
+## the ridge eats the marks of one foe
+func reap(e: Dictionary):
+	var n: float = e.k; fx.pillar(e.x, e.z, 0.5 + n * 0.14, 2.5 + n * 1.1, fx.col("#f4e4ff", 1.9), fx.col("#6a1aff", 1.4), 0.55); fx.ring(e.x, e.z, 1.4 + n * 0.4, fx.col("#f0d8ff", 2), fx.col("#7a2aff", 1.3), 0.5); fx.flash(e.x, 1.4, e.z, "#a05aff", 16 + n * 9, 0.3, 9)
+	fx.burst({"x": e.x, "z": e.z, "y": 1.0, "n": 8 + int(n) * 5, "c": ["#c07aff", "#f0e0ff", "#7fe08a"], "k": 2.1, "sh": "shard", "sp": 4 + n, "up": 1.0, "l": 0.6, "s": 0.3, "g": 9.0})
 ## the Bone Spirit's borrowed face: the other army sees one of its own soldiers, her friends see it through a violet haze
 func face(u: Dictionary, v, o: Own, on: bool, foe: bool, seen: bool, dt: float):
 	if not on:

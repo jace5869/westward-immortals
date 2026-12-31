@@ -190,7 +190,10 @@ func extras(dt: float):
 func handle(e: Dictionary):
 	match e.type:
 		"fx": 
-			var u = by(e.get("u")); snd.on_fx(e, u, fx); Arts.play(self, e, u)
+			var u = by(e.get("u")); snd.on_fx(e, u, fx)
+			if e.n == "rotleap": ways.rotleap(e, u)
+			elif e.n == "reap": ways.reap(e)
+			else: Arts.play(self, e, u)
 			if e.n == "mark" and e.get("team") != P.team: hot.append({"x": e.x, "z": e.z, "r": e.r, "T": e.t if e.get("t") else 0.5, "at": 0.0})
 		"cast":
 			var u = by(e.u); if u == null: return
@@ -219,6 +222,7 @@ func handle(e: Dictionary):
 			if mine and e.k in ["heal", "shield", "haste"]: snd.play("wind" if e.k == "haste" else "heal", k * 0.5)
 			var w = "Weakened" if e.k == "weaken" else ("Slowed" if e.k == "slow" and b.id == P.id else ({"haste": "Swift", "cleanse": "Freed"}.get(e.k) if b.id != P.id else null))
 			if mine and w: hud.text(b.x, 2.5, b.z, w, Ways.AID[e.k][0], 0.8, b.id)
+		"rot": var ru = by(e.to); if ru != null and not (ru.get("veil") and ru.team != P.team): ways.rot(e, ru, e.u == P.id or ru.id == P.id)
 		"drain": ways.drain(e); var b = by(e.to); if b: snd.play("ghost" if e.get("amb") else "hit_bone", 0.8 if e.get("amb") else 0.22 + 0.05 * e.k, b)
 		"shoot": var u = by(e.u); if u: snd.play("shoot_" + str(u.get("hid")) if snd.bank.has("shoot_" + str(u.get("hid"))) else "shoot", 0.9, u); fx.burst({"x": u.x + sin(u.dir) * 0.7, "z": u.z + cos(u.dir) * 0.7, "y": 1.4, "n": 5, "c": u.D.col, "k": 2.0, "sp": 3.0, "l": 0.25, "s": 0.3})
 		"hit":

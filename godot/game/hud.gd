@@ -15,7 +15,7 @@ func number(e: Dictionary, own: bool, me: bool, heal := false):
 	var ult: bool = own and not heal and e.get("ult", 0) > 0
 	for n in nums:
 		if n.to == e.to and n.heal == heal and n.me == me and (n.t < 0.12 or ult and n.get("ult") and n.t < 0.45): n.n += e.n; n.t = minf(n.t, 0.1); return
-	var c := Color("#8dff9a") if heal else (Color("#ff6a5a") if me else (Color("#ffe25a") if ult else (Color("#ffd23f") if e.get("crit") else (Color("#ffb070") if e.get("dot") else Color("#fff6e0")))))
+	var c := Color("#8dff9a") if heal else (Color("#ff6a5a") if me else (Color("#ffe25a") if ult else (Color("#ffd23f") if e.get("crit") else (Color("#cf9bff" if e.get("dot") == 2 else "#ffb070") if e.get("dot") else Color("#fff6e0")))))
 	nums.append({"to": e.to, "p": Vector3(e.x, 1.5, e.z), "n": e.n, "t": 0.0, "heal": heal, "me": me, "crit": (true if e.get("crit") else false), "c": c, "small": false, "ult": ult, "at": null})
 func scr(p: Vector3): return null if M.cam.is_position_behind(p) else M.cam.unproject_position(p) - position
 func gather(m: Match, dt: float, offer):
@@ -35,7 +35,7 @@ func gather(m: Match, dt: float, offer):
 		var top_: float = 2.55 * u.scale + u.y if u.kind in ["hero", "pet"] else (2.5 if u.get("big") else 1.55) if u.kind == "minion" else (5.2 if u.kind != "core" else 9.5); if u.kind == "tower": top_ = 5.2
 		if u.kind == "hero" and M.views.all.has(u.id): top_ += M.views.all[u.id].tall * u.scale
 		var at = scr(Vector3(v.x, top_, v.z)); if at == null or at.x < -60 or at.x > W + 60 or at.y < -20 or at.y > H + 20: continue
-		var tot: float = maxf(u.max, u.hp + u.sh); var ghost: float = maxf(u.hp, shown.get(u.id, u.hp) - u.max * dt * 0.5); shown[u.id] = ghost; bars.append({"p": at, "w": (130.0 if u.kind == "boss" else (74.0 if big else (96.0 if str_ else (44.0 if u.get("big") or u.kind == "pet" else 28.0)))) * q, "h": (9.0 if big else (8.0 if str_ else 4.0)) * q, "a": u.hp / tot, "g": ghost / tot, "s": minf(1.0, (u.hp + u.sh) / tot), "c": Color("#7dff7a") if u.id == P.id else (Color("#ffb84a") if u.team > 1 else (FOE if foe else TEAL)), "n": (u.name if u.kind == "boss" else u.D.name) if big and u.id != P.id else "", "l": int(u.lvl) if u.kind == "hero" else 0, "ward": str_ and not s.attackable(u), "seg": u.max / tot if big else 0.0, "max": tot, "foe": foe, "k": 0 if u.kind == "minion" else 1})
+		var tot: float = maxf(u.max, u.hp + u.sh); var ghost: float = maxf(u.hp, shown.get(u.id, u.hp) - u.max * dt * 0.5); shown[u.id] = ghost; bars.append({"rot": int(u.get("rotN")) if u.get("rotN") != null else 0, "p": at, "w": (130.0 if u.kind == "boss" else (74.0 if big else (96.0 if str_ else (44.0 if u.get("big") or u.kind == "pet" else 28.0)))) * q, "h": (9.0 if big else (8.0 if str_ else 4.0)) * q, "a": u.hp / tot, "g": ghost / tot, "s": minf(1.0, (u.hp + u.sh) / tot), "c": Color("#7dff7a") if u.id == P.id else (Color("#ffb84a") if u.team > 1 else (FOE if foe else TEAL)), "n": (u.name if u.kind == "boss" else u.D.name) if big and u.id != P.id else "", "l": int(u.lvl) if u.kind == "hero" else 0, "ward": str_ and not s.attackable(u), "seg": u.max / tot if big else 0.0, "max": tot, "foe": foe, "k": 0 if u.kind == "minion" else 1})
 	for u in s.units: if u.kind == "hero" and u.team == P.team and u.id != P.id: mates.append([u.D.name.get_slice(" ", u.D.name.get_slice_count(" ") - 1), int(u.lvl), u.hp / u.max, u.dead, ceili(u.respawn) if u.dead else 0, Color(M.snd.names.gold[u.get("hid")])])
 	for L in [nums, texts]:
 		for i in range(L.size() - 1, -1, -1):
@@ -271,6 +271,11 @@ func _draw():
 	if red > 0.01: draw_rect(Rect2(-position, full), Color(0.75, 0.05, 0.02, red * 0.16))
 	for b in bars:
 		var x: float = b.p.x - b.w / 2; var y: float = b.p.y; draw_rect(Rect2(x - 2 * q, y - 2 * q, b.w + 4 * q, b.h + 4 * q), Color(INK, 0.85)); draw_rect(Rect2(x, y, b.w * b.s, b.h), Color("#dfeaff")); draw_rect(Rect2(x, y, b.w * b.g, b.h), Color("#ffd9a0")); draw_rect(Rect2(x, y, b.w * b.a, b.h), Color("#8d9aa6") if b.ward else b.c); 
+		if b.rot > 0: # marks of rot under the bar
+			var sz: float = minf(8.0 * q, b.w / 7.0); var gp := sz * 0.45; var x0: float = b.p.x - (5 * sz + 4 * gp) / 2
+			for i in 5:
+				draw_rect(Rect2(x0 + i * (sz + gp) - 1, y + b.h + 3 * q, sz + 2, sz * 0.7 + 2), Color(INK, 0.85))
+				if i < b.rot: draw_rect(Rect2(x0 + i * (sz + gp), y + b.h + 3 * q + 1, sz, sz * 0.7), Color.WHITE if b.rot >= 5 and sin(M.s.t * 12) > 0 else Color("#c07aff"))
 		if b.k: draw_rect(Rect2(x, y, b.w, b.h * 0.33), Color(1, 1, 1, 0.13))
 		if b.seg > 0: for n in range(250, int(b.max), 250): draw_rect(Rect2(x + b.w * n / b.max, y, 1, b.h), Color(0, 0, 0, 0.4))
 		if b.l > 0: draw_circle(Vector2(x - 6 * q, y + b.h / 2), 10 * q, WINE); draw_arc(Vector2(x - 6 * q, y + b.h / 2), 10 * q, 0, TAU, 20, GOLD, 1.5 * q, true); t(str(b.l), Vector2(x - 6 * q, y + b.h / 2 + 5 * q), 13, Color.WHITE, F8, 0)
