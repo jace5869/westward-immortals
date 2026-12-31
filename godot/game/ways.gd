@@ -87,8 +87,12 @@ func rotleap(e: Dictionary, u):
 	if u == null: return
 	var m := solid("proj_skull", "#c07aff", 2.6, "#b080ff", 0.3); m.scale = Vector3.ONE * 0.02
 	fx.run(null, 0.36, func(p, _o):
+		m.visible = not M.lurks(u) # he slipped out of sight on the way
+		if not m.visible: return
 		var q: float = p * p * (3 - 2 * p); m.position = Vector3(lerpf(e.x, u.x, q), 0.7 + sin(p * PI) * 1.6, lerpf(e.z, u.z, q)); m.basis = Basis(Vector3.UP, e.d).scaled(Vector3.ONE * maxf(0.02, 0.6 * minf(1.0, minf(p / 0.2, (1.0 - p) / 0.15)))); add(m.position.x, m.position.y, m.position.z, 0, 0.3, 0, 0.45, 0.6, 0.1, fx.col("#a05aff", 1.7), 0.9))
-	fx.wait(0.37, func(): m.queue_free(); fx.ring(u.x, u.z, 1.5, fx.col("#e8c8ff", 1.6), fx.col("#7a2aff", 1.2), 0.4))
+	fx.wait(0.37, func():
+		m.queue_free()
+		if not M.lurks(u): fx.ring(u.x, u.z, 1.5, fx.col("#e8c8ff", 1.6), fx.col("#7a2aff", 1.2), 0.4))
 ## the ridge eats the marks of one foe
 func reap(e: Dictionary):
 	var n: float = e.k; fx.pillar(e.x, e.z, 0.5 + n * 0.14, 2.5 + n * 1.1, fx.col("#f4e4ff", 1.9), fx.col("#6a1aff", 1.4), 0.55); fx.ring(e.x, e.z, 1.4 + n * 0.4, fx.col("#f0d8ff", 2), fx.col("#7a2aff", 1.3), 0.5); fx.flash(e.x, 1.4, e.z, "#a05aff", 16 + n * 9, 0.3, 9)
