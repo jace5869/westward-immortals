@@ -2764,7 +2764,7 @@ func rotLeap(e = null):
 	var L = _slice(_sort(self.foes(S, (func(q = null): return ((dist(q, e) < (K.get("leap", NAN) + q.get("r", NAN))) if ((((not _same(q, e)) and (not (q.get("kind") == "tower"))) and (not (q.get("kind") == "core"))) and (not (q.get("st").get("inv", NAN) > 0.0))) else ((not (q.get("st").get("inv", NAN) > 0.0)) if (((not _same(q, e)) and (not (q.get("kind") == "tower"))) and (not (q.get("kind") == "core"))) else ((not (q.get("kind") == "core")) if ((not _same(q, e)) and (not (q.get("kind") == "tower"))) else ((not _same(q, e)) and (not (q.get("kind") == "tower")))))))), (func(a = null, b = null): return ((((0.0 if (a.get("kind") == "hero") else 9.0) + dist(a, e)) - (0.0 if (b.get("kind") == "hero") else 9.0)) - dist(b, e)))), 0.0, K.get("to"))
 	for q in L:
 		self.emit("fx", {"n": "rotleap", "u": q.get("id"), "x": e.get("x"), "z": e.get("z"), "d": atan2((q.get("x", NAN) - e.get("x", NAN)), (q.get("z", NAN) - e.get("z", NAN))), "team": S.get("team")})
-		self.rot(S, q, n, 1.0)
+		self.rot(S, q, n, (2.0 if (e.get("rotAb") == 2.0) else 1.0))
 
 func reap(u = null, x = null, z = null, r = null, k = null):
 	for e in self.foes(u, (func(q = null): return ((q.get("rotN", NAN) > 0.0) and (hyp((q.get("x", NAN) - x), (q.get("z", NAN) - z)) < (r + q.get("r", NAN)))))):
