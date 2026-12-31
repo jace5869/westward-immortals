@@ -6,7 +6,7 @@ func _initialize():
 	if args.has("w"): root.content_scale_size = Vector2i(0, 0); root.size = Vector2i(int(args.w), int(args.h)); DisplayServer.window_set_size(root.size)
 	Keep.file = "user://keep_play.json"; Keep.load_(); main = load("res://game/main.tscn").instantiate(); root.add_child(main); await process_frame
 	if args.has("touch"): await fingers(); quit(); return
-	main.args = {"auto": "1"} if not args.has("still") else {}; Keep.S.sel = {"map": args.get("map", "terrace"), "hero": args.get("hero", "wukong"), "mode": int(args.get("mode", "3")), "diff": int(args.get("diff", "1"))}; Keep.S.opt.numbers = true; 
+	main.args = {"auto": "1"} if not args.has("still") else {}; Keep.S.sel = {"map": args.get("map", "terrace"), "hero": args.get("hero", "wukong"), "mode": int(args.get("mode", "3")), "diff": int(args.get("diff", "1"))}; Keep.S.opt.numbers = not args.has("clean"); 
 	if args.has("sharp"): Keep.S.opt.sharp = float(args.sharp); main.apply() # 0.6: the picture set to Fast, which also draws the coarse heroes
 	
 	if args.has("skin"): Keep.S.grow.xp[args.get("hero", "wukong")] = 9999.0; Keep.S.wear.wins[args.get("hero", "wukong")] = 9; Keep.S.wear.on[args.get("hero", "wukong")] = {"skin": int(args.skin)}
