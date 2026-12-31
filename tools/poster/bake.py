@@ -37,14 +37,45 @@ def marks(h):
     mir=q[FLIP]*[-1,1];t=(q-[q[[0,1,6,2,3]][:,0].mean(),0])
     t=(t+t[FLIP]*[-1,1])/2;t=t+[320,m[:2,1].mean()];return p,m,t
 CFG={}
+CROWN={'P':[(85,-58),(10,-25),(168,-25),(-8,12),(188,12)],'M':[(320,114),(236,160),(404,160),(200,235),(440,235)]}
+def crown(h,p,m,t):
+    if h!='tang':return p,m,t
+    b=B[h];k=640/max(b[2],b[3]);f=POSTER[h].shape[1]/W0[h];q=(np.array(CROWN['P'],float)/k+np.array(b[:2]))*f;M2=np.array(CROWN['M'],float);e=t[:2,1].mean();T2=np.stack([320+(M2[:,0]-320)*.87,e+(M2[:,1]-e)*.78],1);A=np.array([[250,e-42],[390,e-42],[320,e-48],[262,e-80],[378,e-80],[320,e-86]]);pa=tps(t,p)(A);ma=tps(t,m)(A)
+    j=[i for i in range(len(p)) if i!=12];return np.r_[p[j],q,pa],np.r_[m[j],M2,ma],np.r_[t[j],T2,A] # the mark 'top' gives way to the five of the crown
+def fanface(size):
+    im,k,s,t,m=face('bone',size);own,_,s2,_,_=face('fan0',size);x0,y0,w=WIN;yy,xx=np.mgrid[0:size,0:size].astype(np.float32);gx=xx/size*w+x0;gy=yy/size*w+y0;dx=np.abs(gx-320);e=t[:2,1].mean();ex=abs(t[1,0]-320)
+    n=int(round((640-2*x0)/w*size));fl=im[:,np.clip(n-np.arange(size),0,size-1)];m2=np.clip((gx-316)/8,0,1)[...,None];im=(im*(1-m2)+fl*m2).astype(np.float32) # her left side is clean of scales: use it twice
+    # calm brows: the inner ends rise, the outer ends come down; the eyes open a little
+    b=np.exp(-((gy-(e-27))/15)**2)*np.clip(1-(dx-ex*2.2)/20,0,1);lift=b*np.interp(dx,[0,ex*.35,ex,ex*1.7],[12,14,1,-9]);op=np.exp(-(np.hypot((dx-ex)/26,(gy-e)/13))**2)*np.clip((gy-e)/9,-1,1)*-1.6
+    im=cv2.remap(im,((gx-x0)/w*size).astype(np.float32),((gy+lift+op-y0)/w*size).astype(np.float32),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
+    L=lin(im);g=lin(s2)/lin(s);l0=L@[.2126,.7152,.0722];iris=np.clip((L[...,2]-L[...,1])/np.maximum(L.max(-1),.02)*2.6-.5,0,1)*np.exp(-(np.hypot((dx-ex)/22,(gy-e)/16))**6);N=L*g;N[...,2]=np.minimum(N[...,2],N[...,1]*.98+.004);N[...,0]=np.maximum(N[...,0],N[...,1]*1.04)
+    jade=np.array([.10,.52,.34])*(l0[...,None]*3.2+.02);N=N*(1-iris[...,None])+jade*iris[...,None]
+    # rose lids, a warm cheek, red lips
+    lid=np.exp(-(np.hypot((dx-ex*1.12)/34,(gy-(e-9))/13))**2)*.34*(1-iris);N*=1+lid[...,None]*(np.array([1.05,.5,.52])-1);ch=np.exp(-(np.hypot((dx-ex*1.15)/30,(gy-(e+48))/26))**2)*.3;N*=1+ch[...,None]*(np.array([1.08,.72,.7])-1)
+    lp=np.exp(-(np.hypot(dx/36,(gy-t[3,1]-1)/15))**4)*np.clip((L[...,0]-L[...,1])/np.maximum(L[...,0],.02)*2.2-.55,0,1);N=N*(1-lp[...,None])+np.array([.62,.045,.05])*(l0[...,None]*2.6+.16)*lp[...,None]
+    im=srgb(np.clip(N,0,1)).astype(np.float32)
+    # her lotus mark, taken from her own poster
+    a=np.exp(-(np.hypot(dx/24,(gy-(t[11,1]-44))/24))**6);src=cv2.remap(own.astype(np.float32),((gx-x0)/w*size).astype(np.float32),((gy+MARKDY-y0)/w*size).astype(np.float32),cv2.INTER_CUBIC);red=np.clip((src[...,0]-src[...,1]*1.25-.12)*5,0,1)*a;im=im*(1-red[...,None])+np.array([.62,.08,.09])*red[...,None]
+    return im.astype(np.float32),k,s2,t,m
+MARKDY=0
 def face(h,size=768):
-    p,m,t=marks(h);x0,y0,w=WIN;yy,xx=np.mgrid[0:size,0:size];g=np.stack([xx.ravel()/size*w+x0,yy.ravel()/size*w+y0],1);f=tps(t,p)
+    if h=='fan':return fanface(size)
+    if h=='fan0':h='fan'
+    p,m,t=marks(h);t0=t;p,m,t=crown(h,p,m,t);x0,y0,w=WIN;yy,xx=np.mgrid[0:size,0:size];g=np.stack([xx.ravel()/size*w+x0,yy.ravel()/size*w+y0],1);f=tps(t,p)
     if h=='fan':dx=np.abs(g[:,0]-320);g[:,1]+=np.clip((dx-30)/38,-.6,1.2)*9*np.exp(-((g[:,1]-(t[0,1]-12))/26)**2)
     c=f(g).reshape(size,size,2).astype(np.float32);im=cv2.remap(POSTER[h],c[...,0],c[...,1],cv2.INTER_LANCZOS4,borderMode=cv2.BORDER_REPLICATE);im=np.clip(im+.5*(im-cv2.GaussianBlur(im,(0,0),2)),0,1)
     if h=='fan':m2=np.clip((np.arange(size)/size*w+x0-314)/12,0,1)[None,:,None];n=int(round((640-2*x0)/w*size));fl=im[:,np.clip(n-np.arange(size),0,size-1)];im=im*(1-m2)+fl*m2
     # the oval of the face, feathered
     L=t;o=np.array([L[12]+[0,-0],L[12]*.5+L[9]*.5+[-14,-22],L[9],L[7],(L[7]+L[6])/2+[-4,8],L[6]+[0,4],(L[8]+L[6])/2+[4,8],L[8],L[10],L[12]*.5+L[10]*.5+[14,-22]]);o=(o-[x0,y0])/w*size
     k=np.zeros((size,size),np.float32);cv2.fillPoly(k,[o.astype(np.int32)],1.);r=CFG.get(h,{}).get('inset',26);k=cv2.erode(k,np.ones((r,r),np.uint8));k=cv2.GaussianBlur(k,(0,0),r*.42)
+    if h=='tang':
+        o=np.array([t[12],t[13],t[15],t0[9],t0[7],t0[6]+[0,4],t0[8],t0[10],t[16],t[14]]);o=(o-[x0,y0])/w*size;k=np.zeros((size,size),np.float32);cv2.fillPoly(k,[cv2.convexHull(o.astype(np.int32))],1.);k=cv2.erode(k,np.ones((22,22),np.uint8));k=cv2.GaussianBlur(k,(0,0),9)
+    L=t0
+    if h=='bull': # red eyes that burn: a hot core in a dark lid
+        g2=np.mgrid[0:size,0:size].astype(np.float32);X=g2[1]/size*w+x0;Y=g2[0]/size*w+y0
+        for sg,c in((1,t[0]),(-1,t[1])):
+            u=(X-c[0])*sg;v=(Y-c[1]);uu=u*.94+v*.34;vv=-u*.34+v*.94;a=np.clip(1.25-np.hypot(uu/17,vv/6.5)**2.2,0,1);co=np.clip(1-np.hypot(uu/7,vv/5.5)**2,0,1);im=im*(1-a[...,None])+(np.array([.93,.03,.02])*(1-co[...,None])+np.array([1.,.42,.12])*co[...,None])*a[...,None];hal=np.exp(-(np.hypot(uu/30,vv/17))**2)*(1-a)*.5;im=im+hal[...,None]*np.array([.5,.02,.02])
+        im=np.clip(im,0,1).astype(np.float32)
     # skin tone: the middle of the cheeks
     s=[];
     for q in ((L[0]*.45+L[4]*.55),(L[1]*.45+L[5]*.55),(L[11]*.5+L[12]*.5)):u=((q-[x0,y0])/w*size).astype(int);s.append(im[u[1]-14:u[1]+14,u[0]-14:u[0]+14].reshape(-1,3).mean(0))
@@ -110,6 +141,10 @@ def bake(h,suf):
         if a[0]>=lim[0] and b[0]<=lim[1] and a[1]>=lim[2] and b[1]<=lim[3] and z>.07 and met<150 and q.sum()<(320 if suf=='-close' else 200):dead.append(c)
         if a[0]<300 and b[0]>340 and a[1]<330 and b[1]>400 and z>.12 and z>best[0]+ (0) and q.sum()>300*(1 if suf=='-close' else .1) and not(h=='wukong' and a[0]<150):
             best=(z,c)
+    if h=='tang':
+        for c in cs:
+            q=l==c;a,b=px[q].min(0),px[q].max(0)
+            if q.sum()<41 and a[0]>286 and b[0]<354 and a[1]>148 and b[1]<242 and p[q][:,2].min()>.05:dead.append(c)
     if h in('wukong','bull'):
         for c in cs: # tufts that hang over the eyes, and the big ring: the painted one is enough
             q=l==c;a,b=px[q].min(0),px[q].max(0)
@@ -131,8 +166,13 @@ def bake(h,suf):
     # skin everywhere takes the poster's tone
     mean=C[isk].mean(0);near=np.linalg.norm(C/np.maximum(C.max(1,keepdims=True),.02)-mean/mean.max(),axis=1)<(.16 if h not in('bull','wukong') else .09);near&=~cloth;near&=(C.max(1)>mean.max()*.45)&(d['_MRE'][:,0]<60);sk=lin(skin)*{'sha':.62,'bajie':.9}.get(h,1)
     if h!='bull':C[near]=np.clip(sk*np.clip((C[near].max(1)/mean.max())[:,None],.6,1.25),0,1)
+    if h=='tang':q=isk&(px[:,1]<np.interp(np.abs(px[:,0]-320),[0,60,110,135],[215,222,262,330]))|isk&(p[:,2]<-.02)&(px[:,1]<360);C[q]=lin(skin)*[.70,.66,.68]*np.clip(C[q].max(1)/C[isk].max(1).mean(),.8,1.1)[:,None]
     # the head takes the poster's proportions
-    ring=np.array([[320+330*np.cos(t),300+330*np.sin(t)] for t in np.linspace(0,2*np.pi,16,endpoint=False)]);f=tps(np.r_[m,ring],np.r_[T-m,ring*0],2.);dx=f(px);zf=(.25+.75*sm(-.12,0,p[:,2]))*np.clip(wh,0,1);dx*=zf[:,None];qx=px+dx
+    ring=np.array([[320+330*np.cos(t),300+330*np.sin(t)] for t in np.linspace(0,2*np.pi,16,endpoint=False)]);f=tps(np.r_[m,ring],np.r_[T-m,ring*0],2.);dx=f(px);zf=(.25+.75*sm(-.12,0,p[:,2]))*np.clip(wh,0,1);zf=np.where(isk&(h=='tang'),np.clip(wh,0,1),zf);dx*=zf[:,None];qx=px+dx
+    if h=='wukong':
+        y=qx[:,1];a=np.abs(qx[:,0]-320);inn=np.interp(y,[200,320,400,460,520],[104,100,90,68,34]);kx=np.interp(y,[-60,40,150,215,290,360,430,520,620],[.66,.78,.92,.98,.88,.74,.6,.5,.42]);big=[c for c in cs if (l==c).sum()>(1000 if suf=='-close' else 100)];f2=~isk&(wh>.3)&~np.isin(l,big);n2=np.where(a>inn,inn+(a-inn)*kx,a)
+        cap=np.isin(l,big)&~isk&(wh>.3);p[:,2]-=np.where(cap,.035*sm(.02,.1,p[:,2]),0) # the layer under the fur stays under it
+        qx[:,0]=np.where(f2,320+np.sign(qx[:,0]-320)*n2,qx[:,0]);qx[:,1]=np.where(f2&(y>430),y+(y-430)*.12*np.clip(1-a/90,0,1),qx[:,1]);p[:,2]=np.where(f2&(y>420)&(p[:,2]>0),p[:,2]+.03*sm(420,560,y),p[:,2])
     p[:,0]=(qx[:,0]/320-1)*half;p[:,1]=cy-(qx[:,1]/320-1)*half
     if h=='bull':p[:,2]=np.where(wh>.3,np.where(p[:,2]>.1,.1+(p[:,2]-.1)*.6,p[:,2]),p[:,2])
     nz=d['NORMAL'][:,2]/127.;F=np.zeros((len(p),4));F[:,0]=np.clip((qx[:,0]-WIN[0])/WIN[2],0,1);F[:,1]=np.clip((qx[:,1]-WIN[1])/WIN[2],0,1);F[:,2]=isk*sm(-.05,.3,nz);F[:,3]=cloth
@@ -149,7 +189,7 @@ def bake(h,suf):
     d['I']=d['I'].reshape(-1,1);save(J,{**d,'S':None if S is None else S.reshape(-1,1)},X,OUT+h+suf+'.glb')
     if suf=='-close':
         # colour bleeds out to the skin tone, alpha says where the paint is
-        im=srgb(np.clip(lin(im)*{'bull':.55,'sha':.85,'wukong':.85}.get(h,1),0,1));v=im*np.clip(k*3,0,1)[...,None]+skin*(1-np.clip(k*3,0,1)[...,None]);Image.fromarray((np.dstack([v,k])*255).astype(np.uint8)).save(OUT+'face-'+h+'.png')
+        eye=np.clip((im[...,0]-im[...,1:].max(-1)*1.5-.3)*4,0,1)[...,None]*(h=='bull');im=srgb(np.clip(lin(im)*({'bull':.62,'sha':.85,'wukong':.85}.get(h,1)*(1-eye)+1.*eye),0,1));v=im*np.clip(k*3,0,1)[...,None]+skin*(1-np.clip(k*3,0,1)[...,None]);Image.fromarray((np.dstack([v,k])*255).astype(np.uint8)).save(OUT+'face-'+h+'.png')
 CUT={'wukong':(165,690,150,150),'tang':(80,640,150,150),'sha':(20,650,170,170),'bajie':(0,420,110,150),'dragon':(110,640,120,170),'fan':(0,640,110,180),'bull':(0,610,150,190),'bone':(90,640,140,190)}
 def cloths():
     for h,(x,y,a,b) in CUT.items():
