@@ -49,8 +49,12 @@ const Pack = {
   textures() { if (!this.tex) { const L = new THREE.TextureLoader(), g = (n, srgb) => { const t = L.load('models/' + n + '.png'); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = LOW ? 2 : 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }; this.tex = { map: g('damask', 1), relief: g('relief'), orm: g('orm') }; } return this.tex; },
   async read(file) {
     const app = globalThis.WI_APP, r = await fetch('models/' + file + (app ? '.glb' : '.json')); if (!r.ok) throw new Error('missing'); let buf; if (app) buf = await r.arrayBuffer(); else { const b = atob((await r.json()).glb), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); buf = u.buffer; } /* on the web a .glb is wrapped in JSON: some hosts will not serve .glb to a page */ const n = new DataView(buf).getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), X = J.extras.westward, at = J.meshes[0].primitives[0].attributes, view = (i, T, s, norm) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView]; return new THREE.BufferAttribute(new T(buf, 28 + n + v.byteOffset, a.count * s), s, norm); };
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', view(at.POSITION, Float32Array, 3)); g.setAttribute('normal', view(at.NORMAL, Int8Array, 4, true)); g.setAttribute('uv', view(at.TEXCOORD_0, Uint16Array, 2, true)); g.setAttribute('color', view(at.COLOR_0, Uint8Array, 4, true)); g.setAttribute('mre', view(at._MRE, Uint8Array, 4, true)); g.setAttribute('skinIndex', view(at.JOINTS_0, Uint8Array, 4)); g.setAttribute('skinWeight', view(at.WEIGHTS_0, Uint8Array, 4, true)); g.setIndex(view(J.meshes[0].primitives[0].indices, Uint16Array, 1)); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.6; if (X.shadow != null) g.userData.dark = view(X.shadow, Uint16Array, 1); return { g, X };
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', view(at.POSITION, Float32Array, 3)); g.setAttribute('normal', view(at.NORMAL, Int8Array, 4, true)); g.setAttribute('uv', view(at.TEXCOORD_0, Uint16Array, 2, true)); g.setAttribute('color', view(at.COLOR_0, Uint8Array, 4, true)); g.setAttribute('mre', view(at._MRE, Uint8Array, 4, true)); g.setAttribute('skinIndex', view(at.JOINTS_0, Uint8Array, 4)); g.setAttribute('skinWeight', view(at.WEIGHTS_0, Uint8Array, 4, true)); g.setIndex(view(J.meshes[0].primitives[0].indices, Uint16Array, 1)); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.6; if (at._FACE != null) g.setAttribute('fuv', view(at._FACE, Uint16Array, 4, true)); if (X.shadow != null) g.userData.dark = view(X.shadow, Uint16Array, 1); return { g, X };
   },
+  /* the painted face of a hero, in the poster's hand: colour, and in alpha where it is */
+  faces: {}, face(id) { return this.faces[id] ||= (() => { const t = new THREE.TextureLoader().load('models/face-' + id + '.webp'); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 2 : 8; return t; })(); },
+  /* cloth cut from the same poster: folds, thread and flowers, laid over whatever is cloth */
+  silks: {}, silk(id) { return this.silks[id] ||= (() => { const t = new THREE.TextureLoader().load('models/cloth-' + id + '.webp'); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 2 : 4; return t; })(); },
   /* the coarse twin of a hero's mesh: the same vertices with far fewer triangles, only ever used to draw the shadow */
   twin(g) { if (!g.userData.dark) return null; let t = g.userData.twin; if (!t) { t = g.userData.twin = new THREE.BufferGeometry(); for (const k of ['position', 'skinIndex', 'skinWeight', 'normal', 'uv']) t.setAttribute(k, g.attributes[k]); t.setIndex(g.userData.dark); t.boundingSphere = g.boundingSphere; } return t; },
   /* shadows are drawn just before the picture: every hero wears the twin for that moment */
@@ -63,21 +67,22 @@ const Pack = {
 };
 /* silk, brocade and jade: woven threads, grain and packed roughness maps on top of the usual rim, flash and dissolve */
 function brocade(base) {
-  const T = Pack.textures(), U = base.userData.U; U.uThr ||= { value: new THREE.Color(1, .57, .14) }; U.uGlow ||= { value: new THREE.Vector4(0, 0, 1, 10) }; U.uGlowC ||= { value: new THREE.Color(1, 1, 1) }; U.uHeadB ||= { value: -1 }; const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, map: T.map, roughnessMap: T.orm, metalnessMap: T.orm, aoMap: T.orm, aoMapIntensity: .48, normalMap: LOW ? null : T.relief }); m.normalScale.setScalar(.5); m.envMapIntensity = .8; m.userData.U = U;
+  const T = Pack.textures(), U = base.userData.U; U.uThr ||= { value: new THREE.Color(1, .57, .14) }; U.uGlow ||= { value: new THREE.Vector4(0, 0, 1, 10) }; U.uGlowC ||= { value: new THREE.Color(1, 1, 1) }; U.uHeadB ||= { value: -1 }; U.uPaint ||= { value: BLANK }; U.uSilk ||= { value: BLANK }; U.uSilkA ||= { value: 0 }; U.uEyeG ||= { value: 0 }; U.uSilkC ||= { value: .62 }; const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, map: T.map, roughnessMap: T.orm, metalnessMap: T.orm, aoMap: T.orm, aoMapIntensity: .48, normalMap: LOW ? null : T.relief }); m.normalScale.setScalar(.5); m.envMapIntensity = .8; m.userData.U = U;
   m.onBeforeCompile = (s) => {
-    LIT(s); s.uniforms.nzT = NZ; s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; s.uniforms.uT = SH.t; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre;varying vec4 vMre;varying vec3 vBind;' + HEADV).replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec4(mre.xy,4.*mre.z,mre.w);vBind=position;' + HEADS);
+    LIT(s); s.uniforms.nzT = NZ; s.uniforms.uSunD = SH.sunD; s.uniforms.uSunC = SH.sunC; s.uniforms.uT = SH.t; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mre,fuv;varying vec4 vMre;varying vec3 vBind;varying vec4 vF;' + HEADV).replace('#include <begin_vertex>', '#include <begin_vertex>\nvMre=vec4(mre.xy,4.*mre.z,mre.w);vBind=position;vF=fuv;' + HEADS);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      ${LOW ? '' : 'uniform sampler2D nzT;'}varying vec4 vMre;varying vec3 vBind;varying float vHd;uniform vec3 uRim,uTint,uSunD,uSunC,uThr;uniform float uRimS,uFlash,uTintA,uDis,uMark;${GLOWU}
+      ${LOW ? '' : 'uniform sampler2D nzT;'}varying vec4 vMre;varying vec3 vBind;varying vec4 vF;varying float vHd;uniform sampler2D uPaint,uSilk;uniform float uSilkA,uSilkC,uEyeG;uniform vec3 uRim,uTint,uSunD,uSunC,uThr;uniform float uRimS,uFlash,uTintA,uDis,uMark;${GLOWU}
       float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       float nn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}
       float holes(){return ${LOW ? 'hh(floor(vBind*25.))' : 'nn(vBind*9.)*.75+nn(vBind*30.)*.25'};}${GLOWF}`)
       .replace('#include <lights_physical_pars_fragment>', () => TOON(THREE.ShaderChunk.lights_physical_pars_fragment))
       .replace('#include <color_fragment>', `#include <color_fragment>
-      if(uDis>0.&&holes()<uDis)discard;vec3 orm=texture2D(roughnessMap,vRoughnessMapUv).rgb;diffuseColor.rgb=mix(diffuseColor.rgb,uThr,.57*vMre.w*orm.b);
-      float gr=${LOW ? '.5' : '(texture2D(nzT,vBind.xy*2.1+vBind.z*1.7).r*.6+texture2D(nzT,vBind.zy*5.7+vBind.x*3.3).r*.4-.47)*1.9+.5'};diffuseColor.rgb*=.86+.28*gr;diffuseColor.rgb=mix(diffuseColor.rgb,uTint,uTintA);`)
+      if(uDis>0.&&holes()<uDis)discard;vec3 orm=texture2D(roughnessMap,vRoughnessMapUv).rgb;if(vF.w>.02)diffuseColor.rgb=mix(diffuseColor.rgb,vColor.rgb*.82,.75*vF.w);diffuseColor.rgb=mix(diffuseColor.rgb,uThr,.57*vMre.w*orm.b*(1.-.65*vF.w));
+      float gr=${LOW ? '.5' : '(texture2D(nzT,vBind.xy*2.1+vBind.z*1.7).r*.6+texture2D(nzT,vBind.zy*5.7+vBind.x*3.3).r*.4-.47)*1.9+.5'};diffuseColor.rgb*=.86+.28*gr;if(vF.w>.02&&uSilkA>0.){vec3 bn=abs(normalize(cross(dFdx(vBind),dFdy(vBind))));float kx=smoothstep(.35,.65,bn.x/(bn.x+bn.z+.001));vec3 a=texture2D(uSilk,vBind.xy*2.3+vec2(.31,0.)).rgb,b=texture2D(uSilk,vBind.zy*2.3+.37).rgb,q=mix(a,b,kx);float l=dot(q,vec3(.2126,.7152,.0722)),d=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));vec3 own=diffuseColor.rgb*clamp(pow(l/.13,.8),.45,2.),pic=q*clamp(pow(d/.12,.8),.4,3.4);diffuseColor.rgb=mix(diffuseColor.rgb,mix(own,pic,uSilkC),vF.w*uSilkA);}
+      float pf=0.;vec4 q=vec4(0.);if(vF.z>.004){q=texture2D(uPaint,vF.xy);pf=q.a*vF.z;diffuseColor.rgb=mix(diffuseColor.rgb,q.rgb,pf);}diffuseColor.rgb=mix(diffuseColor.rgb,uTint,uTintA);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.64*vMre.y+.36*orm.g+(gr-.5)*.1,.08,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=clamp(.65*vMre.x+.35*orm.b,0.,1.);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance+=diffuseColor.rgb*vMre.z*gBreath(vBind);
+totalEmissiveRadiance+=diffuseColor.rgb*vMre.z*gBreath(vBind);if(uEyeG>0.)totalEmissiveRadiance+=q.rgb*pf*uEyeG*smoothstep(.25,.5,q.r-max(q.g,q.b)*1.6)*(.85+.25*sin(uT*2.3));
 #ifdef USE_COLOR_ALPHA
 {float pm=(1.-vColor.a)*uGlow.y;if(pm>.004)totalEmissiveRadiance+=uGlowC*gPat(vBind)*pm;}
 #endif`)
@@ -85,7 +90,7 @@ totalEmissiveRadiance+=diffuseColor.rgb*vMre.z*gBreath(vBind);
       if(uDis>0.)outgoingLight+=uTint*smoothstep(.1,0.,holes()-uDis)*2.;
       #include <opaque_fragment>
       gl_FragColor.a=uMark;`);
-  }; m.customProgramCacheKey = () => 'brocade2' + (LOW ? 'l' : ''); base.dispose(); return m;
+  }; m.customProgramCacheKey = () => 'brocade5' + (LOW ? 'l' : ''); base.dispose(); return m;
 }
 /* A troop uses the same packed GLB layout as the heroes, with one colour atlas per side.
    Never hold up a wave for a download. Keep the procedural rig until both parts are ready. */
