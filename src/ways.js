@@ -55,11 +55,11 @@ Object.assign(Sim.prototype, {
   /* grave rot: marks on a foe, up to five. They eat at him together and all last as long as the newest. n marks more, from the ability ab (0 her touch, 2 the ultimate) */
   rot(u, e, n, ab) { const K = TUNE.rot, S = u.owner || u, b = e.rotN; if (!(b > 0)) e.rotK = 0; e.rotN = Math.min(K.max, b + n); e.rotT = K.t; e.rotBy = S; e.rotAb = ab; if (e.rotN !== b) this.emit('rot', { u: S.id, to: e.id, n: e.rotN, was: b, x: e.x, z: e.z }); },
   decay(e, dt) { e.rotT -= dt; e.rotK += dt; if (e.rotK > .5) { e.rotK -= .5; this.hurt(e.rotBy, e, e.rotN * TUNE.rot.dps * .5 * this.pow(e.rotBy), { dot: 2, da: e.rotAb }); if (e.dead) return; } if (e.rotT <= 0) e.rotN = 0; },
-  /* a rotting foe died: half his marks, rounded up, jump to the nearest others */
+  /* a rotting foe died: half his marks, rounded up, jump to the nearest others. What the ultimate started stays the ultimate's */
   rotLeap(e) {
     const K = TUNE.rot, S = e.rotBy, n = Math.ceil(e.rotN / 2); e.rotN = 0; if (!S || S.team === e.team) return;
     const L = this.foes(S, q => q !== e && q.kind !== 'tower' && q.kind !== 'core' && !(q.st.inv > 0) && dist(q, e) < K.leap + q.r).sort((a, b) => (a.kind === 'hero' ? 0 : 9) + dist(a, e) - (b.kind === 'hero' ? 0 : 9) - dist(b, e)).slice(0, K.to);
-    for (const q of L) { this.emit('fx', { n: 'rotleap', u: q.id, x: e.x, z: e.z, d: Math.atan2(q.x - e.x, q.z - e.z), team: S.team }); this.rot(S, q, n, 1); }
+    for (const q of L) { this.emit('fx', { n: 'rotleap', u: q.id, x: e.x, z: e.z, d: Math.atan2(q.x - e.x, q.z - e.z), team: S.team }); this.rot(S, q, n, e.rotAb === 2 ? 2 : 1); }
   },
   /* the ridge eats: every mark inside turns into harm at once */
   reap(u, x, z, r, k) { for (const e of this.foes(u, q => q.rotN > 0 && hyp(q.x - x, q.z - z) < r + q.r)) { const n = e.rotN; e.rotN = 0; this.emit('fx', { n: 'reap', u: e.id, x: e.x, z: e.z, k: n, d: 0, team: u.team }); this.hit(u, e, { dmg: k * n, ab: 2, big: 1, look: 'bone' }); } },

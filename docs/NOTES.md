@@ -56,6 +56,24 @@ Start with `AGENTS.md`. This file is the detail behind it.
 ## Music
 `Snd.score(mode)` in `src/music.js` picks the recording: `a_<arena>` in the match, `a_boss` while a boss fight is near the player (`Snd.bossOn`, set in `step`), `battle` from the surge on. A score that was interrupted goes on where it stopped. `score/seams.py` checks the loop points.
 
+## Heroes in the hand of their posters (31 Dec)
+The owner asked how close the 3D heroes could get to the poster art. All eight now carry their poster's face, colours and cloth, in both versions.
+- **`tools/poster/bake.py`** does it. It fits the painted face to the head with landmarks, reshapes the head and body (smaller head, longer legs), carves real relief (brow, eyes, nose, cheeks), and writes the hero models plus `face-<hero>.webp` and `cloth-<hero>.webp`. It needs the poster pictures and the models as they were before the first bake (git: `dbc21b4`), never a baked model. `scene-poster.js` photographs the result next to the poster.
+- **The owner's own notes on faces, keep them:** Tang's eyes and nose at an angle that gives depth, a shorter face; Wukong's fur closing in around the eyes, chops and a long chin tuft; Bull's red eyes; Iron Fan's face is not taken from her poster (it looks up at her) but painted on the same base as White Bone's, with her own skin, jade eyes and red lips.
+- **"One side is flat"** was light, not shape: the heads measure the same left and right to 0.2 mm. The painted light on a face is evened left to right, so do not put one-sided shadow back into a face picture.
+- **In the shader**: `brocade()` in `src/models.js` and `godot/shaders/hero.gdshader`. The model's `_FACE` values say where the face picture and the cloth go. Only the first outfit wears the poster's colours (`dye` in `src/wear.js`); the others keep their own.
+- **Painted sky behind the title and wardrobe**: `src/air.js` (camera layer 3) and `breathe()` in `godot/game/main.gd` (cull layer 11).
+
+## White Bone: grave rot (31 Dec)
+The owner agreed to make her the hero of damage over time.
+- Her abilities leave **marks of rot** (up to 5, 3.5 s each time, `TUNE.rot` in `src/sim.js`). More marks, more damage each second. A target that dies rotten passes half its marks (rounded up) to up to 3 enemies within 5 m. Her ultimate reaps every mark at once, and the computer waits for marks before using it.
+- Five small marks under a health bar show the count; rot's numbers are violet. A cleanse takes all of it.
+- **Balance**, computer against computer: she wins 50% of team fights and 57% of duels (before: 44% and 52%).
+- `test/test-rot.js` checks the rule.
+
+## Computer heroes and their escapes (31 Dec)
+A `//` comment inside a one-line function had switched off every escape ability of computer heroes since the 1.6 work. Fixed, and tested in `test/test-rot.js`. Use `/* */` inside one-line functions. Difficulty after both changes (casual stand-in, 3 v 3, Easy / Normal / Hard): 99 / 66 / 34; duels 99 / 74 / 29.
+
 ## The ultimate fills with what you do (30 Dec, evening)
 The owner asked for it "like Overwatch": the ultimate comes back faster the more damage and healing a hero does, and abilities count 20% more than blows.
 - **The rule** is `fill(u, n, k)` in `src/sim.js`. `cds[3]` is still the seconds to go, so the CPU, the buttons and the Godot translation needed nothing new. The clock alone takes half of each second off (`TUNE.ult.idle`); the rest comes from damage dealt, healing and shields given to friends, and blows taken for them.
