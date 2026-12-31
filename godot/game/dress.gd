@@ -50,7 +50,7 @@ static func shape(id: String, w: Dictionary, L: Array, lod := "lite") -> ArrayMe
 		var I: PackedInt32Array = A[Mesh.ARRAY_INDEX]; var K := PackedInt32Array(); var H := W.hide
 		for i in range(0, I.size(), 3): if not (H[I[i]] & cut and H[I[i + 1]] & cut and H[I[i + 2]] & cut): K.append(I[i]); K.append(I[i + 1]); K.append(I[i + 2])
 		A[Mesh.ARRAY_INDEX] = K
-	var u8 := Mesh.ARRAY_CUSTOM_RGBA8_UNORM; var o := ArrayMesh.new(); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, u8 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | u8 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | u8 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT); o.custom_aabb = M.custom_aabb; made[key] = o
+	var u8 := Mesh.ARRAY_CUSTOM_RGBA8_UNORM; var o := ArrayMesh.new(); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, u8 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | u8 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | u8 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT); o.custom_aabb = M.custom_aabb; made[key] = o
 	if lod != "lite": # a fine shape is a few megabytes: keep the six tried last
 		order.append(key)
 		while order.size() > 6: made.erase(order.pop_front())
@@ -62,7 +62,7 @@ static func skin(id: String, w: Dictionary, lod := "lite") -> ShaderMaterial:
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/hero.gdshader"); m.set_shader_parameter("pose_t", Views.rig(id).pose); m.set_shader_parameter("damask", load("res://models/damask.png")); m.set_shader_parameter("orm_t", load("res://models/orm.png")); var th: String = book().looks[id][s].th
 		if lod == "fine": m.set_shader_parameter("relief", load("res://models/relief.png")); m.set_shader_parameter("fine", 1.0)
 		if th != "": var c := Color(th).srgb_to_linear(); m.set_shader_parameter("thread", Vector3(c.r, c.g, c.b))
-		m.set_shader_parameter("head_b", float(book().fit[id].head.i))
+		m.set_shader_parameter("head_b", float(book().fit[id].head.i)); m.set_shader_parameter("paint_t", load("res://models/face-%s.webp" % id)); m.set_shader_parameter("silk_t", load("res://models/cloth-%s.webp" % id)); m.set_shader_parameter("silk_c", 0.0 if s else 0.62); m.set_shader_parameter("eye_g", 5.0 if id == "bull" else 0.0)
 		# the ink line, and after it the light that jewels and armour spread. In battle (mid) the line is drawn from the coarse shape instead: see up()
 		if lod != "mid": m.next_pass = ink(id, "hero", lit)
 		elif lit: m.next_pass = halo(id, "hero")

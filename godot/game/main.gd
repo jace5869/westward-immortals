@@ -1,7 +1,7 @@
 extends Node
 ## The stage behind the title, then a match, then the title again. Every button and sheet is in menu.gd.
 var snd: Snd; var arena: Arena; var M: Match; var hud: Hud; var menu: Menu; var world: Node3D; var args := {}; var res := 1.0
-var spot := Vector3(0, 0, 22); var lanes := {}; var cam: Camera3D; var hero: MeshInstance3D; var worn: Array = []; var on_ := {}; var who := ""; var fx: Fx; var t := 0.0; var show_t := -1.0; var aura = null; var au := 0.0; var turn := 0.0; var lift := 0.0; var view := Vector3(5.2, 0.5, 0.0) ## how tall a piece of the world the camera sees, at what height, how far to the side
+var spot := Vector3(0, 0, 22); var lanes := {}; var cam: Camera3D; var hero: MeshInstance3D; var worn: Array = []; var on_ := {}; var who := ""; var fx: Fx; var t := 0.0; var show_t := -1.0; var aura = null; var au := 0.0; var turn := 0.0; var lift := 0.0; var air: MeshInstance3D; var foot: MeshInstance3D; var view := Vector3(5.2, 0.5, 0.0) ## how tall a piece of the world the camera sees, at what height, how far to the side
 func _ready():
 	for a in OS.get_cmdline_user_args(): var kv := a.split("="); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	if args.size() > 0: Keep.file = "user://keep_test.json"
@@ -27,14 +27,22 @@ func visit(id: String):
 		for p in l: var x := Hud.num(p[0]); var z := Hud.num(p[1]); var d: float = absf(z - 22.0) + absf(x) * 0.6; if d < best: best = d; spot = Vector3(x, 0, z)
 	if hero: hero.position = spot
 func title():
-	cam = Camera3D.new(); cam.fov = 34; world.add_child(cam); cam.make_current(); hero = MeshInstance3D.new(); hero.set_instance_shader_parameter("rim", Vector3(1.0, 0.7, 0.36)); hero.set_instance_shader_parameter("rim_k", 0.9); hero.set_instance_shader_parameter("state", Vector4.ZERO); world.add_child(hero); worn = []; who = ""; fx = Fx.new(); fx.snd = snd; fx.arena = arena; world.add_child(fx); stage(); snd.tune("sage", true, -11.0); snd.quiet(); menu.fresh()
+	cam = Camera3D.new(); cam.fov = 34; world.add_child(cam); cam.make_current(); hero = MeshInstance3D.new(); hero.set_instance_shader_parameter("rim", Vector3(1.0, 0.7, 0.36)); hero.set_instance_shader_parameter("rim_k", 0.9); hero.set_instance_shader_parameter("state", Vector4.ZERO); world.add_child(hero); worn = []; who = ""; fx = Fx.new(); fx.snd = snd; fx.arena = arena; world.add_child(fx); breathe(); stage(); snd.tune("sage", true, -11.0); snd.quiet(); menu.fresh()
+## the painted air behind the hero, as src/air.js: the title camera sees only layer 11, which holds the hero, the air and what sparkles, so the arena is not drawn
+const RIMS := {"wukong": ["#ff5a1a", 1.5], "tang": ["#ffc040", 1.6], "sha": ["#5fd0ff", 1.6], "bajie": ["#ff5a9a", 1.5], "dragon": ["#8fd0ff", 1.6], "fan": ["#7affc0", 1.4], "bull": ["#b46aff", 1.9], "bone": ["#b070ff", 1.7]}
+func deep(n: Node): if n is VisualInstance3D: n.layers |= 1 << 10
+func breathe():
+	cam.cull_mask = 1 << 10; air = MeshInstance3D.new(); air.mesh = QuadMesh.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/sky_paint.gdshader"); air.material_override = m; air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cam.add_child(air); foot = MeshInstance3D.new(); foot.mesh = PlaneMesh.new(); foot.mesh.size = Vector2(3.2, 3.2); var f := ShaderMaterial.new(); f.shader = load("res://shaders/foot.gdshader"); foot.material_override = f; foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hero.add_child(foot); foot.top_level = true
+	for q in [hero, air, foot]: deep(q)
+	for q in fx.get_children(): deep(q)
+	fx.child_entered_tree.connect(deep); hero.child_entered_tree.connect(deep)
 func stage(): who = ""; dress()
 func dress():
 	if hero == null: return
 	var h: String = Keep.S.sel.hero; var w := menu.look()
 	if h == who and w == on_: return
 	if h != who: show_t = -1.0
-	who = h; on_ = w; hero.scale = Vector3.ONE * Views.rig(h).base; hero.position = spot; worn = Dress.up(hero, h, w, worn, "fine"); aura = Dress.look_of(h, w).aura
+	var rk: Array = RIMS[h]; var rc := Color(rk[0]).srgb_to_linear(); hero.set_instance_shader_parameter("rim", Vector3(rc.r, rc.g, rc.b)); hero.set_instance_shader_parameter("rim_k", rk[1]); air.material_override.set_shader_parameter("pic", load("res://art/air/%s.webp" % h)); who = h; on_ = w; hero.scale = Vector3.ONE * Views.rig(h).base; hero.position = spot; worn = Dress.up(hero, h, w, worn, "fine"); aura = Dress.look_of(h, w).aura
 func show_off(): show_t = 0.0; menu.turn = 0.0; var c: String = Dress.book().heroes[Keep.S.sel.hero].col; fx.pillar(spot.x, spot.z, 1.2, 6, fx.col(c, 1.4), fx.col("#ffffff", 0.8), 0.7); fx.ring(spot.x, spot.z, 3, fx.col(c, 1.8), fx.col(c, 1), 0.6); fx.burst({"x": spot.x, "z": spot.z, "y": 0.3, "r": 0.8, "n": 24, "c": c, "k": 2.0, "sp": 2.0, "vy": 3.0, "l": 0.9, "s": 0.3, "sh": "star"}); snd.play("swing_" + str(Keep.S.sel.hero), 1.4)
 func spark(): fx.ring(spot.x, spot.z, 1.3, fx.col("#fff0c0", 1.5), fx.col("#ffb84a", 1), 0.5)
 func strike(): # the hero's end, free the stage
@@ -53,7 +61,7 @@ func _process(dt: float):
 	var tall := menu.tall; var big := 1.12 if who == "bull" else 1.0; var w := Vector3(5.2, 0.6, 0) if tall else Vector3(3.4, 1.25, 0)
 	if menu.kind in ["wear", "info", "match"]:
 		var F: Array = {"skin": [6.9, 3.5, 1.22], "head": [3.7, 1.9, 1.85], "back": [6.5, 3.4, 1.35], "charm": [6.2, 3.3, 1.35], "weapon": [7.0, 3.7, 1.2], "cloud": [7.4, 3.9, 1.2], "": [4.6, 2.6, 1.7]}[tab]; var vh: float = (F[0] if tall else F[1]) * big; var s := 0.62 if open else 0.76; w = Vector3(vh, F[2] * big - (vh * s * 0.5 if tall else 0.0), 0.0 if tall else vh * (menu.W / menu.H) * minf(448.0 * menu.q / menu.W, 0.6) * 0.5)
-	view = view.lerp(w * Vector3(big if menu.kind == "" else 1.0, 1, 1), e) if t > 0.1 else w; var d := view.x / 0.6115; cam.look_at_from_position(spot + Vector3(view.z + sin(t * 0.2) * 0.2, view.y + 0.3 + view.x * 0.06, d), spot + Vector3(view.z, view.y, 0)); arena.follow(spot); Arena.glob("open_at", Vector4(spot.x, spot.z + 2, 7.5, 1)); fx.update(dt); snd.clock += dt
+	view = view.lerp(w * Vector3(big if menu.kind == "" else 1.0, 1, 1), e) if t > 0.1 else w; var d := view.x / 0.6115; cam.look_at_from_position(spot + Vector3(view.z + sin(t * 0.2) * 0.2, view.y + 0.3 + view.x * 0.06, d), spot + Vector3(view.z, view.y, 0)); var ah := 2.0 * (d + 6.0) * tan(deg_to_rad(cam.fov * 0.5)) * 1.03; var aw := maxf(ah * 1.6, ah * menu.W / menu.H); air.mesh.size = Vector2(aw, aw / 1.6); air.position = Vector3(0, 0, -(d + 6.0)); foot.global_position = spot + Vector3(0, 0.012, 0); arena.follow(spot); Arena.glob("open_at", Vector4(spot.x, spot.z + 2, 7.5, 1)); fx.update(dt); snd.clock += dt
 # ---- the match ----
 func start():
 	if M: leave()
