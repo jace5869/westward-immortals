@@ -80,6 +80,9 @@ const ARMS = {
 };
 /* Shoulder armour follows the arm only part of the way, and wide sleeves hang by their weight: each gets a bone of its own (pad, slv), put in when a hero's file is read.
    Pieces are found by their shape: whole loose parts that hang on the upper arm and stand out from it, or on the forearm and reach far back. */
+/* the bone a corner belongs to most, by its name before loosen: colours and pictures are chosen by it */
+const boneNames = spec => spec.bones.map(b => b[0].replace(/^pad/, 'armU').replace(/^slv/, 'armL'));
+function mainBone(names, J, W, i) { let best = '', m = -1; for (let c = 0; c < 4; c++) { const n = names[J[i * 4 + c]]; let q = 0; for (let k = 0; k < 4; k++) if (names[J[i * 4 + k]] === n) q += W[i * 4 + k]; if (q > m) { m = q; best = n; } } return best; }
 function loosen(id, g, spec) {
   if (!ARMS[id]) return; const R = spec.R, A = g.attributes, N = A.position.count, I = g.index.array, up = new Int32Array(N).map((_, i) => i), f = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, at = new Map();
   if (!spec.bones.some(b => b[0] === 'padR')) spec.bones = [...spec.bones, ['padR', 'chest', [-R.sh, R.shY, 0]], ['padL', 'chest', [R.sh, R.shY, 0]], ['slvR', 'armLR', [0, -R.al * .85, 0]], ['slvL', 'armLL', [0, -R.al * .85, 0]]];
