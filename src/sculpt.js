@@ -30,7 +30,7 @@ function rigSpec(o = {}) {
 function makeBones(spec) {
   const B = {}, list = []; for (const [n, p, pos, dyn] of spec.bones) { const b = new THREE.Bone(); b.name = n; b.position.set(...pos); b.userData.rest = pos; if (dyn) b.userData.dyn = dyn; if (n === 'head') b.scale.setScalar(spec.R.head); B[n] = b; list.push(b); if (p) B[p].add(b); } return { B, list };
 }
-function bindPose(B) { B.armUR.rotation.z = -.85; B.armUL.rotation.z = .85; B.legUR.rotation.z = -.07; B.legUL.rotation.z = .07; }
+function bindPose(B) { B.armUR.rotation.z = -.85; B.armUL.rotation.z = .85; B.legUR.rotation.z = -.07; B.legUL.rotation.z = .07; if (B.padR) { B.padR.rotation.z = -.85; B.padL.rotation.z = .85; } }
 
 /* ---- compile shapes to distance functions in bind space ---- */
 function compile(p, W) {
