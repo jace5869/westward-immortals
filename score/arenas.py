@@ -1,4 +1,4 @@
-# One battle score per arena. Each has its own scale, tempo, tunes and players, and ends on the title melody ("vow5") in its own colours.
+# One battle score per arena. Each has its own scale, tempo, tunes and players, and ends on the owner's own tune (vibes.py), in its own key and colours: the main theme since 31 December 2026.
 import sys
 from arrange import *
 from battle import TB,enc
@@ -42,6 +42,12 @@ tune('hellA','Dm D# Dm Cm Dm Gm D# Dm','D5:2 D#5:1 D5:1|G5:2 F5:1 D#5:1|D5:1 F5:
 tune('hellB','Gm Dm D# A# Gm Cm A A','D6:3 C6:.5 A#5:.5|A5:3 F5:1|G5:1 A#5:1 D#6:1.5 D6:.5|D6:2 A#5:2|A#5:1 D6:1 G6:1 F6:1|D#6:2 C6:1 G5:1|C#6:2 E6:1 C#6:1|A5:3 0:1')
 tune('bossA','Dm Dm A# A Dm F Gm A','D5:.5 D5:.5 F5:.5 D5:.5 A5:2|G#5:.5 A5:.5 F5:1 D5:2|A#5:1.5 A5:.5 F5:1 D5:1|E5:1 C#5:1 A4:2|D5:.5 D5:.5 F5:.5 A5:.5 D6:2|C6:1 A5:1 F5:2|A#5:1 D6:1 G5:1 A#5:1|A5:3 0:1')
 tune('bossB','A# C Dm Dm Gm D# A A','D6:2 F6:1 D6:1|E6:2 C6:1 G5:1|F6:1.5 E6:.5 D6:1 A5:1|D6:3 0:1|G6:2 D6:1 A#5:1|D#6:2 A#5:1 G5:1|E6:1 C#6:1 A5:1 C#6:1|E6:3 0:1')
+# the main theme as a chorus, in A minor (each place moves it to its own key): note for note where the pace allows it, at half speed in the fast scores
+_c='A5:.5 A5:.5 A5:.5 G5:.25 E5:.25 G5:.25 E5:.25 D5:.25 E5:.25 '; _a='C5:.5 C5:.5 C5:.5 A4:.5 D5:.25 E5:.25 D5:.25 C5:.25 A4:1'
+tune('vibesF','Am F C Am Am G F Am','|'.join([_c+'C5:.5 D5:.25 E5:.25',_c+'C5:1',_c+'C5:.5 G5:.25 A5:.25',_a,_c+'C5:.5 G5:.25 A5:.25',_c+'G5:.5 D5:.25 E5:.25',_c+'C5:.5 D5:.25 A5:.25','C5:.5 C5:.5 C5:.5 D5:.5 D5:.25 E5:.25 D5:.25 C5:.25 A4:1']))
+_s='A5:.5 A5:.5 A5:.5 G5:.5 G5:.5 D5:.5 ' # the same bars for players who need time to speak: the strong notes only
+tune('vibesS','Am F C Am Am G F Am','|'.join([_s+'C5:1',_s+'C5:1',_s+'C5:.5 G5:.5','C5:1.5 A4:.5 D5:1 A4:1',_s+'C5:.5 G5:.5',_s+'G5:1',_s+'C5:1','C5:1.5 D5:.5 D5:1 A4:1']))
+SLOW=('choir','ooh','horn','tpt','tbn','brass','vln2','vcl','cello1','eng','mute')
 bass=lambda C:C[0]%12+36+(12 if C[0]%12<4 else 0)
 def lead(a,L,M):
     for ins,v,o,*r in L:
@@ -102,7 +108,7 @@ def g_court(S,a,i,k,q,C,b,x):
     if k%2==0: S.spic('c',L[[0,2,1,2][k//2]%len(L)],q,.6*x,.35); S.pluck(A[k//2],q,.4,0,-.4)
     if k==0 and i%4==0: S.hit('crash',q,.42*x); S.hit('gong',q,.35,1.1,5)
 def g_desert(S,a,i,k,q,C,b,x):
-    r=bass(C); A=near([64+a.up,65+a.up,68+a.up,69+a.up,71+a.up] if a.sec!='vow5' else C,55+a.up,84+a.up); L=near(C,40+a.up,57+a.up)
+    r=bass(C); A=near([64+a.up,65+a.up,68+a.up,69+a.up,71+a.up] if not a.sec.startswith('vibes') else C,55+a.up,84+a.up); L=near(C,40+a.up,57+a.up)
     D={0:1,1:0,3:0,4:1,6:0}; # maqsum: doum tek . tek doum . tek .
     if k in D:
         if D[k]: S.note('taiko',43,q,.5,.85*x+.12); S.note('perc',64,q,.3,.95); S.hit('bd',q,.35*x,1.2,.8)
@@ -183,35 +189,44 @@ P={
  'webs':dict(bpm=122,g=g_webs,up=2,A=[('oboe',.9,0),('mbox',.6,0)],B=[('ooh',1,0),('vln1',.6,0)],A2=[('vln1',.9,0),('oboe',.85,-12),('choir',.8,-12),('eh',.9,0)],V=[('eh',1.1,0),('ooh',1,-12),('vln1',.8,0),('oboe',.7,-12),('mbox',.7,0)],pads=[('trem',54,69,.42),('ooh',54,66,.35)],rt=2.7),
  'market':dict(bpm=140,g=g_market,up=-5,A=[('dizi',.95,12),('pipa',.9,0),('eh',.8,0)],B=[('suona',.85,0),('yang',.8,0),('vln2',.7,-12)],A2=[('suona',.95,0),('dizi',.8,12),('pipa',1,0),('vln1',.85,0),('tpt',.7,-12)],V=[('suona',.7,0),('eh',1.1,0),('dizi',.7,12),('vln1',.85,0),('pipa',.9,0),('horn',.8,-12)],pads=[('vla',55,69,.45)],rt=1.6),
  'hell':dict(bpm=92,g=g_hell,up=-7,A=[('choir',1,-12),('tbn',.9,-24),('eng',.8,-12)],B=[('eh',1.25,0),('choir',.9,-12),('vln1',.6,0)],A2=[('suona',.85,0),('choir',1,0),('horn',1,-12),('tbn',1,-24),('vln1',.8,0)],V=[('eh',1.2,0),('choir',1,0),('horn',1,-12),('tpt',.85,0),('tbn',.9,-12)],pads=[('trem',45,60,.5),('choir',41,53,.6)],rt=3.2),
- 'boss':dict(bpm=148,g=g_boss,up=0,A=[('horn',1,-12),('tbn',1,-12),('suona',.8,0)],B=[('choir',1,-12),('vln1',.95,0),('tpt',.9,-12),('horn',.9,-12)],A2=[('tpt',1,0),('horn',1,-12),('tbn',1,-12),('choir',1,0),('vln1',.9,12),('suona',.8,0)],V=None,pads=[('trem',57,74,.5),('tbn',43,55,.6)],rt=1.9),
+ 'boss':dict(bpm=148,g=g_boss,up=5,A=[('horn',1,-12),('tbn',1,-12),('suona',.8,0)],B=[('choir',1,-12),('vln1',.95,0),('tpt',.9,-12),('horn',.9,-12)],A2=[('tpt',1,0),('horn',1,-12),('tbn',1,-12),('choir',1,0),('vln1',.9,12),('suona',.8,0)],V=[('choir',1,-12),('horn',1,-12),('tpt',.95,-12),('tbn',1,-24),('vln1',.95,0),('eh',1.1,0),('suona',.8,-12)],pads=[('trem',57,74,.5),('tbn',43,55,.6)],rt=1.9),
 }
-def section(S,id,kind,t,b):
-    c=P[id]; g=c['g']; x={'I':.45,'A':.75,'B':.85,'K':.4,'A2':1,'V':1}[kind]; src=dict(I=id+'A',A=id+'A',B=id+'B',K=id+'B',A2=id+'A',V='vow5')[kind]; up=c['up'] if kind=='V' else 0
+def section(S,id,kind,t,b): # I = the main theme on one player, V1 = the theme, lighter, V = the theme with everybody, A and B = the place's own tunes, K = a breath
+    c=P[id]; g=c['g']; x={'I':.45,'V1':.78,'A':.78,'B':.85,'K':.4,'V':1}[kind]; his=kind in('I','V','V1'); src='vibesF' if his else id+('A' if kind=='A' else 'B'); up=c['up'] if his else 0
     a=A2(S); T=a.open(src,kind,up,t,b); n={'I':4,'K':4}.get(kind,a.N); a.bars=a.bars[:n]; a.N=n; T=n*4*b
-    if kind in('A','B','A2','V'):
-        lead(a,c[kind],a.M); 
+    if his:
+        W=[q for q in c['V'] if kind=='V' or q[0] not in('choir','tbn','brass','tpt')]; L=[m for m in a.M if m[0]<n*4]; sl=[m for m in mel('vibesS',up) if m[0]<n*4]; o=12 if c['up']<-4 else 0
+        if kind=='I': W=[(c['B'][0][0] if c['B'][0][0] not in SLOW else 'eh',.85,0)]
+        lead(a,[q for q in W if q[0] not in SLOW and q[0]!='pipa'],L); lead(a,[q for q in W if q[0] in SLOW],sl)
+        a.play('pipa',L,.95 if kind!='I' else .8,0,.9); [S.pluck(m+o,t+p*b,(.55 if kind!='I' else .62)*(1.1 if p%1==0 else .9),0,-.2) for p,l,m in L] # always there, as in the title music, so that it is the same tune on every map
+    elif kind in('A','B'):
+        lead(a,c[kind],a.M)
         for ins,*_ in c[kind]:
             if ins in('pipa','yang','koto','sitar'): trill(S,ins,a.M,t,b,.6)
-    elif kind=='K': # a breath: one player alone, half the tune
+    elif kind=='K':
         L=[m for m in a.M if m[0]<16]; ins=c['B'][0][0] if id!='boss' else 'choir'; lead(a,[(ins,.85,0)],L)
     for ins,lo,hi,v in c['pads']: a.pads(ins,lo,hi,v*(1 if kind!='I' else .7))
-    if kind in('A2','V','B') and id not in('bamboo','desert','market'): a.roots('cb',.8,0,2); a.play('vcl',[(p,l,under(m,a.bars[int(p//4)])) for p,l,m in a.M if m],.55,-12)
-    if kind in('A2','V') and id not in('bamboo','desert','palace','webs','snow'): a.roots('tuba',.75,0,2)
+    if kind in('V','B') and id not in('bamboo','desert','market'): a.roots('cb',.8,0,2); a.play('vcl',[(p,l,under(m,a.bars[int(p//4)])) for p,l,m in (mel('vibesS',up) if his else a.M) if m],.55,-12)
+    if kind=='V' and id not in('bamboo','desert','palace','webs','snow'): a.roots('tuba',.75,0,2)
     if kind=='I' : S.hit('gong' if id not in('hell','boss') else 'gong2',t,.5,1.05,6)
     def f(i,k,q,C):
         y=x if kind!='I' else .3+.12*i; g(S,a,i,k,q,C,b,y)
-        if i==a.N-1 and k==4 and kind in('I','A','B','K'): S.cresc('1.5',q+2*b,.35 if kind!='K' else .5)
+        if i==a.N-1 and k==4 and kind in('I','V1','A','B','K'): S.cresc('1.5',q+2*b,.35 if kind!='K' else .5)
     a.each8(f)
     if kind=='K': a.drumroll(t+T-4*b,4*b-.05,.15,.95,ins='taiko',m=48); a.drumroll(t+T-2*b,2*b-.05,.2,.9,ins='timp',m=bass(a.bars[-1]))
     if id in('desert','snow','terrace'): S.wind(t,T*.97,.05 if kind in('I','K') else .03)
     return T
 def song(id):
-    c=P[id]; b=60/c['bpm']; F=['I','A','B','A2','K','V'] if id!='boss' else ['I','A','B','A2']; t=.05; marks=[]
+    c=P[id]; b=60/c['bpm']; F=['I','V1','A','V','B','K','V'] if id!='boss' else ['I','V','A','B','V']; t=.05; marks=[]
     for k in F: marks.append((t,k)); t+=(4 if k in('I','K') else 8)*4*b
     S=Song(t+9,seed=sum(map(ord,id))); loop=1 # after the end it goes back to the tune, not to the opening
-    for q,k in marks+[(t,F[loop])]: section(S,id,k,q,b)
-    x=S.mix(TG,rt=c.get('rt',2.),wet=.85); d=1.; g=lambda k:next((q for q,n in marks if n==k),marks[0][0]); info=dict(id='a_'+id,a=round(marks[loop][0]+d,4),b=round(t+d,4),surge=round(g('V') if id!='boss' else g('A2'),4),verse=.05,marks=[(round(q,2),k) for q,k in marks]); x=x[:int((t+d+.6)*SR)]; x[-2000:]*=np.linspace(1,0,2000)[:,None]; return S,x,info
+    for q,k in marks+[(t,F[loop])]:
+        if k==F[loop]: # the players start the tune exactly alike each time, so that the end can melt into the beginning
+            S.rng=np.random.default_rng(5)
+            for z in(ZI,ZS,VN,SV,SA,SC): z.rr=0
+        section(S,id,k,q,b)
+    x=S.mix(TG,rt=c.get('rt',2.),wet=.85); d=1.; g=lambda k:next((q for q,n in marks if n==k),marks[0][0]); info=dict(id='a_'+id,a=round(marks[loop][0]+d,4),b=round(t+d,4),surge=round(g('V') if id!='boss' else g('B'),4),verse=.05,marks=[(round(q,2),k) for q,k in marks]); x=x[:int((t+d+.6)*SR)]; x[-2000:]*=np.linspace(1,0,2000)[:,None]; return S,x,info
 if __name__=='__main__':
     for w in sys.argv[1:]:
-        q=time.time(); S,x,info=song(w); i,j,n=int(info['a']*SR),int(info['b']*SR),int(.08*SR); u=np.linspace(0,np.pi/2,n)[:,None]; x[j-n:j]=x[j-n:j]*np.cos(u)+x[i-n:i]*np.sin(u); m=min(len(x)-j,SR//2); x[j:j+m]=x[i:i+m] # the end melts into the loop's start, so the jump back cannot click
+        q=time.time(); S,x,info=song(w); i,j,n=int(info['a']*SR),int(info['b']*SR),int(.9*SR); u=np.linspace(0,1,n)[:,None]; u=u*u*(3-2*u); print('alike at the join %.2f'%np.corrcoef(x[j-n//2:j].mean(1),x[i-n//2:i].mean(1))[0,1]); x[j-n:j]=x[j-n:j]*(1-u)+x[i-n:i]*u; m=min(len(x)-j,SR//2); x[j:j+m]=x[i:i+m] # the end melts into the loop's start, so the jump back cannot click
         master(x,HERE+'out/a_'+w,-13.5 if w!='palace' else -14,112); json.dump(info,open(HERE+f'out/a_{w}.json','w')); y,_=sf.read(HERE+f'out/a_{w}.mp3',always_2d=True); print('==',w,'%.0fs'%(time.time()-q),'len %.1f'%(len(y)/SR),info,flush=True); report(y,8); print(' '.join(f'{k}:{v[0]}{v[1]:+}/{v[2]}' for k,v in S.lv.items()),flush=True)

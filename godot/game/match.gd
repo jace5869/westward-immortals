@@ -5,7 +5,7 @@ signal over(won: bool)
 var s; var P: Dictionary; var o := {}; var arena: Arena; var life: Life; var ways: Ways; var ults := {}; var views: Views; var fx: Fx; var hud: Hud; var snd: Snd; var cam: Camera3D
 var told_ult := false; var acc := 0.0; var job := -1; var work := 0.0; var al := 0.0; var clock := 0.0; var cost := 0.0; var paused := false; var slowT := 0.0; var slowK := 1.0; var camP := Vector3.ZERO; var zoomK := 1.0; var ultT := 0.0; var ultK := 0.0; var endT := -1.0; var won := false; var wake := 0.0
 var things := {}; var key_ := 0; var zonesV := {}; var shotsV := {}; var marks: Array[MeshInstance3D] = []; var used := 0; var hot: Array = []; var you: MeshInstance3D; var want = null; var lock = null; var openD := 9.5; var heartT := 0.0; var dome := 9.5
-var ready_ := false; var bossOn := false; var tuneT := 0.0; var surge_ := 60.05; var intro = null; var land := 0.0; var from_ := []; var stick := Vector2.ZERO; var hold := false; var dodge := false; var aiming = null # what the hands say (hud.gd fills these in)
+var ready_ := false; var bossOn := false; var tuneT := 0.0; var surge_ := 76.85; var intro = null; var land := 0.0; var from_ := []; var stick := Vector2.ZERO; var hold := false; var dodge := false; var aiming = null # what the hands say (hud.gd fills these in)
 func begin(opts: Dictionary, a: Arena, S: Snd):
 	o = opts; arena = a; snd = S; fx = Fx.new(); fx.snd = S; fx.arena = a; add_child(fx); views = Views.new(); views.fx = fx; views.map = arena.id; add_child(views); cam = Camera3D.new(); cam.near = 0.5; cam.far = 420.0; add_child(cam); cam.make_current()
 	s = load("res://game/rules.gd").new(); s.tables(); s.start({"hero": o.hero, "mode": float(maxi(1, int(o.mode))), "diff": float(o.diff), "map": arena.id, "seed": float(randi() % 100000), "auto": o.get("auto", false), "practice": o.mode == 0, "gear": o.get("gear", []), "charm": o.get("charm"), "kit": o.get("kit") if o.get("kit") != null else [], "alts": 0.0 if o.mode == 0 else 0.35}); P = s.player; dressed(); views.player = P; snd.me = P.id; camP = Vector3(P.x, 0, P.z)
@@ -76,12 +76,12 @@ func _process(raw: float):
 	if n > 0: acc = minf(acc - n * STEP, STEP); al = acc / STEP; job = WorkerThreadPool.add_task(steps.bind(n), true)
 	else: al = acc / STEP
 	work = lerpf(work, (Time.get_ticks_usec() - u0) / 1000.0, 0.05)
-## a boss close by brings its own music. When the pagodas lose their shields the first theme comes in for the finish
+## a boss close by brings its own music. When the pagodas lose their shields the battle version of the main theme comes in for the finish, from its last chorus on
 func score_():
 	if s.over != null or tuneT > clock or not ready_ or intro != null: return
 	var b = s.boss; var on: bool = b != null and not b.dead and not b.get("sleep") and b.team > 1 and dist(b, P) < (30 if bossOn else 20); bossOn = on
-	var n := "a_boss" if on else ("battle" if s.surged else "a_" + arena.id)
-	if snd.tuned.size() == 0 or snd.tuned[0] != n: tuneT = clock + 6.0; snd.tune(n, true, -9.0 if n == "battle" else -10.0, surge_ if n == "battle" else 0.0); surge_ = 5.86
+	var n := "a_boss" if on else ("a_market" if s.surged else "a_" + arena.id)
+	if snd.tuned.size() == 0 or snd.tuned[0] != n: tuneT = clock + 6.0; snd.tune(n, true, -10.0, surge_ if s.surged and not on else 0.0); if s.surged and not on: surge_ = 10.65
 func moods():
 	var m := Vector3.ZERO
 	for p in fx.playing:
@@ -279,7 +279,7 @@ func handle(e: Dictionary):
 		"bosstame": var u: Dictionary = e.u; fx.pillar(u.x, u.z, 2.2, 14, fx.col("#fff0c0", 1.8), fx.col("#ffcf6b", 1.3), 1.4); hud.say(u.name + (" joins you" if e.team == P.team else " joins the enemy"), "March with it" if e.team == P.team else "Stop it before it reaches your guardians"); snd.play("gong"); fx.wait(0.8, func(): snd.play("cry_" + arena.id)); if e.team == P.team: prize()
 		"bossdown": fx.impact(e.u.x, e.u.z, 5, "#ffcf6a", "#ffb04a", 0.8, 30); snd.play("bossfall", 1.0, e.u)
 		"surge":
-			hud.say("Heaven's gate opens", "Troops grow fierce. Guardians weaken."); tuneT = clock + 3.9; for h in snd.sting(): fx.wait(h, func(): fx.kick(0.55))
+			hud.say("Heaven's gate opens", "Troops grow fierce. Guardians weaken."); tuneT = clock; snd.play("gong"); fx.kick(1.0)
 		"wave": if e.n == 1: snd.play("drum")
 		"gotpeach": fx.burst({"x": e.p.x, "z": e.p.z, "y": 1.0, "n": 30, "c": ["#ffb7cf", "#ff8fb0", "#ffe0ea"], "nor": 1, "sh": "petal", "sp": 6.0, "l": 1.2, "s": 0.35, "spin": 9.0}); fx.pillar(e.p.x, e.p.z, 1.3, 6, fx.col("#ffd0dc", 1.5), fx.col("#ff6f9a", 1), 0.8); snd.play("heal", 1.0, e.p)
 		"level": if e.u.id == P.id: fx.pillar(P.x, P.z, 1.1, 7, fx.col("#fff0b8", 1.4), fx.col("#ffc04a", 1), 0.8); fx.ring(P.x, P.z, 2.6, fx.col("#fff0b8", 1.6), fx.col("#ffc04a", 1), 0.5); snd.play("level", 0.7); if P.lvl == 4: hud.say(P.D.ab[3].n, "Your ultimate is ready")
